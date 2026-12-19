@@ -20,6 +20,8 @@ import {
   Progress,
   RangeTimeline,
   SegmentedControl,
+  SettingRow,
+  SettingsSection,
   Slider,
   StatusBadge,
   StyleScore,
@@ -50,6 +52,7 @@ export function Gallery() {
       <PanelHeader connection="connected" actions={<IconButton icon="sliders" label="Settings" />} />
       <PanelHeader connection="offline" actions={<Button size="sm" icon="refresh">Retry</Button>} />
       <PanelHeader connection="headless" />
+      <PanelHeader title="Settings" onBack={() => undefined} />
       <Tabs
         items={[
           { id: 'jobs', label: 'Jobs', count: 2 },
@@ -131,6 +134,14 @@ export function Gallery() {
           <Toggle label="Pause while I'm live" defaultChecked />
           <Toggle label="Use cloud models" />
           <Slider label="Zoom strength" min={1} max={2} step={0.05} defaultValue={1.25} format={(v) => `${v.toFixed(2)}×`} />
+        </Section>
+
+        <Section title="Settings">
+          <SettingsSection title="AI models" hint="The editor tries these in order.">
+            <SettingRow num="1" label="Rules" hint="Silence, loudness and layout rules" control={<Badge>Always on</Badge>} />
+            <SettingRow num="2" label="Apple on-device model" hint="Available on this Mac" control={<Toggle defaultChecked />} />
+            <SettingRow num="3" label="Qwen3.5 2B (local)" hint="Not downloaded · 2.4 GB" control={<Button size="sm" icon="download">Download</Button>} />
+          </SettingsSection>
         </Section>
 
         <Section title="Editing">

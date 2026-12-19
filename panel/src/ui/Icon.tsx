@@ -13,6 +13,7 @@ const ICONS = {
   alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>',
   info: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.01"/>',
   'chevron-right': '<path d="M9 6l6 6-6 6"/>',
+  'chevron-left': '<path d="M15 6l-6 6 6 6"/>', // proposal: SettingsAndFirstRun.md (approved at CHECKPOINT 2a)
   'chevron-down': '<path d="M6 9l6 6 6-6"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>',

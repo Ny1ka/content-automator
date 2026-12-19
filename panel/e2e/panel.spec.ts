@@ -1,7 +1,55 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { fakeState, job, reply, type FakeState } from '../tests/fakeDaemon';
 
 const WIDTHS = [360, 560] as const;
+const WS_URL = 'ws://127.0.0.1:59999';
+
+test.use({ locale: 'en-US', timezoneId: 'UTC' });
+
+/** Point the panel at a fake daemon: the dev discovery endpoint plus a mocked WebSocket. */
+async function withDaemon(page: Page, st: FakeState | null) {
+  await page.route('**/__ca/daemon', (route) =>
+    st ? route.fulfill({ json: { url: WS_URL, token: 't' } }) : route.fulfill({ status: 404, body: '{}' }),
+  );
+  if (st) {
+    await page.routeWebSocket(WS_URL, (ws) => {
+      ws.onMessage((m) => {
+        const out = reply(st, String(m));
+        if (out) ws.send(out);
+      });
+    });
+  }
+}
+
+function busyQueue(): FakeState {
+  return fakeState({
+    jobs: [
+      job({ id: 'a', state: 'running', stage: 'index:shots', progress: 0.64, eta_s: 360 }),
+      job({ id: 'b', state: 'queued', params: { vod: '/Users/me/Movies/RANKING STREAMERS.mp4' } }),
+      job({ id: 'c', state: 'failed', stage: 'index:audio', params: { vod: '/Users/me/Movies/broken.mkv' }, error: 'RuntimeError: ffmpeg could not read the file' }),
+      job({ id: 'd', state: 'done', params: { vod: '/Users/me/Movies/2026-12-11 stream.mp4' } }),
+    ],
+  });
+}
+
+function firstRun(resolveOk: boolean): FakeState {
+  const st = fakeState(resolveOk ? {} : { resolve: { state: 'offline' } });
+  st.settings.first_run_done = false;
+  st.ai.tier2.available = false;
+  return st;
+}
+
+async function axe(page: Page, label: string) {
+  // Rejected clip cards are dimmed to 55% by the design system; see design/proposals/ClipCard-rejected-contrast.md.
+  const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('.ca-clip.is-rejected').analyze();
+  expect(res.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+}
+
+async function noOverflow(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
 
 for (const width of WIDTHS) {
   test.describe(`at ${width}px`, () => {
@@ -11,36 +59,88 @@ for (const width of WIDTHS) {
       await page.goto('/#/gallery');
       await expect(page.getByRole('heading', { name: 'Components' })).toBeVisible();
       await expect(page).toHaveScreenshot(`gallery-${width}.png`, { fullPage: true });
+      await noOverflow(page);
     });
 
-    test('shell matches its baseline', async ({ page }) => {
+    test('jobs screen matches its baseline', async ({ page }) => {
+      await withDaemon(page, busyQueue());
       await page.goto('/');
-      await expect(page.getByRole('tablist')).toBeVisible();
-      await expect(page).toHaveScreenshot(`shell-${width}.png`);
+      await expect(page.getByText('6 min left')).toBeVisible();
+      await expect(page.getByText('Resolve connected')).toBeVisible();
+      await expect(page).toHaveScreenshot(`jobs-${width}.png`, { fullPage: true });
+      await noOverflow(page);
     });
 
-    test('gallery has no horizontal overflow', async ({ page }) => {
-      await page.goto('/#/gallery');
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(overflow).toBeLessThanOrEqual(0);
+    test('settings sheet matches its baseline', async ({ page }) => {
+      await withDaemon(page, fakeState());
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
+      await expect(page).toHaveScreenshot(`settings-${width}.png`, { fullPage: true });
+      await noOverflow(page);
+    });
+
+    test('first run matches its baseline', async ({ page }) => {
+      await withDaemon(page, firstRun(false));
+      await page.goto('/');
+      await expect(page.getByText('Can’t reach DaVinci Resolve')).toBeVisible();
+      await expect(page).toHaveScreenshot(`firstrun-resolve-${width}.png`);
+      await page.getByRole('button', { name: 'Keep going headless' }).click();
+      await page.getByRole('button', { name: 'Continue' }).click();
+      await page.getByRole('button', { name: 'Download 2.4 GB' }).click();
+      await expect(page.getByText('Downloading', { exact: true })).toBeVisible();
+      await expect(page).toHaveScreenshot(`firstrun-model-${width}.png`);
+      await noOverflow(page);
     });
   });
 }
 
-test('gallery and shell pass axe (WCAG 2.1 AA)', async ({ page }) => {
-  for (const url of ['/#/gallery', '/']) {
-    await page.goto(url);
-    // Rejected clip cards are dimmed to 55% by the design system; see design/proposals/ClipCard-rejected-contrast.md.
-    const res = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .exclude('.ca-clip.is-rejected')
-      .analyze();
-    expect(res.violations.map((v) => `${url} ${v.id}: ${v.nodes.length} nodes`)).toEqual([]);
-  }
+test('engine-down screen matches its baseline', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await withDaemon(page, null);
+  await page.goto('/');
+  await expect(page.getByText('Can’t reach the engine')).toBeVisible();
+  await expect(page).toHaveScreenshot('engine-down-360.png');
+});
+
+test('every screen passes axe (WCAG 2.1 AA)', async ({ page }) => {
+  await page.goto('/#/gallery');
+  await axe(page, 'gallery');
+
+  await withDaemon(page, busyQueue());
+  await page.goto('/');
+  await expect(page.getByText('6 min left')).toBeVisible();
+  await axe(page, 'jobs');
+  await page.getByRole('button', { name: 'New job' }).click();
+  await expect(page.getByText('RANKING STREAMERS.mp4', { exact: true })).toBeVisible();
+  await axe(page, 'new job');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
+  await axe(page, 'settings');
+  await page.getByRole('button', { name: 'Clear 665 MB' }).click();
+  await axe(page, 'settings confirm');
+});
+
+test('first run passes axe at every step', async ({ page }) => {
+  await withDaemon(page, firstRun(true));
+  await page.goto('/');
+  await expect(page.getByText('Scripting is on. Project: Stream edits')).toBeVisible();
+  await axe(page, 'step 1');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Found 14 recordings here')).toBeVisible();
+  await axe(page, 'step 2');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('button', { name: 'Download 2.4 GB' })).toBeVisible();
+  await axe(page, 'step 3');
+  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(page.getByRole('button', { name: 'Use Shorts 9:16' })).toBeVisible();
+  await axe(page, 'preset');
 });
 
 test('tabs are keyboard operable with a visible focus ring', async ({ page }) => {
+  await withDaemon(page, fakeState());
   await page.goto('/');
+  await expect(page.getByText('Resolve connected')).toBeVisible();
   await page.keyboard.press('Tab'); // settings button in the header
   await page.keyboard.press('Tab'); // the selected tab
   const jobs = page.getByRole('tab', { name: 'Jobs' });
@@ -65,13 +165,24 @@ test('motion stops under Reduce Motion', async ({ page }) => {
   for (const n of names) expect(n).toMatch(/^none\|0s/);
 });
 
-test('the built panel loads from file:// like the Resolve plugin does', async ({ page }) => {
+test('the built panel runs from file:// with the plugin host, like inside Resolve', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  const st = fakeState();
+  await withDaemon(page, st);
+  // What plugin/preload.js exposes; main.js reads daemon.json for it.
+  await page.addInitScript((url) => {
+    (window as unknown as { caHost: unknown }).caHost = {
+      daemonInfo: async () => ({ ok: true, url, token: 't' }),
+      resolveStatus: async () => ({ ok: false }),
+    };
+  }, WS_URL);
   const { pathToFileURL } = await import('node:url');
   const { resolve } = await import('node:path');
   await page.goto(pathToFileURL(resolve('dist/index.html')).href);
   await expect(page.getByRole('tablist')).toBeVisible();
+  await expect(page.getByText('Resolve connected')).toBeVisible();
+  expect(st.calls.map((c) => c.method)).toContain('jobs.list');
   expect(errors).toEqual([]);
 });

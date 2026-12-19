@@ -1,0 +1,38 @@
+import { job } from '../../tests/fakeDaemon';
+import { mapJob, sortJobs } from './mapJob';
+
+describe('mapJob', () => {
+  it('maps a running index job to stages, progress and ETA', () => {
+    const m = mapJob(job({ id: 'a', state: 'running', stage: 'index:shots', progress: 0.642, eta_s: 360 }));
+    expect(m.title).toBe('Index · 2026-12-18 stream.mp4');
+    expect(m.status).toBe('running');
+    expect(m.progress).toBe(64);
+    expect(m.stage).toBe('Shots');
+    expect(m.eta).toBe('6 min left');
+    expect(m.stages?.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done', 'done', 'active', 'pending', 'pending']);
+  });
+
+  it('says what failed in plain words, and marks the failed stage', () => {
+    const m = mapJob(job({ id: 'b', state: 'failed', stage: 'index:audio', error: 'RuntimeError: ffmpeg could not read the file\nTraceback…' }));
+    expect(m.meta).toBe('ffmpeg could not read the file');
+    expect(m.stages?.[1]).toEqual({ name: 'Audio', status: 'failed' });
+  });
+
+  it('labels the model download and finished jobs', () => {
+    expect(mapJob(job({ id: 'c', kind: 'tier2.install', params: {}, state: 'running', stage: 'tier2:model', progress: 0.5 })).stages?.map((s) => s.status)).toEqual(['done', 'done', 'active']);
+    const now = 1_797_700_000 * 1000;
+    expect(mapJob(job({ id: 'd', state: 'done' }), now).meta).toMatch(/^Finished /);
+    expect(mapJob(job({ id: 'e', state: 'queued', cancel_requested: true })).meta).toBe('Cancelling');
+  });
+
+  it('sorts running, queued, failed, done and hides cancelled', () => {
+    const order = sortJobs([
+      job({ id: 'done', state: 'done' }),
+      job({ id: 'x', state: 'cancelled' }),
+      job({ id: 'fail', state: 'failed' }),
+      job({ id: 'q', state: 'queued' }),
+      job({ id: 'run', state: 'running' }),
+    ]).map((j) => j.id);
+    expect(order).toEqual(['run', 'q', 'fail', 'done']);
+  });
+});

@@ -1,6 +1,6 @@
 // Content Automator: Workflow Integration plugin main process (Electron).
 // The renderer is sandboxed with context isolation; it only sees what preload.js exposes.
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -41,6 +41,25 @@ ipcMain.handle('ca:resolveStatus', async () => {
   } catch (e) {
     return { ok: false, error: String(e && e.message ? e.message : e) };
   }
+});
+
+const VIDEO_EXT = ['mp4', 'mov', 'mkv', 'flv', 'ts', 'm4v'];
+const expand = (p) => (typeof p === 'string' && p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);
+
+ipcMain.handle('ca:chooseFolder', async (event, defaultPath) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: expand(defaultPath) });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+});
+
+ipcMain.handle('ca:chooseFile', async (event, defaultPath) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const r = await dialog.showOpenDialog(win, {
+    properties: ['openFile'],
+    defaultPath: expand(defaultPath),
+    filters: [{ name: 'Videos', extensions: VIDEO_EXT }],
+  });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
 });
 
 function createWindow() {

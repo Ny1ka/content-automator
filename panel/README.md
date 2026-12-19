@@ -1,7 +1,8 @@
 # Panel
 
 The Content Automator panel: a DaVinci Resolve Workflow Integration plugin (React + TypeScript, Vite).
-It talks only to the engine daemon on 127.0.0.1 (ADR 0013).
+It talks only to the engine daemon on 127.0.0.1 (ADRs 0013, 0014). Start one with
+`uv run python -m engine daemon start` in `ai-clipper/`; `pnpm dev` finds it through `daemon.json`.
 
 ```sh
 pnpm install
@@ -13,6 +14,9 @@ pnpm e2e:update     # re-baseline screenshots (review the PNGs in e2e/__screensh
 pnpm package        # build/com.contentautomator.panel; then run its install.sh (admin) and restart Resolve
 ```
 
+- `src/api/`: the JSON-RPC client and daemon discovery. `src/app/`: the shell and `useRpc`.
+  `src/jobs`, `src/settings`, `src/firstrun`: the screens.
+- `tests/fakeDaemon.ts`: an in-memory daemon shared by vitest and Playwright.
 - `src/ui/`: ports of `design/system` components (same names, props, `ca-` classes, CSS variables).
 - `src/styles/tokens.css` is generated from `design/system/tokens.json`; never edit it.
 - `tests/tokenGuard.test.ts` fails on raw hex colors or pixel sizes that a token names.

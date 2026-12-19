@@ -1,0 +1,112 @@
+// Shapes the engine daemon returns (ai-clipper/engine/daemon.py, panel_api.py, settings.py).
+
+export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+
+export interface Job {
+  id: string;
+  kind: string;
+  params: Record<string, unknown>;
+  state: JobState;
+  stage: string | null;
+  progress: number;
+  eta_s: number | null;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  attempts: number;
+  created_at: number;
+  updated_at: number;
+  cancel_requested: boolean;
+}
+
+export interface JobEvent {
+  seq: number;
+  job_id: string;
+  type: string;
+  data: Record<string, unknown>;
+  ts: number;
+}
+
+export type ResourceMode = 'background' | 'balanced' | 'fast';
+
+export interface Settings {
+  schema: number;
+  first_run_done: boolean;
+  headless: boolean;
+  resource_mode: ResourceMode;
+  pause_while_live: boolean;
+  default_preset: 'shorts_9x16' | 'shorts_1x1';
+  folders: { vods: string; library: string; renders: string };
+  ai: { tier1: boolean; tier2: boolean };
+  media_sources: { commons: boolean; pexels: boolean; freesound: boolean };
+}
+
+/** A partial Settings, one level of nesting deep, as `settings.set` accepts it. */
+export type SettingsPatch = {
+  [K in keyof Settings]?: Settings[K] extends object ? Partial<Settings[K]> : Settings[K];
+};
+
+export interface ResolveStatus {
+  state: 'connected' | 'offline' | 'missing';
+  product?: string;
+  version?: string;
+  studio?: boolean;
+  project?: string | null;
+  error?: string;
+}
+
+export interface TierStatus {
+  enabled: boolean;
+  available: boolean;
+  name: string;
+  size_gb?: number;
+  install_job?: string | null;
+}
+
+export interface AiStatus {
+  tier1: TierStatus;
+  tier2: TierStatus;
+  tier3: TierStatus;
+}
+
+export interface StorageItem {
+  id: string;
+  label: string;
+  detail: string;
+  bytes: number;
+}
+
+export interface Storage {
+  items: StorageItem[];
+  clearable_bytes: number;
+}
+
+export interface FolderInfo {
+  path: string;
+  exists: boolean;
+  videos: number;
+}
+
+export interface VodFile {
+  path: string;
+  name: string;
+  bytes: number;
+  mtime: number;
+}
+
+/** method -> [params, result] */
+export interface Methods {
+  ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
+  'jobs.list': [{ states?: JobState[]; limit?: number }, Job[]];
+  'jobs.cancel': [{ id: string }, Job];
+  'index.submit': [{ vod: string }, Job];
+  'resolve.status': [Record<string, never>, ResolveStatus];
+  'settings.get': [Record<string, never>, Settings];
+  'settings.set': [SettingsPatch, Settings];
+  'ai.status': [Record<string, never>, AiStatus];
+  'ai.installTier2': [Record<string, never>, Job];
+  'storage.get': [Record<string, never>, Storage];
+  'storage.clear': [Record<string, never>, Storage & { freed_bytes: number }];
+  'folders.inspect': [{ path: string }, FolderInfo];
+  'vods.list': [{ limit?: number }, VodFile[]];
+}
+export type Method = keyof Methods;

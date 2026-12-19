@@ -35,8 +35,8 @@
 
 ## Open
 
-- The daemon authenticates WebSockets with an `Authorization` header, which browsers can't set. M2.5
-  will accept the token as a `Sec-WebSocket-Protocol` value as well.
+- ~~The daemon authenticates WebSockets with an `Authorization` header, which browsers can't set.~~
+  Done in M2.5: the token also rides as a `ca.token.*` subprotocol (ADR 0014).
 - Rejected ClipCards fail AA contrast through the system's 55% opacity. axe excludes them pending
   `design/proposals/ClipCard-rejected-contrast.md`.
 - Loading inside Resolve (Electron + WorkflowIntegration.node) needs the GUI and an admin install,

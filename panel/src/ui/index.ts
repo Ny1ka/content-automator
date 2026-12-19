@@ -19,6 +19,7 @@ export { PlanPreview, type PlanOp, type PlanPreviewProps } from './PlanPreview';
 export { PresetCard, type Aspect, type PresetCardProps } from './PresetCard';
 export { Progress, type ProgressProps } from './Progress';
 export { RangeTimeline, fmtMMSS, type RangeTimelineProps, type TimelineItem, type TimelineLane } from './RangeTimeline';
+export { SettingRow, SettingsSection, type SettingRowProps, type SettingsSectionProps } from './SettingRow';
 export { SegmentedControl, type SegmentedControlProps } from './SegmentedControl';
 export { Slider, type SliderProps } from './Slider';
 export { StyleScore, type StyleScoreProps } from './StyleScore';

@@ -1,5 +1,7 @@
 # Settings and first-run (M2.4, for CHECKPOINT 2a)
 
+**Status: approved by Nyika at CHECKPOINT 2a (2026-12-19), with the defaults below. Built in M2.5 (ADR 0014).**
+
 Static mockups of the two screens §7.10 lists as unmocked. They're built only from `design/system`
 (tokens.css, bundle.css, bundle.js). Open them in a browser, no server needed:
 
@@ -57,7 +59,7 @@ then a preset to start from. Buttons are `control-lg`.
 
 These use only existing tokens and existing colour pairs.
 
-## Questions for Nyika
+## Questions for Nyika (answered: use the defaults)
 
 1. **Tier order:** is a fixed order with on/off switches enough for now, or do you want the order
    itself to be editable (drag or move up/down)? The mockup shows a fixed order.

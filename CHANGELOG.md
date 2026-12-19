@@ -13,6 +13,11 @@
   closed.
 - Fixed (FFmpeg compiler): crops are now exact (were rounded to even source pixels, about 5 px off on
   the facecam layer), and output is tagged BT.709.
+- Panel talks to the engine (ADR 0014): live Resolve status in the header, the Jobs tab with real
+  queue, progress, ETA, cancel and try again, New job → index a VOD, a Settings sheet, and first run.
+  New daemon methods for settings, Resolve, AI and storage status, the Tier 2 download job, folders
+  and VOD lists. Browsers authenticate with a `ca.token.*` subprotocol. `ca build` honours the AI
+  model switches and the Renders folder.
 - Panel foundation (`panel/`, ADR 0013): React + TypeScript + Vite, all 30 design-system components
   ported to `src/ui` with tests, tokens generated from `tokens.json`, a token guard, a `#/gallery`
   route, Playwright screenshot baselines at 360/560 px, axe, keyboard and reduced-motion checks, a

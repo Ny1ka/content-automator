@@ -1,0 +1,181 @@
+// An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
+import type { AiStatus, Job, ResolveStatus, Settings, Storage, VodFile } from '../src/api/types';
+
+export interface FakeState {
+  settings: Settings;
+  jobs: Job[];
+  resolve: ResolveStatus;
+  ai: AiStatus;
+  storage: Storage;
+  vods: VodFile[];
+  calls: { method: string; params: Record<string, unknown> }[];
+}
+
+const NOW = 1_797_700_000; // fixed clock for stable screenshots
+
+export function job(over: Partial<Job> & Pick<Job, 'id'>): Job {
+  return {
+    kind: 'index',
+    params: { vod: '/Users/me/Movies/2026-12-18 stream.mp4' },
+    state: 'queued',
+    stage: null,
+    progress: 0,
+    eta_s: null,
+    result: null,
+    error: null,
+    attempts: 0,
+    created_at: NOW,
+    updated_at: NOW,
+    cancel_requested: false,
+    ...over,
+  };
+}
+
+export function fakeState(over: Partial<FakeState> = {}): FakeState {
+  return {
+    settings: {
+      schema: 1,
+      first_run_done: true,
+      headless: false,
+      resource_mode: 'balanced',
+      pause_while_live: true,
+      default_preset: 'shorts_9x16',
+      folders: { vods: '~/Movies', library: '~/Movies/Content Automator/Library', renders: '~/Movies/Content Automator/Renders' },
+      ai: { tier1: true, tier2: true },
+      media_sources: { commons: false, pexels: false, freesound: false },
+    },
+    jobs: [],
+    resolve: { state: 'connected', product: 'DaVinci Resolve Studio', version: '21.0.3', studio: true, project: 'Stream edits' },
+    ai: {
+      tier1: { enabled: true, available: true, name: 'Apple on-device model' },
+      tier2: { enabled: true, available: true, name: 'Qwen3.5 2B', size_gb: 2.4, install_job: null },
+      tier3: { enabled: false, available: false, name: 'Cloud model' },
+    },
+    storage: {
+      items: [
+        { id: 'index', label: 'VOD indexes', detail: '1 VOD', bytes: 665_000_000 },
+        { id: 'ai_cache', label: 'AI answers', detail: 'Saved model answers', bytes: 12_288 },
+      ],
+      clearable_bytes: 665_012_288,
+    },
+    vods: [
+      { path: '/Users/me/Movies/2026-12-18 stream.mp4', name: '2026-12-18 stream.mp4', bytes: 9_400_000_000, mtime: NOW - 3600 },
+      { path: '/Users/me/Movies/RANKING STREAMERS.mp4', name: 'RANKING STREAMERS.mp4', bytes: 3_100_000_000, mtime: NOW - 86400 },
+    ],
+    calls: [],
+    ...over,
+  };
+}
+
+export class FakeRpcError extends Error {
+  constructor(
+    readonly code: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let seq = 100;
+
+export function handle(st: FakeState, method: string, params: Record<string, unknown>): unknown {
+  st.calls.push({ method, params });
+  switch (method) {
+    case 'ping':
+      return { ok: true, version: '0.2.0', pid: 1 };
+    case 'settings.get':
+      return st.settings;
+    case 'settings.set': {
+      const next = structuredClone(st.settings) as unknown as Record<string, unknown>;
+      for (const [k, v] of Object.entries(params)) {
+        if (!(k in next)) throw new FakeRpcError(-32602, `SettingsError: unknown setting '${k}'`);
+        next[k] = v && typeof v === 'object' ? { ...(next[k] as object), ...v } : v;
+      }
+      st.settings = next as unknown as Settings;
+      return st.settings;
+    }
+    case 'resolve.status':
+      return st.resolve;
+    case 'ai.status':
+      return st.ai;
+    case 'ai.installTier2': {
+      const j = job({ id: `j${seq++}`, kind: 'tier2.install', params: {}, state: 'running', stage: 'tier2:packages', progress: 0.38, eta_s: 180 });
+      st.jobs.unshift(j);
+      st.ai.tier2.install_job = j.id;
+      return j;
+    }
+    case 'storage.get':
+      return st.storage;
+    case 'storage.clear': {
+      const freed = st.storage.clearable_bytes;
+      st.storage = { items: st.storage.items.map((i) => ({ ...i, bytes: 0, detail: i.id === 'index' ? '0 VODs' : i.detail })), clearable_bytes: 0 };
+      return { ...st.storage, freed_bytes: freed };
+    }
+    case 'folders.inspect':
+      return { path: String(params.path), exists: true, videos: 14 };
+    case 'vods.list':
+      return st.vods;
+    case 'jobs.list':
+      return st.jobs;
+    case 'index.submit': {
+      const j = job({ id: `j${seq++}`, params: { vod: String(params.vod) } });
+      st.jobs.unshift(j);
+      return j;
+    }
+    case 'jobs.cancel': {
+      const j = st.jobs.find((x) => x.id === params.id);
+      if (!j) throw new FakeRpcError(-32602, `KeyError: ${String(params.id)}`);
+      if (j.state === 'queued') j.state = 'cancelled';
+      else j.cancel_requested = true;
+      return j;
+    }
+    default:
+      throw new FakeRpcError(-32601, `unknown method '${method}'`);
+  }
+}
+
+/** One JSON-RPC message in, one reply string out (null for notifications). */
+export function reply(st: FakeState, raw: string): string | null {
+  const req = JSON.parse(raw) as { id?: number; method: string; params?: Record<string, unknown> };
+  try {
+    const result = handle(st, req.method, req.params ?? {});
+    return req.id == null ? null : JSON.stringify({ jsonrpc: '2.0', id: req.id, result });
+  } catch (e) {
+    const err = e instanceof FakeRpcError ? e : new FakeRpcError(-32603, String(e));
+    return JSON.stringify({ jsonrpc: '2.0', id: req.id ?? null, error: { code: err.code, message: err.message } });
+  }
+}
+
+/** A WebSocket look-alike for jsdom tests that answers from a FakeState. */
+export function fakeWebSocketClass(st: FakeState, opts: { refuse?: () => boolean } = {}) {
+  return class FakeWebSocket {
+    static instances: FakeWebSocket[] = [];
+    onopen: (() => void) | null = null;
+    onmessage: ((e: { data: string }) => void) | null = null;
+    onclose: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    closed = false;
+    constructor(
+      readonly url: string,
+      readonly protocols?: string | string[],
+    ) {
+      FakeWebSocket.instances.push(this);
+      setTimeout(() => {
+        if (opts.refuse?.()) return this.close();
+        this.onopen?.();
+      }, 0);
+    }
+    send(data: string) {
+      const out = reply(st, data);
+      if (out) setTimeout(() => !this.closed && this.onmessage?.({ data: out }), 0);
+    }
+    emit(method: string, params: unknown) {
+      this.onmessage?.({ data: JSON.stringify({ jsonrpc: '2.0', method, params }) });
+    }
+    close() {
+      if (this.closed) return;
+      this.closed = true;
+      setTimeout(() => this.onclose?.(), 0);
+    }
+  };
+}
