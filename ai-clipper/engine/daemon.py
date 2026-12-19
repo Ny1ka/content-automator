@@ -1,7 +1,8 @@
 """Engine daemon: JSON-RPC 2.0 over WebSocket on 127.0.0.1, token-authenticated (ADR 0001).
 
 `daemon.json` (mode 0600) in the data dir holds {port, token, pid}. Clients send the token as
-`Authorization: Bearer <token>`. Jobs run on a worker thread; job events are pushed to every
+`Authorization: Bearer <token>`, or, from a browser (which can't set headers on a WebSocket), as the
+subprotocol `ca.token.<token>` next to `ca.v1` (ADR 0013). Jobs run on a worker thread; job events are pushed to every
 connected client as `job.event` notifications.
 """
 
@@ -16,7 +17,7 @@ import os
 import secrets
 import signal
 import threading
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -24,13 +25,16 @@ from typing import Any
 from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Request, Response
+from websockets.typing import Subprotocol
 
 from .api import Engine
 from .jobs import JobState
 
 log = logging.getLogger("engine.daemon")
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
+SUBPROTOCOL = "ca.v1"
+TOKEN_PROTOCOL_PREFIX = "ca.token."
 Method = Callable[[dict[str, Any]], Any]
 
 
@@ -92,10 +96,21 @@ class Daemon:
 
     def _check_auth(self, connection: ServerConnection, request: Request) -> Response | None:
         del connection
-        got = request.headers.get("Authorization", "")
-        if not hmac.compare_digest(got.encode(), f"Bearer {self.token}".encode()):
+        if not self._token_ok(request):
             return Response(HTTPStatus.UNAUTHORIZED.value, "Unauthorized", _headers(), b"bad token\n")
         return None
+
+    def _token_ok(self, request: Request) -> bool:
+        got = request.headers.get("Authorization", "")
+        if got and hmac.compare_digest(got.encode(), f"Bearer {self.token}".encode()):
+            return True
+        offered = ",".join(request.headers.get_all("Sec-WebSocket-Protocol"))
+        for proto in (p.strip() for p in offered.split(",")):
+            if proto.startswith(TOKEN_PROTOCOL_PREFIX):
+                tok = proto.removeprefix(TOKEN_PROTOCOL_PREFIX)
+                if hmac.compare_digest(tok.encode(), self.token.encode()):
+                    return True
+        return False
 
     # ------------------------------------------------------------- rpc
 
@@ -166,7 +181,13 @@ class Daemon:
     # ------------------------------------------------------------- lifecycle
 
     async def serve(self, ready: Callable[[int], Awaitable[None] | None] | None = None) -> None:
-        async with serve(self._handle, "127.0.0.1", self.port, process_request=self._check_auth) as server:
+        async with serve(
+            self._handle,
+            "127.0.0.1",
+            self.port,
+            process_request=self._check_auth,
+            select_subprotocol=_select_subprotocol,
+        ) as server:
             self.port = _bound_port(server)
             self._write_daemon_file()
             threads = self._start_workers()
@@ -210,6 +231,12 @@ class Daemon:
             p.unlink(missing_ok=True)
 
 
+def _select_subprotocol(connection: ServerConnection, offered: Sequence[Subprotocol]) -> Subprotocol | None:
+    """Browsers offer ca.v1 (+ the token protocol); header-authenticated clients offer none."""
+    del connection
+    return Subprotocol(SUBPROTOCOL) if SUBPROTOCOL in offered else None
+
+
 def _headers() -> Any:
     from websockets.datastructures import Headers
 
@@ -241,7 +268,12 @@ def main() -> None:
         capabilities.write()  # ADR 0008: refreshed at every start
     except Exception:  # noqa: BLE001
         log.exception("capabilities probe failed")
-    asyncio.run(Daemon(Engine()).serve())
+    from .panel_api import register
+
+    engine = Engine()
+    daemon = Daemon(engine)
+    register(daemon, engine)
+    asyncio.run(daemon.serve())
 
 
 if __name__ == "__main__":

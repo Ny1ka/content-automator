@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -80,6 +81,13 @@ class Engine:
         return {"candidates": [c.to_json() for c in find_candidates(view, k=k)]}
 
 
+def eta_from_rate(elapsed_s: float, frac: float) -> float | None:
+    """Seconds left if the rest goes at the average rate so far; None until there's enough to go on."""
+    if frac < 0.05 or elapsed_s < 5 or frac >= 1:
+        return None
+    return round(elapsed_s * (1 - frac) / frac, 1)
+
+
 def run_index(
     params: Mapping[str, Any],
     progress: Callable[[str, float, float | None], None],
@@ -90,11 +98,12 @@ def run_index(
     from index.pipeline import index_vod
 
     done: dict[str, float] = {}
+    t0 = time.monotonic()
 
     def on_stage(stage: str, frac: float, msg: str) -> None:
         done[stage] = frac
         total = sum(INDEX_STAGE_WEIGHTS.get(s, 0.05) * f for s, f in done.items())
-        progress(f"index:{stage}", min(0.99, total), None)
+        progress(f"index:{stage}", min(0.99, total), eta_from_rate(time.monotonic() - t0, total))
 
     extra = {k: v for k, v in params.items() if k != "vod"}
     vod, out, recs = index_vod(str(params["vod"]), params=extra, progress=on_stage, root=root)

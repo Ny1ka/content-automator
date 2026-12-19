@@ -1,0 +1,109 @@
+"""User settings (settings.json in the data dir), edited from the panel's Settings sheet and first run.
+
+Patches are validated key by key against DEFAULTS: unknown keys, wrong types and values outside an
+enum are rejected, so a bad client can't write junk the engine later trips on.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import threading
+from pathlib import Path
+from typing import Any
+
+SCHEMA = 1
+RESOURCE_MODES = ("background", "balanced", "fast")
+
+DEFAULTS: dict[str, Any] = {
+    "schema": SCHEMA,
+    "first_run_done": False,
+    "headless": False,  # the user chose to keep going without Resolve during first run
+    "resource_mode": "balanced",
+    "pause_while_live": True,
+    "default_preset": "shorts_9x16",
+    "folders": {
+        "vods": "~/Movies",
+        "library": "~/Movies/Content Automator/Library",
+        "renders": "~/Movies/Content Automator/Renders",
+    },
+    "ai": {"tier1": True, "tier2": True},
+    "media_sources": {"commons": False, "pexels": False, "freesound": False},
+}
+
+PRESETS = ("shorts_9x16", "shorts_1x1")  # styles/builtin
+ENUMS: dict[str, tuple[str, ...]] = {"resource_mode": RESOURCE_MODES, "default_preset": PRESETS}
+
+
+class SettingsError(ValueError):
+    pass
+
+
+def _merge(base: dict[str, Any], patch: dict[str, Any], defaults: dict[str, Any], path: str) -> None:
+    for key, value in patch.items():
+        dotted = f"{path}{key}"
+        if key == "schema" or key not in defaults:
+            raise SettingsError(f"unknown setting {dotted!r}")
+        want = defaults[key]
+        if isinstance(want, dict):
+            if not isinstance(value, dict):
+                raise SettingsError(f"{dotted} must be an object")
+            _merge(base[key], value, want, f"{dotted}.")  # pyright: ignore[reportUnknownArgumentType]
+            continue
+        if type(value) is not type(want):  # bool is not int here, on purpose
+            raise SettingsError(f"{dotted} must be {type(want).__name__}")
+        if dotted in ENUMS and value not in ENUMS[dotted]:
+            raise SettingsError(f"{dotted} must be one of {', '.join(ENUMS[dotted])}")
+        if path == "folders." and not (value.startswith("/") or value.startswith("~")):
+            raise SettingsError(f"{dotted} must be an absolute path")
+        base[key] = value
+
+
+def _fill(stored: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
+    """Defaults overlaid with the stored values that are still valid (a hand-edited file can't break us)."""
+    out = copy.deepcopy(defaults)
+    for key, value in stored.items():
+        if key not in defaults or key == "schema":
+            continue
+        try:
+            _merge(out, {key: value}, defaults, "")
+        except SettingsError:
+            continue
+    return out
+
+
+class Settings:
+    def __init__(self, root: Path) -> None:
+        self.path = root / "settings.json"
+        self._lock = threading.Lock()
+
+    def get(self) -> dict[str, Any]:
+        try:
+            stored = json.loads(self.path.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            stored = {}
+        return _fill(stored if isinstance(stored, dict) else {}, DEFAULTS)  # pyright: ignore[reportUnknownArgumentType]
+
+    def patch(self, changes: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            current = self.get()
+            _merge(current, changes, DEFAULTS, "")
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(current, indent=2, sort_keys=True))
+            os.replace(tmp, self.path)
+            return current
+
+    def folder(self, name: str) -> Path:
+        return Path(str(self.get()["folders"][name])).expanduser()
+
+
+def ai_config(root: Path | None = None) -> Any:
+    """The router config the user's AI model switches ask for (Rules/Tier 0 always stays last)."""
+    from ai.router import AIConfig, Tier
+    from index.paths import data_root
+
+    r = root or data_root()
+    on = Settings(r).get()["ai"]
+    order: list[Tier] = [t for t in ("tier1", "tier2") if on[t]]
+    return AIConfig(order=(*order, "tier0"), cache_path=r / "ai_cache.sqlite")

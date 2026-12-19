@@ -107,7 +107,9 @@ def build(
             if router is None:
                 from ai.router import Router
 
-                router = Router()
+                from .settings import ai_config
+
+                router = Router(ai_config())
             window, label = ai_label(view, cand, router)
             meta["label"] = label
     store = VersionStore(edits_root)

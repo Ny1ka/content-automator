@@ -171,6 +171,12 @@ def cmd_find(a: argparse.Namespace, root: Path) -> int:
 # ------------------------------------------------------------------ build
 
 
+def _renders_folder(root: Path) -> Path:
+    from .settings import Settings
+
+    return Settings(root).folder("renders")
+
+
 def cmd_build(a: argparse.Namespace, root: Path) -> int:
     from .build import build
 
@@ -186,7 +192,7 @@ def cmd_build(a: argparse.Namespace, root: Path) -> int:
         candidate=a.candidate,
         use_ai=a.ai,
         edits_root=root / "edits",
-        renders_root=Path(a.out) if a.out else root / "renders",
+        renders_root=Path(a.out) if a.out else _renders_folder(root),
         job=a.job,
         render=not a.no_render,
         resolve=a.resolve,
@@ -289,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--ai", action="store_true", help="let the on-device model pick boundaries/title (Tier 1)")
     b.add_argument("--job")
     b.add_argument("--no-render", action="store_true")
-    b.add_argument("--out", help="renders folder (default: data dir/renders)")
+    b.add_argument("--out", help="renders folder (default: the Renders folder in Settings)")
     b.add_argument("--resolve", action="store_true", help="also build the timeline in DaVinci Resolve")
     b.add_argument("--resolve-project", help="Resolve project to build in (loaded or created; default: the open one)")
     b.add_argument("--render-with", choices=["ffmpeg", "resolve"], default="ffmpeg")
