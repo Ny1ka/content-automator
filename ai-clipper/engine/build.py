@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -89,6 +90,7 @@ def build(
     resolve: bool = False,
     resolve_project: str | None = None,
     render_with: str = "ffmpeg",
+    progress: Callable[[str, float], None] | None = None,
 ) -> list[BuildResult]:
     from compile.ffmpeg import compile_ffmpeg
     from passes.build import build_short
@@ -112,9 +114,13 @@ def build(
                 router = Router(ai_config())
             window, label = ai_label(view, cand, router)
             meta["label"] = label
+    report = progress or _no_progress
     store = VersionStore(edits_root)
     results: list[BuildResult] = []
-    for preset in presets:
+    n = len(presets)
+    for k, preset in enumerate(presets):
+        base, span = k / n, 1 / n
+        report("plan", base)
         style, folder = load_pack(preset)
         name = f"{slugify(meta.get('label', {}).get('title', '') or f'c{candidate or 0}')}_{style.slug}"
         if candidate:
@@ -127,13 +133,17 @@ def build(
         out = renders_root / job / f"{name}_v{version}.mp4"
         work = renders_root / job / ".work" / f"{name}_v{version}"
         if resolve:
-            rb = _to_resolve(
+            report("resolve", base + 0.1 * span)
+            rb, launched = _to_resolve(
                 ir, resolve_project, work, path.with_name(f"v{version}.map.json"),
                 out if (render and render_with == "resolve") else None,
+                lambda stage, f, base=base, span=span: report(stage, base + (0.1 + 0.85 * f) * span),
             )  # fmt: skip
             summary["resolve"] = rb.to_json()
+            summary["headless"] = launched
             video = rb.render
         if render and not (resolve and render_with == "resolve"):
+            report("render", base + 0.5 * span)
             rr = compile_ffmpeg(ir, out, work_dir=work)
             video = rr.out
             summary["render"] = rr.to_json()
@@ -143,22 +153,58 @@ def build(
     return results
 
 
-def _to_resolve(ir: EditIR, project_name: str | None, work: Path, map_path: Path, render_to: Path | None) -> Any:
-    """Build the IR as a Resolve timeline (launching `Resolve -nogui` if Resolve is closed)."""
+HEADLESS_PROJECT = "Content Automator"
+
+
+def _to_resolve(
+    ir: EditIR,
+    project_name: str | None,
+    work: Path,
+    map_path: Path,
+    render_to: Path | None,
+    progress: Callable[[str, float], None] | None = None,
+) -> tuple[Any, bool]:
+    """Build the IR as a Resolve timeline, launching `Resolve -nogui` if Resolve is closed.
+
+    Returns (result, launched). With Resolve open it builds in the open project (the user watches it);
+    headless, it builds in the given project or in its own "Content Automator" project, never in
+    whatever project Resolve happened to restore.
+    """
     from compile.resolve import compile_resolve
     from resolve_api import ResolveApp, connect
 
     conn = connect(launch_headless=True)
+    launched = conn.launched is not None
     try:
         app = ResolveApp(conn.raw)
-        project = app.open_project(project_name) if project_name else app.current_project()
+        name = project_name or (HEADLESS_PROJECT if launched else None)
+        project = app.open_project(name) if name else app.current_project()
         if project is None:
-            raise RuntimeError("no Resolve project is open; pass --resolve-project NAME")
-        res = compile_resolve(ir, project, work_dir=work, map_path=map_path, render_to=render_to)
+            raise RuntimeError("no Resolve project is open; open one in Resolve, or name a project")
+        res = compile_resolve(ir, project, work_dir=work, map_path=map_path, render_to=render_to, progress=progress)
         app.save_project()
-        return res
+        return res, launched
     finally:
         conn.close()  # quits Resolve only if we launched it
+
+
+def plan_target(target: str, resolve_running: bool) -> tuple[bool, str]:
+    """(build in Resolve?, render with) for a build job (§7.7 Headless).
+
+    auto: Resolve open → build there (live) and render with Resolve; closed → render with FFmpeg.
+    resolve: always Resolve, launching it with -nogui when closed. ffmpeg: never touch Resolve.
+    """
+    if target == "ffmpeg":
+        return False, "ffmpeg"
+    if target == "resolve":
+        return True, "resolve"
+    if target == "auto":
+        return (True, "resolve") if resolve_running else (False, "ffmpeg")
+    raise ValueError(f"target must be auto, resolve or ffmpeg, not {target!r}")
+
+
+def _no_progress(_stage: str, _frac: float) -> None:
+    pass
 
 
 def _counts(ir: EditIR) -> dict[str, int]:

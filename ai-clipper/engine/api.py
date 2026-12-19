@@ -46,8 +46,14 @@ class Engine:
     def register(self, kind: str, handler: Handler) -> None:
         self.handlers[kind] = handler
 
-    def worker(self, name: str | None = None) -> Worker:
-        return Worker(self.queue, self.handlers, name=name)
+    def worker(
+        self,
+        name: str | None = None,
+        *,
+        may_start: Callable[[], bool] | None = None,
+        hold: Callable[[], bool] | None = None,
+    ) -> Worker:
+        return Worker(self.queue, self.handlers, name=name, may_start=may_start, hold=hold)
 
     def submit_index(self, vod: str, *, transcript: str | None = None) -> Job:
         path = str(Path(vod).expanduser().resolve())

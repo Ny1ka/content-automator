@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import shutil
@@ -14,7 +15,8 @@ from typing import Any
 
 from .api import Engine
 from .jobs import JobState
-from .settings import Settings
+from .policy import EnginePolicy
+from .settings import PRESETS, Settings
 from .worker import Cancelled, JobContext
 
 log = logging.getLogger("engine.panel_api")
@@ -243,14 +245,122 @@ def list_vods(folder: Path, limit: int = 50) -> list[dict[str, Any]]:
     return out
 
 
+# ------------------------------------------------------------------ build
+
+
+TARGETS = ("auto", "resolve", "ffmpeg")
+
+
+def validate_build(p: dict[str, Any]) -> dict[str, Any]:
+    vod = str(p["vod"])
+    out: dict[str, Any] = {"vod": vod, "target": str(p.get("target", "auto")), "ai": bool(p.get("ai", True))}
+    if out["target"] not in TARGETS:
+        raise ValueError(f"target must be one of {', '.join(TARGETS)}")
+    if p.get("window") is not None:
+        w = p["window"]
+        if not (isinstance(w, list) and len(w) == 2 and all(isinstance(x, int | float) for x in w) and w[0] < w[1]):  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+            raise ValueError("window must be [start_s, end_s]")
+        out["window"] = [float(w[0]), float(w[1])]  # pyright: ignore[reportUnknownArgumentType]
+    elif isinstance(p.get("candidate"), int) and int(p["candidate"]) >= 1:
+        out["candidate"] = int(p["candidate"])
+    else:
+        raise ValueError("give a candidate rank (1 = best) or a window")
+    presets = p.get("presets")
+    if presets is not None:
+        if not isinstance(presets, list) or not presets or any(x not in PRESETS for x in presets):  # pyright: ignore[reportUnknownVariableType]
+            raise ValueError(f"presets must be a list of {', '.join(PRESETS)}")
+        out["presets"] = [str(x) for x in presets]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    if p.get("resolve_project"):
+        out["resolve_project"] = str(p["resolve_project"])
+    return out
+
+
+def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], dict[str, Any]]:
+    def run(ctx: JobContext) -> dict[str, Any]:
+        from resolve_api.connect import running
+
+        from .build import build, plan_target
+
+        p = ctx.job.params
+        resolve, render_with = plan_target(str(p.get("target", "auto")), running())
+        ctx.progress("build:plan", 0.02)
+        window = p.get("window")
+        results = build(
+            engine.view(str(p["vod"])),
+            presets=list(p.get("presets") or [settings.get()["default_preset"]]),
+            window=(float(window[0]), float(window[1])) if window else None,
+            candidate=p.get("candidate"),
+            use_ai=bool(p.get("ai", True)),
+            edits_root=engine.root / "edits",
+            renders_root=settings.folder("renders"),
+            resolve=resolve,
+            resolve_project=p.get("resolve_project"),
+            render_with=render_with,
+            progress=lambda stage, f: ctx.progress(f"build:{stage}", min(0.99, 0.02 + 0.97 * f)),
+        )
+        deliverables: list[dict[str, Any]] = []
+        for r in results:
+            rs: dict[str, Any] = r.summary.get("resolve") or {}
+            label: dict[str, Any] = r.summary.get("label") or {}
+            deliverables.append(
+                {
+                    "name": r.deliverable,
+                    "video": str(r.video) if r.video else None,
+                    "ir": str(r.ir_path),
+                    "timeline": rs.get("timeline"),
+                    "headless": bool(r.summary.get("headless")),
+                    "duration_s": r.summary.get("duration_s"),
+                    "title": label.get("title"),
+                }
+            )
+        return {"target": "resolve" if resolve else "ffmpeg", "deliverables": deliverables}
+
+    return run
+
+
+def _open(cmd: list[str]) -> None:
+    subprocess.run(cmd, check=False, timeout=10)
+
+
+def reveal(path: str, allowed: list[Path], opener: Callable[[list[str]], Any] | None = None) -> dict[str, Any]:
+    """Show a render in Finder; only files under the renders folders."""
+    p = Path(path).expanduser().resolve()
+    if not any(p.is_relative_to(a.expanduser().resolve()) for a in allowed):
+        raise ValueError("can only show files in the Renders folder")
+    if not p.exists():
+        raise FileNotFoundError(f"{p.name} isn't there any more")
+    (opener or _open)(["open", "-R", str(p)])
+    return {"ok": True}
+
+
 # ------------------------------------------------------------------ registration
 
 
-def register(daemon: Any, engine: Engine, *, resolve_status: ResolveStatus | None = None) -> Settings:
-    """Add the panel methods to a Daemon and the Tier 2 install handler to the engine."""
+def register(
+    daemon: Any,
+    engine: Engine,
+    *,
+    resolve_status: ResolveStatus | None = None,
+    policy: EnginePolicy | None = None,
+    opener: Callable[[list[str]], Any] | None = None,
+) -> Settings:
+    """Add the panel methods to a Daemon and the Tier 2 install and build handlers to the engine."""
     settings = Settings(engine.root)
     status = resolve_status or ResolveStatus()
+    pol = policy or EnginePolicy(settings)
     engine.register("tier2.install", run_install_tier2)
+    engine.register("build", build_handler(engine, settings))
+
+    def submit_build(p: dict[str, Any]) -> dict[str, Any]:
+        from index.vod import vod_hash
+
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+
+        params = validate_build(p)
+        engine.index_dir(params["vod"])  # fails early, in words, if the VOD isn't indexed
+        key = json.dumps({k: v for k, v in params.items() if k != "vod"}, sort_keys=True)
+        h = params["vod"] if re.match(r"^[0-9a-f]{16}$", params["vod"]) else vod_hash(Path(params["vod"]).expanduser())
+        return _job(engine.queue.submit("build", params, dedupe_key=f"build:{h}:{key}"))
 
     def submit_tier2(_: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
@@ -267,6 +377,9 @@ def register(daemon: Any, engine: Engine, *, resolve_status: ResolveStatus | Non
         "storage.clear": lambda p: clear_storage(engine),
         "folders.inspect": lambda p: inspect_folder(str(p["path"])),
         "vods.list": lambda p: list_vods(settings.folder("vods"), int(p.get("limit", 50))),
+        "engine.status": lambda p: pol.status(),
+        "build.submit": submit_build,
+        "files.reveal": lambda p: reveal(str(p["path"]), [settings.folder("renders"), engine.root / "renders"], opener),
     }
     for name, fn in methods.items():
         daemon.add_method(name, fn)

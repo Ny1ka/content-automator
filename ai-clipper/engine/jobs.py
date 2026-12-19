@@ -338,6 +338,11 @@ class JobQueue:
                 ids.append(job_id)
             return ids
 
+    def note(self, job_id: str, event_type: str, data: dict[str, Any] | None = None) -> None:
+        """Record an informational event (e.g. held/resumed) without changing the job."""
+        with self._connect() as connection:
+            self._event(connection, job_id, event_type, data or {})
+
     def events(self, *, after: int = 0, limit: int = 500) -> list[dict[str, Any]]:
         with self._connect() as connection:
             rows = connection.execute(

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 import uuid
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -20,15 +21,36 @@ class Cancelled(Exception):
 class JobContext:
     """Handler access to job progress and cancellation."""
 
-    def __init__(self, queue: JobQueue, job: Job, worker: str) -> None:
+    def __init__(
+        self,
+        queue: JobQueue,
+        job: Job,
+        worker: str,
+        hold: Callable[[], bool] | None = None,
+        hold_poll_s: float = 2.0,
+    ) -> None:
         self.job = job
         self._queue = queue
         self._worker = worker
+        self._hold = hold
+        self._hold_poll_s = hold_poll_s
 
     def progress(self, stage: str, progress: float, eta_s: float | None = None) -> None:
         self._queue.progress(self.job.id, stage=stage, progress=progress, eta_s=eta_s)
         self._queue.heartbeat(self.job.id, self._worker)
         self.check_cancelled()
+        self.wait_while_held()
+
+    def wait_while_held(self) -> None:
+        """Pause here while the engine says so (pause while live), staying cancellable and alive."""
+        if self._hold is None or not self._hold():
+            return
+        self._queue.note(self.job.id, "held")
+        while self._hold():
+            self._queue.heartbeat(self.job.id, self._worker)
+            self.check_cancelled()
+            time.sleep(self._hold_poll_s)
+        self._queue.note(self.job.id, "resumed")
 
     def check_cancelled(self) -> None:
         if self._queue.get(self.job.id).cancel_requested:
@@ -49,15 +71,21 @@ class Worker:
         name: str | None = None,
         heartbeat_s: float = 5.0,
         stale_after_s: float = 60.0,
+        may_start: Callable[[], bool] | None = None,
+        hold: Callable[[], bool] | None = None,
     ) -> None:
         self.queue = queue
         self.handlers = handlers
+        self.may_start = may_start
+        self.hold = hold
         self.name = name or f"worker_{uuid.uuid4().hex[:12]}"
         self.heartbeat_s = heartbeat_s
         self.stale_after_s = stale_after_s
 
     def run_once(self) -> Job | None:
         self.queue.requeue_stale(older_than_s=self.stale_after_s)
+        if self.may_start is not None and not self.may_start():
+            return None
         job = self.queue.claim_next(self.name, self.handlers.keys())
         if job is None:
             return None
@@ -70,7 +98,7 @@ class Worker:
             daemon=True,
         )
         heartbeat_thread.start()
-        context = JobContext(self.queue, job, self.name)
+        context = JobContext(self.queue, job, self.name, hold=self.hold)
         try:
             try:
                 result = handler(context)

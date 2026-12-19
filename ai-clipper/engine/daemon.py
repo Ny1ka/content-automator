@@ -29,6 +29,8 @@ from websockets.typing import Subprotocol
 
 from .api import Engine
 from .jobs import JobState
+from .notify import Notifier, message
+from .policy import EnginePolicy
 
 log = logging.getLogger("engine.daemon")
 
@@ -65,8 +67,18 @@ def read_daemon_file(root: Path) -> dict[str, Any] | None:
 
 
 class Daemon:
-    def __init__(self, engine: Engine, *, port: int = 0, workers: int = 1) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        *,
+        port: int = 0,
+        workers: int = 1,
+        policy: EnginePolicy | None = None,
+        notifier: Notifier | None = None,
+    ) -> None:
         self.engine = engine
+        self.policy = policy
+        self.notifier = notifier
         self.port = port
         self.token = secrets.token_urlsafe(32)
         self.clients: set[ServerConnection] = set()
@@ -164,15 +176,28 @@ class Daemon:
             events = await asyncio.to_thread(self.engine.queue.events, after=seq)
             for ev in events:
                 seq = max(seq, int(ev["seq"]))
+                if self.notifier is not None and ev["type"] in ("done", "failed"):
+                    await asyncio.to_thread(self._notify, str(ev["job_id"]))
                 msg = json.dumps({"jsonrpc": "2.0", "method": "job.event", "params": ev}, default=str)
                 for ws in list(self.clients):
                     with contextlib.suppress(ConnectionClosed):
                         await ws.send(msg)
 
+    def _notify(self, job_id: str) -> None:
+        try:
+            msg = message(_job(self.engine.queue.get(job_id)))
+            if msg is not None and self.notifier is not None:
+                self.notifier(*msg)
+        except Exception:  # noqa: BLE001 - a notification must never break event delivery
+            log.exception("notify failed")
+
     def _start_workers(self) -> list[threading.Thread]:
         threads: list[threading.Thread] = []
+        policy = self.policy
         for i in range(self.n_workers):
-            w = self.engine.worker(name=f"daemon-{os.getpid()}-{i}")
+            may_start = (lambda slot=i: policy.may_start(slot)) if policy else None
+            hold = policy.paused if policy else None
+            w = self.engine.worker(name=f"daemon-{os.getpid()}-{i}", may_start=may_start, hold=hold)
             t = threading.Thread(target=w.run_forever, kwargs={"stop": self.stop_event}, daemon=True, name=w.name)
             t.start()
             threads.append(t)
@@ -268,11 +293,15 @@ def main() -> None:
         capabilities.write()  # ADR 0008: refreshed at every start
     except Exception:  # noqa: BLE001
         log.exception("capabilities probe failed")
+    from .notify import osascript_notify
     from .panel_api import register
+    from .policy import MODE_WORKERS
+    from .settings import Settings
 
     engine = Engine()
-    daemon = Daemon(engine)
-    register(daemon, engine)
+    policy = EnginePolicy(Settings(engine.root))
+    daemon = Daemon(engine, workers=max(MODE_WORKERS.values()), policy=policy, notifier=osascript_notify)
+    register(daemon, engine, policy=policy)
     asyncio.run(daemon.serve())
 
 
