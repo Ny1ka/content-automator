@@ -44,6 +44,9 @@ class Task(Generic[T]):
     max_output_tokens: int = 256
     system: str = "Answer only with the requested JSON structure."
     check: Callable[[T, Mapping[str, Any]], list[str]] = field(default=lambda out, inputs: [])
+    # property -> input key holding the allowed values for this call (e.g. the option ids code prepared).
+    # Guided generation then cannot produce anything else.
+    dynamic_enums: Mapping[str, str] = field(default_factory=lambda: dict[str, str]())
 
     def __post_init__(self) -> None:
         if not _PROMPT_NAME.match(self.prompt):
@@ -69,7 +72,7 @@ class Task(Generic[T]):
 
         return re.sub(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}", sub, text)
 
-    def json_schema(self) -> dict[str, Any]:
+    def json_schema(self, inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Flat JSON schema for guided generation (no $defs/titles: the on-device model wants it simple)."""
         schema = self.output.model_json_schema()
         props: dict[str, Any] = {}
@@ -77,6 +80,9 @@ class Task(Generic[T]):
             p = {kk: vv for kk, vv in v.items() if kk in ("type", "enum", "maxLength", "minimum", "maximum")}
             if "const" in v:
                 p["enum"] = [v["const"]]
+            if inputs is not None and k in self.dynamic_enums:
+                p["enum"] = [str(x) for x in inputs[self.dynamic_enums[k]]]
+                p.pop("maxLength", None)
             props[k] = p
         return {"type": "object", "properties": props, "required": list(schema.get("required", props.keys()))}
 

@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "slug": "shorts_1x1",
+  "name": "Square 1:1 (hand-written)",
+  "format": {"aspect": "1:1", "width": 1080, "height": 1080, "fps": 60, "layout": "square_pip",
+             "facecam_share": 0.3, "min_len_s": 15, "max_len_s": 60},
+  "pacing": {"pause_mode": "tighten", "dead_air_gap": 2.5, "max_dead_air_s": 1.0},
+  "zoom": {"enabled": true, "triggers": ["loud_spike", "cue"], "scale": 1.15, "punch_scale": 1.25,
+           "in_s": 0.0, "out_s": 0.0, "hold_s": 1.2, "style": "punch", "min_gap_s": 5.0, "max_per_min": 5},
+  "captions": {"enabled": true, "words_per_card": 4, "max_chars": 26,
+               "font": "/System/Library/Fonts/Supplemental/Impact.ttf", "size_px": 72,
+               "fill": "#FFFFFF", "emphasis_fill": "#4FD1FF", "stroke_px": 7, "stroke_color": "#000000",
+               "position_y": 0.82, "uppercase": true, "animation": "none", "pause_break_s": 0.35},
+  "sfx": {"enabled": true, "on_zoom": "pop", "gain_db": -12, "min_gap_s": 4.0},
+  "color": {"saturation": 1.05, "lut": null},
+  "audio": {"loudness_lufs": -14, "true_peak_db": -1}
+}

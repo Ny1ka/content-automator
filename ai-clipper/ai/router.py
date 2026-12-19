@@ -192,7 +192,7 @@ class Router:
                     raw = backend.generate(
                         attempt_prompt,
                         system=task.system,
-                        schema=task.json_schema(),
+                        schema=task.json_schema(inputs),
                         images=images,
                         max_tokens=task.max_output_tokens,
                     )
@@ -223,7 +223,8 @@ class Router:
                 self.cache.put(key, value.model_dump(mode="json"))
                 log.info("ai ok", extra={"task": task.name, "tier": tier, "s": round(dt, 2)})
                 return Result(value, tier, backend.model_id, calls=calls, errors=errors)
-        return self._fallback(task, inputs, "no model tier available", calls=calls, errors=errors)
+        reason = f"all tiers failed: {errors[-1]}" if errors else "no model tier available"
+        return self._fallback(task, inputs, reason, calls=calls, errors=errors)
 
     def _fallback(
         self,

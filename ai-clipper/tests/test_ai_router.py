@@ -168,3 +168,9 @@ def test_real_tier2_frame_label(tmp_path: Path) -> None:
     b.unload()
     assert res.tier == "tier2", res.errors
     assert res.value.scene in ("browser", "facecam")
+
+
+def test_dynamic_enums_constrain_ids_per_call() -> None:
+    s = CLIP_LABEL.json_schema(_inputs())
+    assert s["properties"]["option"]["enum"] == ["A", "B"]
+    assert s["properties"]["hook"]["enum"] == ["H1", "H2"]

@@ -207,6 +207,29 @@ def cmd_build(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ ai
+
+
+def cmd_ai(a: argparse.Namespace, root: Path) -> int:
+    from ai.backends import tier2_python
+    from ai.router import AIConfig, Router
+
+    if a.action == "status":
+        print(json.dumps(Router(AIConfig(cache_path=root / "ai_cache.sqlite")).status(), indent=2))
+        return 0
+    py = tier2_python()
+    if not a.yes:
+        print("Installs the optional Tier 2 component: an MLX venv (~790 MB) and Qwen3.5-2B-4bit (~1.6 GB,")
+        print(f"Apache-2.0) into {py.parent.parent.parent}. Re-run with --yes to download.")
+        return 1
+    venv = py.parent.parent
+    subprocess.run(["uv", "venv", "-q", "-p", "3.13", str(venv)], check=True)
+    subprocess.run(["uv", "pip", "install", "-q", "-p", str(py), "mlx-vlm", "pydantic", "pillow"], check=True)
+    code = "from mlx_vlm import load; load('mlx-community/Qwen3.5-2B-4bit'); print('model ready')"
+    subprocess.run([str(py), "-I", "-c", code], check=True)
+    return 0
+
+
 # ------------------------------------------------------------------ main
 
 
@@ -236,6 +259,10 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--query")
     f.add_argument("--json", action="store_true")
 
+    ai = sub.add_parser("ai", help="model tiers: status, install the optional Tier 2 component")
+    ai.add_argument("action", choices=["status", "install-tier2"])
+    ai.add_argument("--yes", action="store_true", help="consent to the Tier 2 download")
+
     b = sub.add_parser("build", help="build and render shorts from a window or a found candidate")
     b.add_argument("vod", help="VOD path or index hash")
     g = b.add_mutually_exclusive_group(required=True)
@@ -260,6 +287,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_find(a, root)
     if a.cmd == "build":
         return cmd_build(a, root)
+    if a.cmd == "ai":
+        return cmd_ai(a, root)
     return 2
 
 

@@ -288,7 +288,10 @@ def rolling_median(x: F32, win: int) -> F32:
     if len(x) == 0:
         return x
     half = win // 2
-    padded = np.pad(x, (half, win - half - 1), mode="edge")
+    # Reflect, not edge: edge padding repeats the first sample (often near-silence at a stream's start),
+    # which made everything in the first window look "loud".
+    mode = "reflect" if len(x) > win else "edge"
+    padded = np.pad(x, (half, win - half - 1), mode=mode)
     view = np.lib.stride_tricks.sliding_window_view(padded, win)
     return np.median(view, axis=1).astype(np.float32)
 
@@ -614,8 +617,10 @@ def facecam_zone(faces: list[tuple[float, Box]], *, grid: int = 20, small_h: flo
     x1 = float(np.percentile(arr[:, 0] + arr[:, 2], 95))
     y1 = float(np.percentile(arr[:, 1] + arr[:, 3], 95))
     mh = float(np.median(arr[:, 3]))
-    x0, y0, x1, y1 = x0 - 1.2 * mh, y0 - 1.0 * mh, x1 + 1.2 * mh, y1 + 1.4 * mh
-    snap = 0.08
+    # Margins in face heights. Below the faces is usually shoulders, then the stream overlay (sub/follow
+    # counters) that sits under a facecam, so the bottom margin is the tightest.
+    x0, y0, x1, y1 = x0 - 1.1 * mh, y0 - 1.0 * mh, x1 + 1.1 * mh, y1 + 0.7 * mh
+    snap = 0.06
     x0 = 0.0 if x0 < snap else x0
     y0 = 0.0 if y0 < snap else y0
     x1 = 1.0 if x1 > 1 - snap else x1

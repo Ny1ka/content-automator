@@ -53,6 +53,7 @@ CLIP_LABEL = Task(
     tiers=("tier1", "tier2", "tier3"),
     max_output_tokens=120,
     check=_clip_label_check,
+    dynamic_enums={"option": "option_ids", "hook": "hook_ids"},
 )
 
 

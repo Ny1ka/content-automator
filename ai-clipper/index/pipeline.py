@@ -32,7 +32,7 @@ STAGES: tuple[Stage, ...] = (
         "transcript", 1, s.stage_transcript, params=("transcript_path", "whisper_model"), outputs=("transcript.json",)
     ),
     Stage("silences", 1, s.stage_silences, outputs=("silences.json",)),
-    Stage("loudness", 1, s.stage_loudness, deps=("audio",), outputs=("loudness_m.npy", "audio_events.json")),
+    Stage("loudness", 2, s.stage_loudness, deps=("audio",), outputs=("loudness_m.npy", "audio_events.json")),
     Stage("shots", 1, s.stage_shots, deps=("proxy",), params=("scdet_threshold",), outputs=("shots.json",)),
     Stage(
         "vision",
@@ -43,7 +43,7 @@ STAGES: tuple[Stage, ...] = (
         params=("vision_faces_every", "vision_ocr_every", "vision_print_every", "vision_classify_every"),
         outputs=("vision.jsonl",),
     ),
-    Stage("layout", 1, s.stage_layout, deps=("vision",), optional=True, outputs=("layout.json",)),
+    Stage("layout", 2, s.stage_layout, deps=("vision",), optional=True, outputs=("layout.json",)),
 )
 
 

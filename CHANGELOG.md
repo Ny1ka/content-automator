@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased: phase 1 (engine core)
+
+- Edit IR v1 (`edit_ir/`): rational frame time, prefixed stable ids, provenance, typed effects,
+  zoom/pan keys, immutable versions with `changes.log.jsonl`, item diff, committed JSON Schema.
+- Index (`index/`, ADR 0009): resumable content-hashed stages: proxy, audio, transcript reuse,
+  legacy silences, loudness and loud-spike events, onsets, shots, Apple Vision faces/OCR/labels/
+  embeddings, facecam layout.
+- Engine (`engine/`): SQLite job queue and worker, WebSocket JSON-RPC daemon with token auth,
+  the `ca` CLI (`daemon`, `index`, `jobs`, `find`, `build`), Tier 0 clip finding.
+- AI (`ai/`): the Model Router with Tier 0, Apple on-device (Tier 1), Qwen3.5-2B via MLX
+  (Tier 2, optional venv), and a Tier 3 stub that stays off. Budgets, cache, repair-then-fallback.
+- Fixed: the legacy energy silence detector decoded the whole video stream; it now reads audio only
+  (`-vn`), with the same output.
+
 ## Unreleased: phase 0 (foundation)
 
 - Audit of the pre-v2 code against the master prompt (`docs/AUDIT.md`).
