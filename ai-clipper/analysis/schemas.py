@@ -74,6 +74,60 @@ class ClipsResponse(BaseModel):
     clips: list[Clip]
 
 
+class OffTopicCategory(str, Enum):
+    """Mode D categories. Kept as a closed enum rather than free text so the
+    per-category seconds-cut report is aggregatable without string matching."""
+    THANKS = "thanks"                # thanking followers/subs/raids/bits
+    ALERTS = "alerts"                # reading alerts off the overlay
+    WELCOME = "welcome"              # "welcome in", greeting arrivals by name
+    PROMO = "promo"                  # "drop a follow", like/sub/notification asks
+    BRB = "brb"                      # stepping away, "one sec", returning
+    TECH_CHECK = "tech_check"        # mic/audio/video/stream-health checks
+    CHAT_UNRELATED = "chat_unrelated"  # chat replies/conversation off the ranking topic
+    TANGENT = "tangent"              # off-topic but entertaining — review only, never cut
+    OTHER = "other"
+
+
+class OffTopicAction(str, Enum):
+    CUT = "cut"
+    REVIEW = "review"
+
+
+# A "cut" is destructive and unreviewed, so it needs to clear a real bar; a
+# "review" costs the editor a few seconds of scrubbing. Enforced in code
+# (_enforce_cut_policy) as well as stated in the prompt, because a model that
+# ignores the instruction should produce a safe decision, not a bad cut.
+CUT_CONFIDENCE_MIN = 0.75
+
+# Categories that can never be auto-cut no matter how confident the model is.
+# A funny tangent is the exact thing that makes a ranking video watchable —
+# getting it wrong costs the best content in the VOD, so it only ever surfaces
+# as a suggestion.
+REVIEW_ONLY_CATEGORIES = {OffTopicCategory.TANGENT}
+
+
+class OffTopicRange(BaseModel):
+    """Mode D output: one stretch of VOD that isn't the video's subject."""
+    start: float
+    end: float
+    category: OffTopicCategory
+    confidence: float = Field(ge=0.0, le=1.0)
+    action: OffTopicAction
+    reason: str
+
+    @field_validator("end")
+    @classmethod
+    def end_after_start(cls, v, info):
+        start = info.data.get("start")
+        if start is not None and v <= start:
+            raise ValueError(f"end ({v}) must be after start ({start})")
+        return v
+
+
+class OffTopicResponse(BaseModel):
+    ranges: list[OffTopicRange]
+
+
 class NamedClip(BaseModel):
     """Mode C output: one clip located from a natural-language query."""
     query: str
@@ -148,6 +202,28 @@ NAMED_CLIPS_SCHEMA_FLAT = {
         },
     },
     "required": ["clips"],
+}
+
+OFFTOPIC_SCHEMA_FLAT = {
+    "type": "object",
+    "properties": {
+        "ranges": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "start": {"type": "number"},
+                    "end": {"type": "number"},
+                    "category": {"type": "string", "enum": [c.value for c in OffTopicCategory]},
+                    "confidence": {"type": "number"},
+                    "action": {"type": "string", "enum": [a.value for a in OffTopicAction]},
+                    "reason": {"type": "string"},
+                },
+                "required": ["start", "end", "category", "confidence", "action", "reason"],
+            },
+        },
+    },
+    "required": ["ranges"],
 }
 
 CLIPS_SCHEMA_FLAT = {

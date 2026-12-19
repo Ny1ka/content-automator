@@ -3,7 +3,10 @@ __pycache__/
 *.pyc
 eval/cache/
 eval/decisions/*.json
+eval/decisions/*_report.md
 eval/vods/*.wav
+# machine-local pointer written by build_decision_cli for the Resolve script
+execution/resolve_scripts/decision_path.txt
 !eval/vods/synthetic_test.wav
 !eval/vods/synthetic_speech.wav
 .DS_Store

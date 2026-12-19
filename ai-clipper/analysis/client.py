@@ -11,7 +11,19 @@ from common.progress import ProgressReporter
 from . import cache as analysis_cache
 from .anthropic_backend import DEFAULT_ANTHROPIC_MODEL, call_tool_anthropic
 from .gemini_backend import DEFAULT_GEMINI_MODEL, call_tool_gemini
-from .schemas import CLIPS_SCHEMA_FLAT, NAMED_CLIPS_SCHEMA_FLAT, SEGMENTS_SCHEMA_FLAT, ClipsResponse, NamedClipsResponse, SegmentsResponse
+from .schemas import (
+    CLIPS_SCHEMA_FLAT,
+    CUT_CONFIDENCE_MIN,
+    NAMED_CLIPS_SCHEMA_FLAT,
+    OFFTOPIC_SCHEMA_FLAT,
+    REVIEW_ONLY_CATEGORIES,
+    SEGMENTS_SCHEMA_FLAT,
+    ClipsResponse,
+    NamedClipsResponse,
+    OffTopicAction,
+    OffTopicResponse,
+    SegmentsResponse,
+)
 from .transcript_format import format_transcript
 
 PROMPT_DIR = Path(__file__).resolve().parent.parent / "config" / "prompts"
@@ -133,6 +145,16 @@ def run_mode_c(
     return result
 
 
+def _windows(duration: float, window_minutes: float, overlap_minutes: float) -> list[tuple[float, float]]:
+    step = window_minutes * 60 - overlap_minutes * 60
+    windows = []
+    t = 0.0
+    while t < duration:
+        windows.append((t, min(t + window_minutes * 60, duration)))
+        t += step
+    return windows
+
+
 def _dedupe_clips(clips: list[dict]) -> list[dict]:
     """Merge near-duplicate clips flagged by adjacent overlapping windows.
 
@@ -183,13 +205,7 @@ def run_mode_b(
 
     prompt_template = (PROMPT_DIR / f"mode_b_clips_{prompt_version}.md").read_text()
 
-    step = window_minutes * 60 - overlap_minutes * 60
-    windows = []
-    t = 0.0
-    while t < duration:
-        w_end = min(t + window_minutes * 60, duration)
-        windows.append((t, w_end))
-        t += step
+    windows = _windows(duration, window_minutes, overlap_minutes)
 
     progress = ProgressReporter("analysis-mode-b", total=len(windows))
     all_clips: list[dict] = []
@@ -214,6 +230,124 @@ def run_mode_b(
 
     deduped = _dedupe_clips(all_clips)
     result = ClipsResponse.model_validate({"clips": deduped})
+
+    analysis_cache.save(vod_fingerprint, cache_key, result.model_dump())
+    return result
+
+
+def _enforce_cut_policy(ranges: list[dict], cut_confidence_min: float = CUT_CONFIDENCE_MIN) -> list[dict]:
+    """Downgrade any `cut` the policy doesn't allow to `review`, in code.
+
+    Downgrade rather than reject: a model that returns cut@0.5 has still
+    found something worth an editor's eyes, and failing the whole window over
+    it would lose that. The schema stays permissive and the policy is applied
+    here so there's exactly one place to read it off.
+    """
+    out = []
+    for r in ranges:
+        r = dict(r)
+        if r.get("action") == OffTopicAction.CUT.value:
+            if r.get("category") in {c.value for c in REVIEW_ONLY_CATEGORIES}:
+                r["action"] = OffTopicAction.REVIEW.value
+                r["downgraded"] = "review_only_category"
+            elif float(r.get("confidence", 0.0)) < cut_confidence_min:
+                r["action"] = OffTopicAction.REVIEW.value
+                r["downgraded"] = f"confidence<{cut_confidence_min}"
+        out.append(r)
+    return out
+
+
+def _merge_offtopic(ranges: list[dict]) -> list[dict]:
+    """Merge the same stretch re-flagged by two overlapping windows.
+
+    Differs from _dedupe_clips deliberately. Clips compete (pick the better
+    one); off-topic ranges describe territory, so two overlapping flags of the
+    same category become one range spanning both. Rules:
+
+      - merge only same-category ranges that actually overlap or touch
+      - `review` beats `cut` when the two windows disagree: one window seeing
+        content there is enough reason not to auto-cut it
+      - confidence of a merged range is the lower of the two, for the same
+        reason — the merged span includes whatever the less-sure window saw
+    """
+    ranges = sorted(ranges, key=lambda r: (r["start"], r["end"]))
+    merged: list[dict] = []
+    for r in ranges:
+        hit = None
+        for m in merged:
+            if m["category"] == r["category"] and r["start"] <= m["end"] and m["start"] <= r["end"]:
+                hit = m
+                break
+        if hit is None:
+            merged.append(dict(r))
+            continue
+        hit["start"] = min(hit["start"], r["start"])
+        hit["end"] = max(hit["end"], r["end"])
+        if OffTopicAction.REVIEW.value in (hit["action"], r["action"]):
+            hit["action"] = OffTopicAction.REVIEW.value
+        hit["confidence"] = min(hit["confidence"], r["confidence"])
+        if len(r["reason"]) > len(hit["reason"]):
+            hit["reason"] = r["reason"]
+    return sorted(merged, key=lambda r: r["start"])
+
+
+def run_mode_d(
+    vod_fingerprint: str,
+    segments: list[dict],
+    duration: float,
+    topic: str,
+    prompt_version: str = "v1",
+    window_minutes: float = WINDOW_MINUTES,
+    overlap_minutes: float = OVERLAP_MINUTES,
+    cut_confidence_min: float = CUT_CONFIDENCE_MIN,
+    force: bool = False,
+    provider: str | None = None,
+    model: str | None = None,
+) -> OffTopicResponse:
+    """Mode D: find off-topic / housekeeping stretches in a VOD.
+
+    Same windowed scan as Mode B (see run_mode_b) — 20-minute windows with a
+    2-minute overlap, per-window disk cache, deterministic merge of the
+    overlap. `topic` is what the video is about, and is part of the cache key
+    since changing it changes every answer.
+    """
+    provider = _resolve_provider(provider)
+    model = model or _default_model(provider)
+    topic_key = hashlib.sha256(topic.encode()).hexdigest()[:8]
+    cache_key = f"mode_d_{prompt_version}_{provider}_{model}_{topic_key}"
+
+    if not force:
+        cached = analysis_cache.load(vod_fingerprint, cache_key)
+        if cached is not None:
+            return OffTopicResponse.model_validate(cached)
+
+    prompt_template = (PROMPT_DIR / f"mode_d_offtopic_{prompt_version}.md").read_text()
+    windows = _windows(duration, window_minutes, overlap_minutes)
+
+    progress = ProgressReporter("analysis-mode-d", total=len(windows))
+    all_ranges: list[dict] = []
+    for w_start, w_end in windows:
+        window_key = f"{w_start:.0f}_{w_end:.0f}"
+        cached_window = None if force else analysis_cache.load(vod_fingerprint, f"{cache_key}_window", window_key)
+        if cached_window is not None:
+            raw = cached_window
+        else:
+            prompt = prompt_template.format(
+                topic=topic,
+                window_minutes=f"{window_minutes:.0f}",
+                window_start=f"{w_start:.0f}",
+                window_end=f"{w_end:.0f}",
+                cut_confidence_min=f"{cut_confidence_min:.2f}",
+                transcript=format_transcript(segments, start=w_start, end=w_end),
+            )
+            raw = _call_tool(provider, prompt, "submit_offtopic", OffTopicResponse, OFFTOPIC_SCHEMA_FLAT, model)
+            analysis_cache.save(vod_fingerprint, f"{cache_key}_window", raw, window_key)
+        all_ranges.extend(raw.get("ranges", []))
+        progress.step(f"window {w_start:.0f}s-{w_end:.0f}s")
+    progress.finish()
+
+    policed = _enforce_cut_policy(all_ranges, cut_confidence_min)
+    result = OffTopicResponse.model_validate({"ranges": _merge_offtopic(policed)})
 
     analysis_cache.save(vod_fingerprint, cache_key, result.model_dump())
     return result
