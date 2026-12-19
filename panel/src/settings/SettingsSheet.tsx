@@ -11,9 +11,9 @@ const MODES = [
   { value: 'fast', label: 'Fast' },
 ];
 const MODE_HINT: Record<string, string> = {
-  background: 'Uses spare cores only. Jobs take longer and you won’t notice them.',
-  balanced: 'Uses about half the Mac’s cores and memory. The default.',
-  fast: 'Uses everything it can. Best when you’re not streaming or editing.',
+  background: 'Background priority on efficiency cores, one job at a time. Slower, and you won’t notice it.',
+  balanced: 'Low priority, one job at a time. The default.',
+  fast: 'Low priority, two jobs at once. Best when you’re not streaming or editing.',
 };
 
 export interface SettingsSheetProps {

@@ -13,6 +13,10 @@
   closed.
 - Fixed (FFmpeg compiler): crops are now exact (were rounded to even source pixels, about 5 px off on
   the facecam layer), and output is tagged BT.709.
+- Headless builds and notifications (ADR 0015): build jobs from the panel (Build shorts on an indexed
+  VOD), Resolve when it's open and FFmpeg when it isn't, or `Resolve -nogui` on request, which quits
+  afterwards. macOS notifications when jobs finish or fail. Pause while live reads OBS's logs and holds
+  jobs. Resource mode sets background priority or two workers. Show in Finder for renders.
 - Panel talks to the engine (ADR 0014): live Resolve status in the header, the Jobs tab with real
   queue, progress, ETA, cancel and try again, New job → index a VOD, a Settings sheet, and first run.
   New daemon methods for settings, Resolve, AI and storage status, the Tier 2 download job, folders

@@ -103,4 +103,43 @@ describe('panel shell', () => {
     expect(await screen.findByText('Downloading')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue in background' })).toBeInTheDocument();
   });
+
+  it('shows jobs as paused while OBS is live, with a reason in words', async () => {
+    const st = fakeState({ jobs: [job({ id: 'r1', state: 'running', stage: 'index:shots', progress: 0.5 }), job({ id: 'q1', state: 'queued' })] });
+    st.engine = { ...st.engine, paused: true, obs: { obs_running: true, streaming: true, recording: false } };
+    mount(st);
+    expect(await screen.findAllByText('Paused while you’re live')).toHaveLength(2); // banner title + the running job
+    expect(screen.getByText(/OBS is streaming/)).toBeInTheDocument();
+    const row = (await screen.findAllByText('Index · 2026-12-18 stream.mp4'))[0]!.closest('article')!;
+    expect(within(row).getByText('Paused')).toBeInTheDocument();
+    expect(screen.getByText('Starts when you’re done streaming')).toBeInTheDocument();
+  });
+
+  it('builds a short from an indexed VOD and shows the finished build in Finder', async () => {
+    const st = fakeState({
+      jobs: [
+        job({ id: 'i1', state: 'done' }),
+        job({
+          id: 'b0',
+          kind: 'build',
+          state: 'done',
+          params: { vod: '/m/old.mp4', candidate: 2 },
+          result: { target: 'resolve', deliverables: [{ name: 'c02', video: '/r/c02.mp4', ir: '/e/v1.json', timeline: 'c02_v1', headless: false, duration_s: 26.8, title: null }] },
+        }),
+      ],
+    });
+    mount(st);
+    const built = (await screen.findByText('Build · clip 2 · old.mp4')).closest('article')!;
+    expect(within(built).getByText(/timeline c02_v1/)).toBeInTheDocument();
+    await userEvent.click(within(built).getByRole('button', { name: 'Show in Finder' }));
+    expect(st.calls.find((c) => c.method === 'files.reveal')?.params.path).toBe('/r/c02.mp4');
+
+    const indexed = screen.getByText('Index · 2026-12-18 stream.mp4').closest('article')!;
+    await userEvent.click(within(indexed).getByRole('button', { name: 'Build shorts' }));
+    expect(await within(indexed).findByText(/Builds a timeline in Stream edits/)).toBeInTheDocument();
+    const first = (await within(indexed).findByText('1. 65:27–66:05')).closest('.ca-setting')!;
+    await userEvent.click(within(first as HTMLElement).getByRole('button', { name: 'Build' }));
+    expect(st.calls.find((c) => c.method === 'build.submit')?.params).toEqual({ vod: '/Users/me/Movies/2026-12-18 stream.mp4', candidate: 1, target: 'auto' });
+    expect(await screen.findByText('Build · clip 1 · 2026-12-18 stream.mp4')).toBeInTheDocument();
+  });
 });

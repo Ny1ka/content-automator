@@ -95,6 +95,22 @@ for (const width of WIDTHS) {
   });
 }
 
+test('paused-while-live and build picker match their baselines', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  const st = busyQueue();
+  st.engine = { ...st.engine, paused: true, obs: { obs_running: true, streaming: true, recording: false } };
+  await withDaemon(page, st);
+  await page.goto('/');
+  await expect(page.getByText('OBS is streaming. Jobs pick up where they left off when you stop.')).toBeVisible();
+  await expect(page).toHaveScreenshot('jobs-paused-360.png', { fullPage: true });
+  await page.getByRole('button', { name: 'Build shorts' }).click();
+  await expect(page.getByText('1. 65:27–66:05')).toBeVisible();
+  await page.getByRole('button', { name: 'Build shorts' }).or(page.getByRole('button', { name: 'Close' })).first().scrollIntoViewIfNeeded();
+  await expect(page).toHaveScreenshot('jobs-build-360.png', { fullPage: true });
+  await axe(page, 'paused + build picker');
+  await noOverflow(page);
+});
+
 test('engine-down screen matches its baseline', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await withDaemon(page, null);

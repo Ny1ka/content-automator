@@ -35,4 +35,14 @@ describe('mapJob', () => {
     ]).map((j) => j.id);
     expect(order).toEqual(['run', 'q', 'fail', 'done']);
   });
+
+  it('maps build stages from the compiler and shows held jobs as paused', () => {
+    const b = mapJob(job({ id: 'b', kind: 'build', params: { vod: '/m/s.mp4', candidate: 3 }, state: 'running', stage: 'build:V4 captions', progress: 0.7 }));
+    expect(b.title).toBe('Build · clip 3 · s.mp4');
+    expect(b.stages?.map((s) => s.status)).toEqual(['done', 'active', 'pending']);
+    const held = mapJob(job({ id: 'h', state: 'running', stage: 'index:audio', progress: 0.1 }), Date.now(), true);
+    expect(held.status).toBe('paused');
+    expect(held.meta).toBe('Paused while you’re live');
+  });
 });
+

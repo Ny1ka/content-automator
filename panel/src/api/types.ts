@@ -93,6 +93,46 @@ export interface VodFile {
   mtime: number;
 }
 
+export interface EngineStatus {
+  paused: boolean;
+  pause_while_live: boolean;
+  obs: { obs_running: boolean; streaming: boolean; recording: boolean };
+  resource_mode: ResourceMode;
+  workers: number;
+}
+
+export interface Candidate {
+  rank: number;
+  start: number;
+  end: number;
+  score: number;
+  signals: Record<string, number>;
+  cues: string[];
+  snippet: string;
+  reason: string;
+}
+
+export type BuildTarget = 'auto' | 'resolve' | 'ffmpeg';
+
+export interface BuildParams {
+  vod: string;
+  candidate?: number;
+  window?: [number, number];
+  presets?: Settings['default_preset'][];
+  target?: BuildTarget;
+  resolve_project?: string;
+}
+
+export interface Deliverable {
+  name: string;
+  video: string | null;
+  ir: string;
+  timeline: string | null;
+  headless: boolean;
+  duration_s: number | null;
+  title: string | null;
+}
+
 /** method -> [params, result] */
 export interface Methods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
@@ -108,5 +148,9 @@ export interface Methods {
   'storage.clear': [Record<string, never>, Storage & { freed_bytes: number }];
   'folders.inspect': [{ path: string }, FolderInfo];
   'vods.list': [{ limit?: number }, VodFile[]];
+  'engine.status': [Record<string, never>, EngineStatus];
+  'find.candidates': [{ vod: string; k?: number }, { candidates: Candidate[] }];
+  'build.submit': [BuildParams, Job];
+  'files.reveal': [{ path: string }, { ok: boolean }];
 }
 export type Method = keyof Methods;

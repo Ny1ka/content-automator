@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { AiStatus, Job, ResolveStatus, Settings, Storage, VodFile } from '../src/api/types';
+import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, VodFile } from '../src/api/types';
 
 export interface FakeState {
   settings: Settings;
@@ -8,6 +8,8 @@ export interface FakeState {
   ai: AiStatus;
   storage: Storage;
   vods: VodFile[];
+  engine: EngineStatus;
+  candidates: Candidate[];
   calls: { method: string; params: Record<string, unknown> }[];
 }
 
@@ -61,6 +63,11 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
     vods: [
       { path: '/Users/me/Movies/2026-12-18 stream.mp4', name: '2026-12-18 stream.mp4', bytes: 9_400_000_000, mtime: NOW - 3600 },
       { path: '/Users/me/Movies/RANKING STREAMERS.mp4', name: 'RANKING STREAMERS.mp4', bytes: 3_100_000_000, mtime: NOW - 86400 },
+    ],
+    engine: { paused: false, pause_while_live: true, obs: { obs_running: false, streaming: false, recording: false }, resource_mode: 'balanced', workers: 1 },
+    candidates: [
+      { rank: 1, start: 3927.1, end: 3965.9, score: 138.3, signals: { loud: 577 }, cues: ['wait'], snippet: 'oh wait no youtube streaming maybe oh wait yeah oh why can’t i see oh here what what yeah this is fake', reason: 'strongest signal: loud' },
+      { rank: 2, start: 1203.4, end: 1229.8, score: 97.1, signals: { spike: 80 }, cues: [], snippet: 'sketch is funny yeah he’s there i think', reason: 'strongest signal: spike' },
     ],
     calls: [],
     ...over,
@@ -117,6 +124,17 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       return st.vods;
     case 'jobs.list':
       return st.jobs;
+    case 'engine.status':
+      return st.engine;
+    case 'find.candidates':
+      return { candidates: st.candidates.slice(0, Number(params.k ?? 15)) };
+    case 'build.submit': {
+      const j = job({ id: `j${seq++}`, kind: 'build', params: { ...params } });
+      st.jobs.unshift(j);
+      return j;
+    }
+    case 'files.reveal':
+      return { ok: true };
     case 'index.submit': {
       const j = job({ id: `j${seq++}`, params: { vod: String(params.vod) } });
       st.jobs.unshift(j);

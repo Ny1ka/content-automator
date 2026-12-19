@@ -12,6 +12,11 @@ const INDEX_STAGES: [string, string][] = [
   ['vision', 'Vision'],
   ['layout', 'Layout'],
 ];
+const BUILD_STAGES: [string, string][] = [
+  ['plan', 'Plan'],
+  ['timeline', 'Timeline'],
+  ['render', 'Render'],
+];
 const TIER2_STAGES: [string, string][] = [
   ['env', 'Runtime'],
   ['packages', 'Packages'],
@@ -21,22 +26,35 @@ const TIER2_STAGES: [string, string][] = [
 function stagesFor(job: Job): [string, string][] | null {
   if (job.kind === 'index') return INDEX_STAGES;
   if (job.kind === 'tier2.install') return TIER2_STAGES;
+  if (job.kind === 'build') return BUILD_STAGES;
   return null;
+}
+
+/** compile/resolve.py reports bins, import, captions, timeline, V4 captions… : all of that is "Timeline". */
+function stageKey(job: Job): string | null {
+  const s = job.stage?.split(':')[1] ?? null;
+  if (job.kind !== 'build' || s === null) return s;
+  if (s === 'plan' || s === 'render') return s;
+  return 'timeline';
 }
 
 export function jobTitle(job: Job): string {
   if (job.kind === 'index') return `Index · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'tier2.install') return 'Download · Qwen3.5 2B';
-  if (job.kind === 'build') return 'Build';
+  if (job.kind === 'build') {
+    const what = typeof job.params.candidate === 'number' ? `clip ${job.params.candidate}` : 'a short';
+    return `Build · ${what} · ${basename(String(job.params.vod ?? 'VOD'))}`;
+  }
   return job.kind;
 }
 
 /** JobRow props (minus actions) for an engine job. Cancelled jobs aren't shown, so they never map. */
-export function mapJob(job: Job, now = Date.now()): Omit<JobRowProps, 'actions'> {
+export function mapJob(job: Job, now = Date.now(), paused = false): Omit<JobRowProps, 'actions'> {
   const defs = stagesFor(job);
-  const cur = job.stage?.split(':')[1] ?? null;
+  const cur = stageKey(job);
   const curIdx = defs ? defs.findIndex(([k]) => k === cur) : -1;
-  const status: JobStatus = job.state === 'cancelled' ? 'failed' : job.state;
+  const held = paused && job.state === 'running';
+  const status: JobStatus = held ? 'paused' : job.state === 'cancelled' ? 'failed' : job.state;
   let stages: Stage[] | undefined;
   if (defs) {
     stages = defs.map(([, name], i) => {
@@ -50,17 +68,17 @@ export function mapJob(job: Job, now = Date.now()): Omit<JobRowProps, 'actions'>
   const base = { title: jobTitle(job), status, stages };
   switch (job.state) {
     case 'queued':
-      return { ...base, meta: job.cancel_requested ? 'Cancelling' : 'Queued' };
+      return { ...base, meta: job.cancel_requested ? 'Cancelling' : paused ? 'Starts when you’re done streaming' : 'Queued' };
     case 'running':
       return {
         ...base,
-        meta: job.cancel_requested ? 'Cancelling' : undefined,
+        meta: job.cancel_requested ? 'Cancelling' : held ? 'Paused while you’re live' : undefined,
         progress: Math.round(job.progress * 100),
         stage: stageName ?? 'Starting',
         eta: fmtEta(job.eta_s),
       };
     case 'done':
-      return { ...base, meta: `Finished ${fmtClock(job.updated_at, now)}` };
+      return { ...base, meta: doneMeta(job, now) };
     default:
       return { ...base, meta: plainError(job.error) };
   }
@@ -72,4 +90,13 @@ export function sortJobs(jobs: Job[]): Job[] {
   return jobs
     .filter((j) => j.state !== 'cancelled')
     .sort((a, b) => (rank[a.state] ?? 9) - (rank[b.state] ?? 9) || b.created_at - a.created_at);
+}
+
+function doneMeta(job: Job, now: number): string {
+  const when = `Finished ${fmtClock(job.updated_at, now)}`;
+  if (job.kind !== 'build') return when;
+  const r = job.result as { target?: string; deliverables?: { timeline: string | null; headless: boolean }[] } | null;
+  const d = r?.deliverables?.[0];
+  if (d?.timeline) return `${when} · timeline ${d.timeline}${d.headless ? ' (built headless)' : ''}`;
+  return `${when} · rendered with FFmpeg`;
 }

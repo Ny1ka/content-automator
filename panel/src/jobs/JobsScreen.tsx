@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { host } from '../api/host';
-import type { Job, Settings, SettingsPatch } from '../api/types';
+import type { Deliverable, Job, Settings, SettingsPatch } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, fmtBytes, fmtClock, plainError } from '../app/format';
+import { fmtMMSS } from '../ui';
 import { Banner, Button, EmptyState, JobRow, SettingRow, TextField, Toggle } from '../ui';
 import { mapJob, sortJobs } from './mapJob';
 
@@ -14,7 +15,10 @@ export interface JobsScreenProps {
 export function JobsScreen({ settings, onSettings }: JobsScreenProps) {
   const { client } = useDaemon();
   const jobs = useRpc('jobs.list', { limit: 50 }, { onEvents: true, intervalMs: 5000 });
+  const engine = useRpc('engine.status', undefined, { onEvents: true, intervalMs: 5000 });
+  const paused = !!engine.data?.paused;
   const [picking, setPicking] = useState(false);
+  const [buildFor, setBuildFor] = useState<string | null>(null);
   const [error, setError] = useState<string>();
 
   async function act(fn: () => Promise<unknown>) {
@@ -41,6 +45,11 @@ export function JobsScreen({ settings, onSettings }: JobsScreenProps) {
           New job
         </Button>
       </div>
+      {paused ? (
+        <Banner tone="warn" icon="pause" title="Paused while you’re live">
+          {`OBS is ${engine.data?.obs.streaming ? 'streaming' : 'recording'}. Jobs pick up where they left off when you stop.`}
+        </Banner>
+      ) : null}
       {error ? (
         <Banner tone="danger" icon="alert" compact>
           {error}
@@ -54,15 +63,55 @@ export function JobsScreen({ settings, onSettings }: JobsScreenProps) {
       ) : null}
       <div className="ca-list" aria-live="polite">
         {list.map((j) => (
-          <JobRow key={j.id} {...mapJob(j)} actions={<JobActions job={j} act={act} onIndex={index} />} />
+          <JobRow
+            key={j.id}
+            {...mapJob(j, Date.now(), paused)}
+            actions={<JobActions job={j} act={act} onIndex={index} building={buildFor === j.id} onBuild={() => setBuildFor((b) => (b === j.id ? null : j.id))} />}
+          >
+            {buildFor === j.id && typeof j.params.vod === 'string' ? (
+              <BuildPicker
+                vod={j.params.vod}
+                preset={settings.default_preset}
+                onBuild={(rank) =>
+                  act(async () => {
+                    await client.call('build.submit', { vod: String(j.params.vod), candidate: rank, target: 'auto' });
+                    setBuildFor(null);
+                  })
+                }
+              />
+            ) : null}
+          </JobRow>
         ))}
       </div>
     </>
   );
 }
 
-function JobActions({ job, act, onIndex }: { job: Job; act: (fn: () => Promise<unknown>) => void; onIndex: (vod: string) => void }) {
+interface JobActionsProps {
+  job: Job;
+  act: (fn: () => Promise<unknown>) => void;
+  onIndex: (vod: string) => void;
+  building: boolean;
+  onBuild: () => void;
+}
+
+function JobActions({ job, act, onIndex, building, onBuild }: JobActionsProps) {
   const { client } = useDaemon();
+  if (job.state === 'done' && job.kind === 'index') {
+    return (
+      <Button size="sm" icon={building ? 'x' : 'film'} variant={building ? 'ghost' : 'secondary'} aria-expanded={building} onClick={onBuild}>
+        {building ? 'Close' : 'Build shorts'}
+      </Button>
+    );
+  }
+  if (job.state === 'done' && job.kind === 'build') {
+    const d = (job.result as { deliverables?: Deliverable[] } | null)?.deliverables?.find((x) => x.video);
+    return d?.video ? (
+      <Button size="sm" icon="search" onClick={() => act(() => client.call('files.reveal', { path: d.video! }))}>
+        Show in Finder
+      </Button>
+    ) : null;
+  }
   if ((job.state === 'running' || job.state === 'queued') && !job.cancel_requested) {
     return (
       <Button size="sm" variant="ghost" icon="x" onClick={() => act(() => client.call('jobs.cancel', { id: job.id }))}>
@@ -146,5 +195,39 @@ function NewJob({ folder, onIndex, onCancel }: { folder: string; onIndex: (vod: 
         </div>
       )}
     </section>
+  );
+}
+
+const PRESET_NAME: Record<Settings['default_preset'], string> = { shorts_9x16: 'Shorts 9:16', shorts_1x1: 'Shorts 1:1' };
+
+function BuildPicker({ vod, preset, onBuild }: { vod: string; preset: Settings['default_preset']; onBuild: (rank: number) => void }) {
+  const found = useRpc('find.candidates', { vod, k: 5 });
+  const resolve = useRpc('resolve.status');
+  const where =
+    resolve.data?.state === 'connected'
+      ? `Builds a timeline in ${resolve.data.project ?? 'the open project'} and renders it in Resolve.`
+      : 'Resolve isn’t open, so it renders with FFmpeg.';
+  return (
+    <div className="ca-stack ca-build-picker">
+      <p className="caption ca-muted">{`Best moments first. Uses your ${PRESET_NAME[preset]} preset. ${where}`}</p>
+      {found.error ? (
+        <Banner tone="danger" icon="alert" compact>
+          {`Couldn’t find moments: ${plainError(found.error.message)}`}
+        </Banner>
+      ) : null}
+      {found.data?.candidates.map((c) => (
+        <SettingRow
+          key={c.rank}
+          label={<span className="timecode">{`${c.rank}. ${fmtMMSS(c.start)}–${fmtMMSS(c.end)}`}</span>}
+          hint={<span className="ca-clamp">{`“${c.snippet.slice(0, 90)}${c.snippet.length > 90 ? '…' : ''}”`}</span>}
+          control={
+            <Button size="sm" onClick={() => onBuild(c.rank)}>
+              Build
+            </Button>
+          }
+        />
+      ))}
+      {found.loading && !found.data ? <p className="caption ca-muted">Finding the best moments…</p> : null}
+    </div>
   );
 }
