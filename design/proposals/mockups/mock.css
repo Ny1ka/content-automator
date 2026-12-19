@@ -1,0 +1,25 @@
+/* Mockup-only layout: lays the 360px screens side by side. Tokens only. */
+body { margin: 0; background: var(--bg-0); color: var(--ink); font-family: var(--font-sans); }
+.mock-page { padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-6); }
+.mock-intro { max-width: 760px; }
+.mock-intro p { margin: var(--space-1) 0 0; }
+.mock-strip { display: flex; gap: var(--space-6); align-items: flex-start; flex-wrap: wrap; }
+.mock-frame { display: flex; flex-direction: column; gap: var(--space-2); }
+.mock-frame > .ca-screen { width: 360px; margin: 0; }
+.mock-frame.is-wide > .ca-screen { width: 560px; }
+.mock-note { width: 360px; }
+.mock-frame.is-wide .mock-note { width: 560px; }
+/* Pieces a real build would get from proposed components (see SettingsAndFirstRun.md). */
+.mock-back svg { transform: scaleX(-1); }
+.mock-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.mock-section > h2 { margin: 0; }
+.mock-group { padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
+.mock-group > .mock-rowsep { border-top: 1px solid var(--line); margin: 0 calc(-1 * var(--space-3)); }
+.mock-setting { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.mock-setting__text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.mock-setting__num { color: var(--ink-faint); width: var(--space-4); flex: none; }
+.mock-step { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-3); }
+.mock-step h1 { margin: 0; }
+.mock-step p { margin: 0; }
+.mock-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.mock-actions .ca-btn { flex: 1 1 auto; }
