@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RpcClient } from '../api/rpc';
-import { fakeState, fakeWebSocketClass, job, type FakeState } from '../../tests/fakeDaemon';
+import { detectResult, fakeState, fakeWebSocketClass, job, type FakeState } from '../../tests/fakeDaemon';
 import { App } from './App';
 import { DaemonProvider } from './daemon';
 import { TwitchSection } from '../settings/TwitchSection';
@@ -190,3 +190,65 @@ describe('twitch', () => {
     });
   });
 });
+
+describe('clips', () => {
+  async function openClips(st: FakeState) {
+    mount(st);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Clips' }));
+  }
+
+  it('offers Detect clips on indexed VODs when nothing is detected yet', async () => {
+    const st = fakeState({ jobs: [job({ id: 'd1', state: 'done', params: { vod: '/m/old.mp4' } })] });
+    await openClips(st);
+    expect(await screen.findByText('No clips detected')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Detect clips' }));
+    expect(st.calls.find((c) => c.method === 'clips.detect')?.params).toEqual({ vod: '/m/old.mp4' });
+  });
+
+  it('reviews with the keyboard, filters, previews and builds the approved', async () => {
+    const st = fakeState({ detect: detectResult() });
+    await openClips(st);
+    expect(await screen.findByText('4 moments found in 1 m 58 s')).toBeInTheDocument();
+    expect(screen.getByText(/From chat, loud reactions, loudness, speech and viewer clips\. Ran on this Mac\./)).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem', { name: /to/ });
+    expect(items.map((i) => within(i).getByText(/./, { selector: '.ca-clip__title' }).textContent)).toEqual([
+      'He checks his own Twitch numbers live',
+      'Sketch is funny, he’s there',
+      'Laser beam is better than Laser here',
+      'Twitch vs YouTube stats',
+    ]);
+    items[0]!.focus();
+    await userEvent.keyboard('j');
+    expect(items[1]).toHaveFocus();
+    await userEvent.keyboard('a');
+    expect(st.detect?.clips[1]?.status).toBe('approved');
+    expect(screen.getByRole('button', { name: 'Build 2' })).toBeEnabled();
+    await userEvent.keyboard('j');
+    await userEvent.keyboard('r');
+    expect(st.detect?.clips[2]?.status).toBe('rejected');
+    await userEvent.keyboard('r'); // toggles back
+    expect(st.detect?.clips[2]?.status).toBeNull();
+    await userEvent.keyboard(' ');
+    expect(st.calls.find((c) => c.method === 'clips.preview')?.params).toEqual({ vod: '0fdd7eeef912d0cd', id: '63664-64084' });
+    await userEvent.click(screen.getByRole('radio', { name: 'Approved 2' }));
+    expect(screen.getAllByRole('listitem', { name: /to/ })).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Build 2' }));
+    const builds = st.calls.filter((c) => c.method === 'build.submit').map((c) => c.params);
+    expect(builds).toEqual([
+      { vod: '/Users/me/Movies/RANKING STREAMERS.mp4', clip: '39271-39659', target: 'auto' },
+      { vod: '/Users/me/Movies/RANKING STREAMERS.mp4', clip: '67733-67754', target: 'auto' },
+    ]);
+    expect(await screen.findByText('Building 2 shorts. Follow them in Jobs.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show jobs' }));
+    expect(await screen.findAllByText('Build · a detected clip · RANKING STREAMERS.mp4')).toHaveLength(2);
+  });
+
+  it('explains a preview failure in words', async () => {
+    const st = fakeState({ detect: detectResult() });
+    st.resolve = { state: 'offline' };
+    await openClips(st);
+    await userEvent.click(await screen.findByText('Sketch is funny, he’s there'));
+    expect(await screen.findByText(/Open DaVinci Resolve to preview clips/)).toBeInTheDocument();
+  });
+});
+

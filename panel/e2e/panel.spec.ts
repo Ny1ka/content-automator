@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { fakeState, job, reply, type FakeState } from '../tests/fakeDaemon';
+import { detectResult, fakeState, job, reply, type FakeState } from '../tests/fakeDaemon';
 
 const WIDTHS = [360, 560] as const;
 const WS_URL = 'ws://127.0.0.1:59999';
@@ -78,6 +78,22 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
       await expect(page).toHaveScreenshot(`settings-${width}.png`, { fullPage: true });
       await noOverflow(page);
+    });
+
+    test('clips screen matches its baseline', async ({ page }) => {
+      const st = busyQueue();
+      st.detect = detectResult();
+      await withDaemon(page, st);
+      await page.goto('/');
+      await page.getByRole('tab', { name: 'Clips' }).click();
+      await expect(page.getByText('4 moments found in 1 m 58 s')).toBeVisible();
+      await expect(page.locator('.ca-thumb__img').first()).toBeVisible();
+      await expect(page).toHaveScreenshot(`clips-${width}.png`, { fullPage: true });
+      await axe(page, 'clips');
+      await noOverflow(page);
+      await page.getByRole('listitem', { name: /He checks/ }).focus();
+      await page.keyboard.press('j');
+      await expect(page.getByRole('listitem', { name: /Sketch is funny/ })).toBeFocused();
     });
 
     test('first run matches its baseline', async ({ page }) => {

@@ -10,9 +10,10 @@ import { mapJob, sortJobs } from './mapJob';
 export interface JobsScreenProps {
   settings: Settings;
   onSettings: (patch: SettingsPatch) => void;
+  onOpenClips?: () => void;
 }
 
-export function JobsScreen({ settings, onSettings }: JobsScreenProps) {
+export function JobsScreen({ settings, onSettings, onOpenClips }: JobsScreenProps) {
   const { client } = useDaemon();
   const jobs = useRpc('jobs.list', { limit: 50 }, { onEvents: true, intervalMs: 5000 });
   const engine = useRpc('engine.status', undefined, { onEvents: true, intervalMs: 5000 });
@@ -66,7 +67,16 @@ export function JobsScreen({ settings, onSettings }: JobsScreenProps) {
           <JobRow
             key={j.id}
             {...mapJob(j, Date.now(), paused)}
-            actions={<JobActions job={j} act={act} onIndex={index} building={buildFor === j.id} onBuild={() => setBuildFor((b) => (b === j.id ? null : j.id))} />}
+            actions={
+              <JobActions
+                job={j}
+                act={act}
+                onIndex={index}
+                building={buildFor === j.id}
+                onBuild={() => setBuildFor((b) => (b === j.id ? null : j.id))}
+                onOpenClips={onOpenClips}
+              />
+            }
           >
             {buildFor === j.id && typeof j.params.vod === 'string' ? (
               <BuildPicker
@@ -93,14 +103,47 @@ interface JobActionsProps {
   onIndex: (vod: string) => void;
   building: boolean;
   onBuild: () => void;
+  onOpenClips?: () => void;
 }
 
-function JobActions({ job, act, onIndex, building, onBuild }: JobActionsProps) {
+function JobActions({ job, act, onIndex, building, onBuild, onOpenClips }: JobActionsProps) {
   const { client } = useDaemon();
   if (job.state === 'done' && job.kind === 'index') {
+    const vod = String(job.params.vod ?? '');
     return (
-      <Button size="sm" icon={building ? 'x' : 'film'} variant={building ? 'ghost' : 'secondary'} aria-expanded={building} onClick={onBuild}>
-        {building ? 'Close' : 'Build shorts'}
+      <div className="ca-row">
+        {building ? null : (
+          <Button
+            size="sm"
+            icon="search"
+            onClick={() =>
+              act(async () => {
+                await client.call('clips.detect', { vod });
+                onOpenClips?.();
+              })
+            }
+          >
+            Detect clips
+          </Button>
+        )}
+        <Button size="sm" icon={building ? 'x' : 'film'} variant={building ? 'ghost' : 'secondary'} aria-expanded={building} onClick={onBuild}>
+          {building ? 'Close' : 'Build shorts'}
+        </Button>
+      </div>
+    );
+  }
+  if (job.state === 'done' && job.kind === 'detect') {
+    return onOpenClips ? (
+      <Button size="sm" icon="check" onClick={onOpenClips}>
+        Review clips
+      </Button>
+    ) : null;
+  }
+  if (job.state === 'failed' && job.kind === 'detect') {
+    const vod = String(job.params.vod ?? '');
+    return (
+      <Button size="sm" icon="refresh" onClick={() => act(() => client.call('clips.detect', { vod }))}>
+        Try again
       </Button>
     );
   }

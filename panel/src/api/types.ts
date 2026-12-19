@@ -1,3 +1,5 @@
+import type { IconName } from '../ui';
+
 // Shapes the engine daemon returns (ai-clipper/engine/daemon.py, panel_api.py, settings.py).
 
 export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
@@ -122,6 +124,7 @@ export interface BuildParams {
   presets?: Settings['default_preset'][];
   target?: BuildTarget;
   resolve_project?: string;
+  clip?: string;
 }
 
 export interface Deliverable {
@@ -147,6 +150,39 @@ export interface TwitchStart {
   expires_in: number;
 }
 
+export type ClipStatus = 'approved' | 'rejected';
+
+export interface DetectedClip {
+  id: string;
+  rank: number;
+  start: number;
+  end: number;
+  type: string;
+  title: string;
+  hook: string;
+  preset: Settings['default_preset'] | null;
+  score: number;
+  signals: { icon: IconName; label: string }[];
+  snippet: string;
+  segment: { title: string; activity: string; game: string } | null;
+  thumb: string | null;
+  tier: string;
+  model: string;
+  status: ClipStatus | null;
+}
+
+export interface DetectResult {
+  vod_hash: string;
+  vod: string | null;
+  name: string;
+  created: number;
+  seconds: number;
+  k: number;
+  tiers: Record<string, number>;
+  sources: string[];
+  clips: DetectedClip[];
+}
+
 /** method -> [params, result] */
 export interface Methods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
@@ -166,6 +202,10 @@ export interface Methods {
   'find.candidates': [{ vod: string; k?: number }, { candidates: Candidate[] }];
   'build.submit': [BuildParams, Job];
   'files.reveal': [{ path: string }, { ok: boolean }];
+  'clips.detect': [{ vod: string; k?: number }, Job];
+  'clips.list': [{ vod?: string }, DetectResult | null];
+  'clips.review': [{ vod: string; id: string; status: ClipStatus | null }, { reviews: Record<string, ClipStatus> }];
+  'clips.preview': [{ vod: string; id: string }, { project: string; timeline: string; in: number; out: number }];
   'twitch.status': [Record<string, never>, TwitchStatus];
   'twitch.connectStart': [{ client_id?: string }, TwitchStart];
   'twitch.connectPoll': [Record<string, never>, { state: 'idle' | 'pending' | 'connected' | 'expired'; login?: string }];

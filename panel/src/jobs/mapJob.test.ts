@@ -9,7 +9,7 @@ describe('mapJob', () => {
     expect(m.progress).toBe(64);
     expect(m.stage).toBe('Shots');
     expect(m.eta).toBe('6 min left');
-    expect(m.stages?.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done', 'done', 'active', 'pending', 'pending']);
+    expect(m.stages?.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done', 'done', 'active', 'pending', 'pending', 'pending']);
   });
 
   it('says what failed in plain words, and marks the failed stage', () => {

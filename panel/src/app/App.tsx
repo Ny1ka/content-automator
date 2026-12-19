@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { discoverDaemon } from '../api/host';
 import { RpcClient } from '../api/rpc';
 import type { SettingsPatch } from '../api/types';
+import { ClipsScreen } from '../clips/ClipsScreen';
 import { FirstRun } from '../firstrun/FirstRun';
 import { JobsScreen } from '../jobs/JobsScreen';
 import { SettingsSheet } from '../settings/SettingsSheet';
@@ -18,7 +19,6 @@ const TABS = [
 ];
 
 const EMPTY: Record<string, { title: string; body: string }> = {
-  clips: { title: 'No clips detected', body: 'Run Detect clips on an indexed VOD to review moments here.' },
   presets: { title: 'Two presets built in', body: '9:16 shorts and 1:1 shorts. Learning a style from your favourite videos comes later.' },
   polish: { title: 'Nothing to polish', body: 'Set In and Out points on a built timeline, then describe the change.' },
 };
@@ -128,7 +128,8 @@ function Shell() {
           </Banner>
         ) : null}
         {saveError ? <ErrorBanner text={saveError} /> : null}
-        {tab === 'jobs' && s ? <JobsScreen settings={s} onSettings={onSettings} /> : null}
+        {tab === 'jobs' && s ? <JobsScreen settings={s} onSettings={onSettings} onOpenClips={() => setTab('clips')} /> : null}
+        {tab === 'clips' && s ? <ClipsScreen settings={s} onShowJobs={() => setTab('jobs')} /> : null}
         {empty ? <EmptyState title={empty.title}>{empty.body}</EmptyState> : null}
       </main>
     </div>

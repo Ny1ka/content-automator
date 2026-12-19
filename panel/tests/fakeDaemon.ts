@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile } from '../src/api/types';
+import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip } from '../src/api/types';
 
 export interface FakeState {
   settings: Settings;
@@ -11,6 +11,7 @@ export interface FakeState {
   engine: EngineStatus;
   candidates: Candidate[];
   twitch: TwitchStatus;
+  detect: DetectResult | null;
   calls: { method: string; params: Record<string, unknown> }[];
 }
 
@@ -31,6 +32,47 @@ export function job(over: Partial<Job> & Pick<Job, 'id'>): Job {
     updated_at: NOW,
     cancel_requested: false,
     ...over,
+  };
+}
+
+function thumb(hue: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="135"><rect width="240" height="135" fill="hsl(${hue},35%,22%)"/><rect x="150" y="0" width="90" height="60" fill="hsl(${hue},25%,40%)"/><rect x="20" y="80" width="110" height="10" rx="5" fill="hsl(${hue},20%,55%)"/></svg>`;
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
+}
+
+export function clip(over: Partial<DetectedClip> & Pick<DetectedClip, 'id' | 'rank' | 'start' | 'end' | 'title'>): DetectedClip {
+  return {
+    type: 'funny',
+    hook: '',
+    preset: null,
+    score: 0.5,
+    signals: [{ icon: 'sfx', label: 'Loud reaction' }],
+    snippet: '',
+    segment: null,
+    thumb: thumb(over.rank * 47),
+    tier: 'tier1',
+    model: 'apple-on-device',
+    status: null,
+    ...over,
+  };
+}
+
+export function detectResult(): DetectResult {
+  return {
+    vod_hash: '0fdd7eeef912d0cd',
+    vod: '/Users/me/Movies/RANKING STREAMERS.mp4',
+    name: 'RANKING STREAMERS.mp4',
+    created: NOW,
+    seconds: 118,
+    k: 15,
+    tiers: { tier1: 4 },
+    sources: ['chat', 'loud reactions', 'loudness', 'speech', 'viewer clips'],
+    clips: [
+      clip({ id: '39271-39659', rank: 1, start: 3927.1, end: 3965.9, score: 1, type: 'crazy', title: 'He checks his own Twitch numbers live', status: 'approved', signals: [{ icon: 'messages', label: 'Chat ×4.8' }, { icon: 'laugh', label: '31 laughs in chat' }, { icon: 'film', label: '3 viewer clips' }] }),
+      clip({ id: '67733-67754', rank: 2, start: 6773.3, end: 6805.4, score: 0.7, title: 'Sketch is funny, he’s there', signals: [{ icon: 'sfx', label: 'Loud reactions ×2.0' }, { icon: 'type', label: 'Cue: “bro”' }] }),
+      clip({ id: '63664-64084', rank: 3, start: 6366.4, end: 6408.4, score: 0.68, type: 'wholesome', title: 'Laser beam is better than Laser here', signals: [{ icon: 'messages', label: 'Chat ×3.2' }, { icon: 'flag', label: 'Marker: tier list' }] }),
+      clip({ id: '18983-19189', rank: 4, start: 1898.3, end: 1918.9, score: 0.44, type: 'informational', title: 'Twitch vs YouTube stats', status: 'rejected', signals: [{ icon: 'type', label: 'Cue: “wait”' }] }),
+    ],
   };
 }
 
@@ -72,6 +114,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
       { rank: 2, start: 1203.4, end: 1229.8, score: 97.1, signals: { spike: 80 }, cues: [], snippet: 'sketch is funny yeah he’s there i think', reason: 'strongest signal: spike' },
     ],
     twitch: { client_id_set: false, connected: false, login: null, pending: false },
+    detect: null,
     calls: [],
     ...over,
   };
@@ -138,6 +181,22 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
     }
     case 'files.reveal':
       return { ok: true };
+    case 'clips.list':
+      return st.detect;
+    case 'clips.detect': {
+      const j = job({ id: `j${seq++}`, kind: 'detect', params: { vod: String(params.vod), k: 15 }, state: 'running', stage: 'detect:label', progress: 0.4 });
+      st.jobs.unshift(j);
+      return j;
+    }
+    case 'clips.review': {
+      const c = st.detect?.clips.find((x) => x.id === params.id);
+      if (!c) throw new FakeRpcError(-32602, `KeyError: no detected clip ${String(params.id)}`);
+      c.status = (params.status as DetectedClip['status']) ?? null;
+      return { reviews: Object.fromEntries((st.detect?.clips ?? []).filter((x) => x.status).map((x) => [x.id, x.status])) };
+    }
+    case 'clips.preview':
+      if (st.resolve.state !== 'connected') throw new FakeRpcError(-32603, 'RuntimeError: Open DaVinci Resolve to preview clips');
+      return { project: 'Stream edits', timeline: 'CA review · RANKING STREAMERS', in: 0, out: 1 };
     case 'twitch.status':
       return st.twitch;
     case 'twitch.connectStart':

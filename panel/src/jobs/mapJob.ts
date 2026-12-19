@@ -11,11 +11,16 @@ const INDEX_STAGES: [string, string][] = [
   ['shots', 'Shots'],
   ['vision', 'Vision'],
   ['layout', 'Layout'],
+  ['context', 'Context'],
 ];
 const BUILD_STAGES: [string, string][] = [
   ['plan', 'Plan'],
   ['timeline', 'Timeline'],
   ['render', 'Render'],
+];
+const DETECT_STAGES: [string, string][] = [
+  ['score', 'Score'],
+  ['label', 'Label'],
 ];
 const TIER2_STAGES: [string, string][] = [
   ['env', 'Runtime'],
@@ -27,6 +32,7 @@ function stagesFor(job: Job): [string, string][] | null {
   if (job.kind === 'index') return INDEX_STAGES;
   if (job.kind === 'tier2.install') return TIER2_STAGES;
   if (job.kind === 'build') return BUILD_STAGES;
+  if (job.kind === 'detect') return DETECT_STAGES;
   return null;
 }
 
@@ -41,8 +47,9 @@ function stageKey(job: Job): string | null {
 export function jobTitle(job: Job): string {
   if (job.kind === 'index') return `Index · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'tier2.install') return 'Download · Qwen3.5 2B';
+  if (job.kind === 'detect') return `Detect clips · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'build') {
-    const what = typeof job.params.candidate === 'number' ? `clip ${job.params.candidate}` : 'a short';
+    const what = typeof job.params.candidate === 'number' ? `clip ${job.params.candidate}` : job.params.clip ? 'a detected clip' : 'a short';
     return `Build · ${what} · ${basename(String(job.params.vod ?? 'VOD'))}`;
   }
   return job.kind;
@@ -94,6 +101,10 @@ export function sortJobs(jobs: Job[]): Job[] {
 
 function doneMeta(job: Job, now: number): string {
   const when = `Finished ${fmtClock(job.updated_at, now)}`;
+  if (job.kind === 'detect') {
+    const n = (job.result as { clips?: number } | null)?.clips ?? 0;
+    return `${when} · ${n} moment${n === 1 ? '' : 's'} to review`;
+  }
   if (job.kind !== 'build') return when;
   const r = job.result as { target?: string; deliverables?: { timeline: string | null; headless: boolean }[] } | null;
   const d = r?.deliverables?.[0];
