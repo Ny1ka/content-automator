@@ -133,7 +133,7 @@ def compile_ffmpeg(
             chain = f"[{s_lab}]"
             if layer.crop is not None:
                 cr = layer.crop
-                chain += f"crop=w=iw*{_f(cr.w)}:h=ih*{_f(cr.h)}:x=iw*{_f(cr.x)}:y=ih*{_f(cr.y)},"
+                chain += f"crop=w=iw*{_f(cr.w)}:h=ih*{_f(cr.h)}:x=iw*{_f(cr.x)}:y=ih*{_f(cr.y)}:exact=1,"
             lab = g.label("lay")
             if layer.fit == "contain":
                 bg, fg = g.label("bg"), g.label("fg")
@@ -225,6 +225,7 @@ def compile_ffmpeg(
         cmd += inp
     cmd += ["-/filter_complex", str(script), "-map", "[vout]", "-map", "[aout]"]
     cmd += ["-c:v", encoder, "-b:v", video_bitrate, "-profile:v", "high", "-r", f"{fps.numerator}/{fps.denominator}"]
+    cmd += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     cmd += ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)]
     total = v1[-1].record.end
     if dry_run:

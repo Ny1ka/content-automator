@@ -86,6 +86,9 @@ def build(
     job: str | None = None,
     render: bool = True,
     router: Any = None,
+    resolve: bool = False,
+    resolve_project: str | None = None,
+    render_with: str = "ffmpeg",
 ) -> list[BuildResult]:
     from compile.ffmpeg import compile_ffmpeg
     from passes.build import build_short
@@ -119,15 +122,41 @@ def build(
         path = store.save(ir, {"request": "build", "preset": style.slug, "window": list(window), **meta})
         video = None
         summary: dict[str, Any] = {"items": _counts(ir), "duration_s": round(ir.duration / float(ir.timeline.fps), 2)}
-        if render:
-            out = renders_root / job / f"{name}_v{version}.mp4"
-            rr = compile_ffmpeg(ir, out, work_dir=renders_root / job / ".work" / f"{name}_v{version}")
+        out = renders_root / job / f"{name}_v{version}.mp4"
+        work = renders_root / job / ".work" / f"{name}_v{version}"
+        if resolve:
+            rb = _to_resolve(
+                ir, resolve_project, work, path.with_name(f"v{version}.map.json"),
+                out if (render and render_with == "resolve") else None,
+            )  # fmt: skip
+            summary["resolve"] = rb.to_json()
+            video = rb.render
+        if render and not (resolve and render_with == "resolve"):
+            rr = compile_ffmpeg(ir, out, work_dir=work)
             video = rr.out
             summary["render"] = rr.to_json()
         summary.update(meta)
         results.append(BuildResult(name, path, video, window, summary))
         log.info("built", extra={"deliverable": name, "video": str(video)})
     return results
+
+
+def _to_resolve(ir: EditIR, project_name: str | None, work: Path, map_path: Path, render_to: Path | None) -> Any:
+    """Build the IR as a Resolve timeline (launching `Resolve -nogui` if Resolve is closed)."""
+    from compile.resolve import compile_resolve
+    from resolve_api import ResolveApp, connect
+
+    conn = connect(launch_headless=True)
+    try:
+        app = ResolveApp(conn.raw)
+        project = app.open_project(project_name) if project_name else app.current_project()
+        if project is None:
+            raise RuntimeError("no Resolve project is open; pass --resolve-project NAME")
+        res = compile_resolve(ir, project, work_dir=work, map_path=map_path, render_to=render_to)
+        app.save_project()
+        return res
+    finally:
+        conn.close()  # quits Resolve only if we launched it
 
 
 def _counts(ir: EditIR) -> dict[str, int]:

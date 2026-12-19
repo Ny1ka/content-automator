@@ -5,11 +5,14 @@ This module and `fake.py` are the only places that know about `DaVinciResolveScr
 
 from __future__ import annotations
 
+import contextlib
 import importlib
+import locale
 import os
 import subprocess
 import sys
 import time
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,6 +25,17 @@ SCRIPT_API = Path("/Library/Application Support/Blackmagic Design/DaVinci Resolv
 SCRIPT_LIB = APP / "Contents/Libraries/Fusion/fusionscript.so"
 
 
+@contextlib.contextmanager
+def _keep_locale() -> Generator[None]:
+    """fusionscript resets LC_CTYPE to "C" on load and connect, which turns every later text-mode
+    subprocess decode in this process into ASCII. Put the locale back."""
+    saved = locale.setlocale(locale.LC_CTYPE)
+    try:
+        yield
+    finally:
+        locale.setlocale(locale.LC_CTYPE, saved)
+
+
 def _module() -> Any:
     os.environ.setdefault("RESOLVE_SCRIPT_API", str(SCRIPT_API))
     os.environ.setdefault("RESOLVE_SCRIPT_LIB", str(SCRIPT_LIB))
@@ -29,7 +43,8 @@ def _module() -> Any:
     if mods not in sys.path:
         sys.path.append(mods)
     try:
-        return importlib.import_module("DaVinciResolveScript")
+        with _keep_locale():
+            return importlib.import_module("DaVinciResolveScript")
     except ImportError as e:
         raise ResolveUnavailable(f"DaVinciResolveScript not importable ({e}); is Resolve Studio installed?") from e
 
@@ -46,7 +61,9 @@ def try_connect() -> Any | None:
     """The raw `Resolve` scripting object, or None (fast: < 20 ms when Resolve is closed)."""
     if not installed():
         return None
-    return _module().scriptapp("Resolve")
+    mod = _module()
+    with _keep_locale():
+        return mod.scriptapp("Resolve")
 
 
 @dataclass

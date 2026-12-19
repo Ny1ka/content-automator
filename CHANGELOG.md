@@ -6,6 +6,13 @@
   logged; `None`/`False` raise typed errors. Record frames are relative and half-open like the IR.
   Includes a fake Resolve, a project guard, headless launch, and contract tests that run the same
   assertions against the fake and the real Resolve Studio 21.0.3.
+- Resolve compiler (`compile/resolve.py`, ADR 0012): IR → `<deliverable>_v{n}` timeline with bins,
+  the track map, Inspector layer transforms, Fusion zooms, blurred fills, caption cards on V4, SFX on
+  A2, CDL saturation/LUT, IR-id item markers and a `v{n}.map.json` sidecar. Gaps are reported as
+  warnings. `ca build --resolve [--resolve-project] [--render-with resolve]`, headless if Resolve is
+  closed.
+- Fixed (FFmpeg compiler): crops are now exact (were rounded to even source pixels, about 5 px off on
+  the facecam layer), and output is tagged BT.709.
 - `capabilities.json` moves out of the spike into `engine/capabilities.py` (schema 2). The daemon
   rewrites it at startup; `ca caps` rewrites it on demand.
 

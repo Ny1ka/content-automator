@@ -210,7 +210,7 @@ def test_delete_items(env: Env) -> None:
 def test_fusion_zoom_comp(env: Env) -> None:
     tl = _tl(env)
     (it,) = env.project.media_pool.append(tl, [AppendSpec(env.media, 0, 120)])
-    it.add_fusion_zoom([(0, 1.0), (15, 1.3), (105, 1.3), (119, 1.0)], center=(0.6, 0.4))
+    it.add_fusion_zoom([(0, 1.0), (15, 1.3), (105, 1.3), (119, 1.0)], pivot=(0.6, 0.4))
     assert it.fusion_comp_count() == 1
 
 
@@ -224,6 +224,15 @@ def test_render_one_second(env: Env) -> None:
         files = list(env.out_dir.glob(f"{tl.name}_render*"))
         assert files and files[0].stat().st_size > 0
     env.project.delete_render_job(job)
+
+
+def test_connect_keeps_the_process_locale(env: Env) -> None:
+    import locale
+
+    before = locale.setlocale(locale.LC_CTYPE)
+    try_connect()
+    assert locale.setlocale(locale.LC_CTYPE) == before
+    assert env.app.version
 
 
 def test_fps_setting_strings() -> None:

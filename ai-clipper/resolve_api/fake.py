@@ -218,6 +218,14 @@ class FakeTimelineItem:
     def GetFusionCompCount(self) -> int:  # noqa: N802
         return len(self.comps)
 
+    def SetCDL(self, cdl: dict[str, str]) -> bool:  # noqa: N802
+        self.props["_cdl"] = dict(cdl)
+        return True
+
+    def SetLUT(self, node: int, path: str) -> bool:  # noqa: N802
+        self.props["_lut"] = (node, path)
+        return True
+
 
 class FakeTimeline:
     def __init__(self, name: str, project_fps: float, project: FakeProject) -> None:

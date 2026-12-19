@@ -183,11 +183,14 @@ class MediaItem:
 
 @dataclass(frozen=True)
 class AppendSpec:
-    """One `AppendToTimeline` clip: source [source_in, source_out) placed at relative `record` on `track`."""
+    """One `AppendToTimeline` clip: source [source_in, source_out) placed at relative `record` on `track`.
+
+    Leave the source range as None to place the whole clip (audio files, stills).
+    """
 
     media: MediaItem
-    source_in: int
-    source_out: int
+    source_in: int | None
+    source_out: int | None
     track: int = 1
     record: int = 0
     media_type: MediaType = "both"
@@ -250,15 +253,16 @@ class MediaPool:
         start = tl.start_frame
         infos: list[dict[str, Any]] = []
         for s in specs:
-            if s.source_out <= s.source_in:
-                raise ResolveCallFailed("AppendToTimeline", (s.source_in, s.source_out), "empty source range")
             info: dict[str, Any] = {
                 "mediaPoolItem": s.media.raw,
-                "startFrame": s.source_in,
-                "endFrame": s.source_out,
                 "trackIndex": s.track,
                 "recordFrame": start + s.record,
             }
+            if s.source_in is not None or s.source_out is not None:
+                if s.source_in is None or s.source_out is None or s.source_out <= s.source_in:
+                    raise ResolveCallFailed("AppendToTimeline", (s.source_in, s.source_out), "empty source range")
+                info["startFrame"] = s.source_in
+                info["endFrame"] = s.source_out
             if s.media_type != "both":
                 info["mediaType"] = _MEDIA_TYPE[s.media_type]
             infos.append(info)
@@ -401,19 +405,57 @@ class TimelineItem:
     def set_clip_color(self, color: str) -> None:
         call(self.raw, "SetClipColor", color, accept=anything)
 
-    def add_fusion_zoom(self, size: Sequence[tuple[int, float]], center: tuple[float, float] = (0.5, 0.5)) -> Any:
-        """MediaIn -> Transform -> MediaOut with a keyed Size spline (ADR 0004: never `comp.Lock()`)."""
+    def add_fusion_zoom(self, size: Sequence[tuple[int, float]], pivot: tuple[float, float] = (0.5, 0.5)) -> Any:
+        """MediaIn -> Transform -> MediaOut scaling about `pivot` (normalized, y down, like the IR).
+
+        `size` keys are (comp frame, scale). Comp frames count **source** frames from the item's first frame
+        (ADR 0012). A single distinct value is set statically. ADR 0004: key with `Input[frame] = v`, never
+        `comp.Lock()`.
+        """
         comp = call(self.raw, "AddFusionComp")
         mi = call(comp, "FindTool", "MediaIn1")
         mo = call(comp, "FindTool", "MediaOut1")
         xf = call(comp, "AddTool", "Transform", -32768, -32768)
         xf.Input = mi.Output
         mo.Input = xf.Output
-        xf.Center = [center[0], center[1]]
-        xf.Size = comp.BezierSpline()
-        for frame, value in size:
-            xf.Size[frame] = value
+        xf.Pivot = [pivot[0], 1.0 - pivot[1]]  # Fusion's y axis points up
+        if len({v for _, v in size}) == 1:
+            xf.Size = size[0][1]
+        else:
+            xf.Size = comp.BezierSpline()
+            for frame, value in size:
+                xf.Size[frame] = value
         return comp
+
+    def add_fusion_blur(self, blur: float, gain: float) -> Any:
+        """MediaIn -> Blur -> BrightnessContrast(Gain) -> MediaOut: the blurred fill behind a contained layer."""
+        comp = call(self.raw, "AddFusionComp")
+        mi = call(comp, "FindTool", "MediaIn1")
+        mo = call(comp, "FindTool", "MediaOut1")
+        bl = call(comp, "AddTool", "Blur", -32768, -32768)
+        bc = call(comp, "AddTool", "BrightnessContrast", -32768, -32768)
+        bl.Input = mi.Output
+        bc.Input = bl.Output
+        mo.Input = bc.Output
+        bl.XBlurSize = blur
+        bc.Gain = gain
+        return comp
+
+    def set_cdl(self, *, saturation: float = 1.0, node: int = 1) -> None:
+        call(
+            self.raw,
+            "SetCDL",
+            {
+                "NodeIndex": str(node),
+                "Slope": "1 1 1",
+                "Offset": "0 0 0",
+                "Power": "1 1 1",
+                "Saturation": f"{saturation:g}",
+            },
+        )
+
+    def set_lut(self, path: str, *, node: int = 1) -> None:
+        call(self.raw, "SetLUT", node, path)
 
     def fusion_comp_count(self) -> int:
         return int(call(self.raw, "GetFusionCompCount", accept=lambda r: r is not None))

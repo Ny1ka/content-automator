@@ -189,6 +189,9 @@ def cmd_build(a: argparse.Namespace, root: Path) -> int:
         renders_root=Path(a.out) if a.out else root / "renders",
         job=a.job,
         render=not a.no_render,
+        resolve=a.resolve,
+        resolve_project=a.resolve_project,
+        render_with=a.render_with,
     )
     for r in results:
         print(
@@ -287,6 +290,9 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--job")
     b.add_argument("--no-render", action="store_true")
     b.add_argument("--out", help="renders folder (default: data dir/renders)")
+    b.add_argument("--resolve", action="store_true", help="also build the timeline in DaVinci Resolve")
+    b.add_argument("--resolve-project", help="Resolve project to build in (loaded or created; default: the open one)")
+    b.add_argument("--render-with", choices=["ffmpeg", "resolve"], default="ffmpeg")
 
     a = ap.parse_args(argv)
     if a.cmd == "daemon":
