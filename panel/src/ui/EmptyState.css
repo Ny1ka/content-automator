@@ -1,0 +1,3 @@
+.ca-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-8) var(--space-6); }
+.ca-empty__icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-lg); background: var(--bg-3); color: var(--ink-muted); margin-bottom: var(--space-1); }
+.ca-empty__body { margin: 0 0 var(--space-2); max-width: 280px; color: var(--ink-muted); }

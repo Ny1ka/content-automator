@@ -1,0 +1,20 @@
+/* Base and shared utilities (from design/system/components/bundle.css). */
+body { margin: 0; font-family: var(--font-sans); font-size: 13px; line-height: 20px; color: var(--ink); background: var(--bg-1); -webkit-font-smoothing: antialiased; }
+.ca-row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.ca-stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.ca-muted { color: var(--ink-muted); }
+.ca-faint { color: var(--ink-faint); }
+.ca-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ca-spacer { flex: 1 1 auto; }
+.ca-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ca-tc { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ca-card { box-sizing: border-box; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.ca-card.is-selected { border-color: var(--signal); }
+.ca-section-head { display: flex; align-items: center; gap: var(--space-2); }
+:where(.ca-btn, .ca-iconbtn, .ca-tab, .ca-seg__opt, .ca-chip, .ca-toggle__track, .ca-tl__item, .ca-preset, .ca-input, .ca-composer__input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ca-spinner { width: 12px; height: 12px; border-radius: var(--radius-full); border: 2px solid currentColor; border-right-color: transparent; animation: ca-spin 700ms linear infinite; }
+@keyframes ca-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .ca-spinner { border-right-color: currentColor; opacity: .6; }
+}

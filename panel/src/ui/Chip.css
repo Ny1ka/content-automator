@@ -1,0 +1,8 @@
+.ca-chip { appearance: none; display: inline-flex; align-items: center; gap: 6px; height: var(--control-sm); padding: 0 var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--bg-3); color: var(--ink); font: inherit; font-size: 12px; line-height: 16px; white-space: nowrap; }
+button.ca-chip { cursor: pointer; }
+button.ca-chip:hover { background: var(--bg-4); }
+.ca-chip .ca-icon { color: var(--ink-muted); }
+.ca-chip__meta { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); }
+.ca-chip.is-selected { background: var(--signal-soft); border-color: var(--signal); }
+.ca-chip.is-selected .ca-icon, .ca-chip.is-selected .ca-chip__meta { color: var(--signal); }
+.ca-chip.is-locked { opacity: .55; }

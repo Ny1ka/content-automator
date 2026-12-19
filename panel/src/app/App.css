@@ -1,0 +1,2 @@
+.ca-app { display: flex; flex-direction: column; min-height: 100vh; min-width: var(--panel-min); background: var(--bg-1); }
+.ca-app__body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-3); width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; }

@@ -28,3 +28,28 @@ jobs:
       - name: Unit tests
         # No models, no Resolve, no network in CI (master prompt §9).
         run: uv run pytest -q -m "not integration and not resolve"
+
+  panel:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: panel/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Unit tests and token guard
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+      # Screenshot baselines and axe (pnpm e2e) run locally: pixels differ across machines and fonts.

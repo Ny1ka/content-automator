@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BlackmagicDesign>
+    <Plugin>
+        <Id>com.contentautomator.panel</Id>
+        <Name>Content Automator</Name>
+        <Version>0.2.0</Version>
+        <Description>On-device stream VOD editor: jobs, clips, presets and polish</Description>
+        <FilePath>main.js</FilePath>
+    </Plugin>
+</BlackmagicDesign>

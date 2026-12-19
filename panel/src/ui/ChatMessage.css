@@ -1,0 +1,5 @@
+.ca-msg { display: flex; flex-direction: column; gap: var(--space-1); max-width: 88%; }
+.ca-msg--user { align-self: flex-end; }
+.ca-msg--user .ca-msg__body { padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--bg-3); }
+.ca-msg--editor { align-self: flex-start; }
+.ca-msg__body { white-space: pre-wrap; }

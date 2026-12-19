@@ -1,0 +1,58 @@
+import { Badge } from './Badge';
+import { Banner } from './Banner';
+import { Button } from './Button';
+import './PlanPreview.css';
+
+export interface PlanOp {
+  verb: string;
+  target: string;
+  detail?: string;
+}
+
+export interface PlanPreviewProps {
+  ops: PlanOp[];
+  range?: string;
+  version: string;
+  warning?: string;
+  status?: 'pending' | 'applied';
+  onApply?: () => void;
+  onDiscard?: () => void;
+}
+
+export function PlanPreview({ ops, range, version, warning, status, onApply, onDiscard }: PlanPreviewProps) {
+  const n = ops.length;
+  return (
+    <section className="ca-card ca-plan" aria-label="Plan preview">
+      <header className="ca-plan__head">
+        <span className="heading">{`Plan · ${n} change${n === 1 ? '' : 's'}`}</span>
+        {range ? <span className="ca-plan__range ca-tc caption">{range}</span> : null}
+      </header>
+      <ol className="ca-plan__ops">
+        {ops.map((o, i) => (
+          <li key={i} className="ca-op">
+            <span className="ca-op__verb">{o.verb}</span>
+            <span className="ca-op__target code">{o.target}</span>
+            {o.detail ? <span className="ca-op__detail caption ca-muted">{o.detail}</span> : null}
+          </li>
+        ))}
+      </ol>
+      {warning ? <Banner tone="warn" compact title={warning} /> : null}
+      <footer className="ca-plan__foot">
+        {status === 'applied' ? (
+          <Badge tone="signal" icon="check">{`Applied as ${version}`}</Badge>
+        ) : (
+          <>
+            <span className="caption ca-faint">Outside the range stays as is</span>
+            <span className="ca-spacer" />
+            <Button variant="ghost" size="sm" onClick={onDiscard}>
+              Discard
+            </Button>
+            <Button variant="primary" size="sm" onClick={onApply}>
+              {`Apply as ${version}`}
+            </Button>
+          </>
+        )}
+      </footer>
+    </section>
+  );
+}

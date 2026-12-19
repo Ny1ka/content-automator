@@ -1,0 +1,6 @@
+.ca-toggle { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
+.ca-toggle__track { appearance: none; position: relative; width: 30px; height: 18px; padding: 0; border-radius: var(--radius-full); border: 1px solid var(--line-strong); background: var(--bg-4); cursor: pointer; transition: background var(--dur-fast) var(--ease-standard); }
+.ca-toggle__thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: var(--radius-full); background: var(--ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
+.ca-toggle__track[aria-checked="true"] { background: var(--signal); border-color: var(--signal); }
+.ca-toggle__track[aria-checked="true"] .ca-toggle__thumb { transform: translateX(12px); background: var(--on-signal); }
+.ca-toggle__track:disabled { opacity: .45; cursor: not-allowed; }

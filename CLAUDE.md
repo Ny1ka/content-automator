@@ -27,6 +27,9 @@ uv run pyright                            # strict on v2 packages + tests
 uv run pre-commit install                 # once per clone; hooks mirror CI
 ```
 
+Panel (from `panel/`): `pnpm install`, `pnpm test` (units + token guard), `pnpm typecheck`, `pnpm e2e`
+(screenshots, axe; installed Chrome), `pnpm package` (Workflow Integration plugin). See `panel/README.md`.
+
 Legacy CLIs still run as modules, e.g. `uv run python -m cli.transcribe_cli <vod>`.
 
 ## Conventions

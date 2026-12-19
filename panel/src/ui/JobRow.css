@@ -1,0 +1,13 @@
+.ca-stages { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; }
+.ca-stage { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; line-height: 14px; font-weight: 500; color: var(--ink-faint); }
+.ca-stage__mark { display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border-radius: var(--radius-full); border: 1.5px solid currentColor; box-sizing: border-box; }
+.ca-stage.is-done { color: var(--ink-muted); }
+.ca-stage.is-done .ca-stage__mark { border-color: var(--signal); background: var(--signal); color: var(--on-signal); }
+.ca-stage.is-active { color: var(--ink); }
+.ca-stage.is-active .ca-stage__mark { border-color: var(--signal); }
+.ca-stage.is-failed { color: var(--danger); }
+.ca-stage.is-failed .ca-stage__mark { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.ca-job { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); }
+.ca-job__head { display: flex; align-items: flex-start; gap: var(--space-2); }
+.ca-job__titles { flex: 1; min-width: 0; }
+.ca-job__actions { display: flex; gap: var(--space-1); justify-content: flex-end; }

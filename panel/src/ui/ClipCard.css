@@ -1,0 +1,14 @@
+.ca-thumb { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--video); border: 1px solid var(--line); color: var(--ink-faint); overflow: hidden; }
+.ca-thumb__img { width: 100%; height: 100%; object-fit: cover; }
+.ca-thumb__dur { position: absolute; right: var(--space-1); bottom: var(--space-1); padding: 0 var(--space-1); border-radius: 3px; background: var(--scrim); color: var(--on-video); font-size: 11px; line-height: 16px; }
+.ca-clip { display: grid; grid-template-columns: 112px 1fr auto; gap: var(--space-3); padding: var(--space-2); align-items: start; }
+.ca-clip .ca-thumb { width: 112px; }
+.ca-clip__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ca-clip__top { display: flex; align-items: center; gap: var(--space-2); margin-bottom: 2px; }
+.ca-clip__score { margin-left: auto; color: var(--ink-muted); }
+.ca-clip__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-clip__range { color: var(--ink-muted); }
+.ca-clip__actions { display: flex; flex-direction: column; gap: var(--space-1); }
+.ca-clip.is-rejected { opacity: .55; }
+.ca-signals { display: flex; flex-wrap: wrap; gap: 2px var(--space-2); margin: var(--space-1) 0 0; padding: 0; list-style: none; font-size: 11px; line-height: 14px; color: var(--ink-muted); }
+.ca-signals li { display: inline-flex; align-items: center; gap: 3px; }

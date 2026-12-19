@@ -13,6 +13,10 @@
   closed.
 - Fixed (FFmpeg compiler): crops are now exact (were rounded to even source pixels, about 5 px off on
   the facecam layer), and output is tagged BT.709.
+- Panel foundation (`panel/`, ADR 0013): React + TypeScript + Vite, all 30 design-system components
+  ported to `src/ui` with tests, tokens generated from `tokens.json`, a token guard, a `#/gallery`
+  route, Playwright screenshot baselines at 360/560 px, axe, keyboard and reduced-motion checks, a
+  file://-safe build, and the Workflow Integration plugin shell with a package script.
 - `capabilities.json` moves out of the spike into `engine/capabilities.py` (schema 2). The daemon
   rewrites it at startup; `ca caps` rewrites it on demand.
 
