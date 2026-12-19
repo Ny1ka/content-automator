@@ -235,6 +235,12 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format='{"ts":"%(asctime)s","lvl":"%(levelname)s","msg":"%(message)s"}')
     with contextlib.suppress(OSError):
         os.nice(10)  # background QoS: never fight Resolve or a live stream for CPU
+    from . import capabilities
+
+    try:
+        capabilities.write()  # ADR 0008: refreshed at every start
+    except Exception:  # noqa: BLE001
+        log.exception("capabilities probe failed")
     asyncio.run(Daemon(Engine()).serve())
 
 

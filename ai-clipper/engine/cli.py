@@ -230,6 +230,17 @@ def cmd_ai(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ caps
+
+
+def cmd_caps(a: argparse.Namespace, root: Path) -> int:
+    from . import capabilities
+
+    caps = capabilities.write(root, connect_resolve=not a.no_resolve)
+    print(json.dumps(caps, indent=2))
+    return 0
+
+
 # ------------------------------------------------------------------ main
 
 
@@ -263,6 +274,9 @@ def main(argv: list[str] | None = None) -> int:
     ai.add_argument("action", choices=["status", "install-tier2"])
     ai.add_argument("--yes", action="store_true", help="consent to the Tier 2 download")
 
+    c = sub.add_parser("caps", help="probe this Mac and rewrite capabilities.json")
+    c.add_argument("--no-resolve", action="store_true", help="don't connect to a running Resolve")
+
     b = sub.add_parser("build", help="build and render shorts from a window or a found candidate")
     b.add_argument("vod", help="VOD path or index hash")
     g = b.add_mutually_exclusive_group(required=True)
@@ -289,6 +303,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_build(a, root)
     if a.cmd == "ai":
         return cmd_ai(a, root)
+    if a.cmd == "caps":
+        return cmd_caps(a, root)
     return 2
 
 

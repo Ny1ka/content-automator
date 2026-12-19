@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: phase 2 (Resolve compiler and panel)
+
+- `resolve_api/` (ADR 0011): the only package that talks to Resolve. Every call is checked and
+  logged; `None`/`False` raise typed errors. Record frames are relative and half-open like the IR.
+  Includes a fake Resolve, a project guard, headless launch, and contract tests that run the same
+  assertions against the fake and the real Resolve Studio 21.0.3.
+- `capabilities.json` moves out of the spike into `engine/capabilities.py` (schema 2). The daemon
+  rewrites it at startup; `ca caps` rewrites it on demand.
+
 ## Unreleased: phase 1 (engine core)
 
 - Edit IR v1 (`edit_ir/`): rational frame time, prefixed stable ids, provenance, typed effects,
@@ -11,6 +20,11 @@
   the `ca` CLI (`daemon`, `index`, `jobs`, `find`, `build`), Tier 0 clip finding.
 - AI (`ai/`): the Model Router with Tier 0, Apple on-device (Tier 1), Qwen3.5-2B via MLX
   (Tier 2, optional venv), and a Tier 3 stub that stays off. Budgets, cache, repair-then-fallback.
+- Passes 1, 3, 4, 5, 7, 9 (`passes/`) driven by hand-written style packs (`styles/builtin/shorts_9x16`,
+  `shorts_1x1`), and the FFmpeg compiler (`compile/ffmpeg.py`, ADR 0010): one filtergraph, zoompan
+  zooms, Pillow caption cards, SFX, loudness normalization, VideoToolbox encode. `ca build`.
+- Bench (`bench/run_bench.py`): synthetic fixture plus the real VOD, baseline with a 20% regression
+  threshold. First numbers: 2 h 22 min VOD indexed in ~4.4 min cold; a 31 s short renders in 25 s.
 - Fixed: the legacy energy silence detector decoded the whole video stream; it now reads audio only
   (`-vn`), with the same output.
 
