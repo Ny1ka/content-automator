@@ -111,6 +111,27 @@ test('paused-while-live and build picker match their baselines', async ({ page }
   await noOverflow(page);
 });
 
+test('twitch connect and new-job Twitch fields match their baselines', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await withDaemon(page, busyQueue());
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const twitch = page.getByRole('region', { name: 'Twitch' }).or(page.locator('section', { hasText: 'Reads chat replays' })).first();
+  await page.getByLabel('Client ID').fill('abcdefghij0123456789abcdefghij');
+  await page.getByRole('button', { name: 'Connect Twitch' }).click();
+  await expect(page.getByText('WDJB-MJHT')).toBeVisible();
+  await expect(twitch).toHaveScreenshot('settings-twitch-code-360.png');
+  await axe(page, 'twitch code');
+  await expect(page.getByText('Connected as nyika')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'Back to the panel' }).click();
+  await page.getByRole('button', { name: 'New job' }).click();
+  await page.getByRole('button', { name: 'Add Twitch link or chat' }).click();
+  await expect(page.getByLabel('Chat replay file')).toBeVisible();
+  await expect(page).toHaveScreenshot('jobs-newjob-twitch-360.png', { fullPage: true });
+  await axe(page, 'new job twitch');
+  await noOverflow(page);
+});
+
 test('engine-down screen matches its baseline', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await withDaemon(page, null);

@@ -38,6 +38,7 @@ export interface Settings {
   folders: { vods: string; library: string; renders: string };
   ai: { tier1: boolean; tier2: boolean };
   media_sources: { commons: boolean; pexels: boolean; freesound: boolean };
+  twitch: { client_id: string };
 }
 
 /** A partial Settings, one level of nesting deep, as `settings.set` accepts it. */
@@ -133,12 +134,25 @@ export interface Deliverable {
   title: string | null;
 }
 
+export interface TwitchStatus {
+  client_id_set: boolean;
+  connected: boolean;
+  login: string | null;
+  pending: boolean;
+}
+
+export interface TwitchStart {
+  user_code: string;
+  verification_uri: string;
+  expires_in: number;
+}
+
 /** method -> [params, result] */
 export interface Methods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
   'jobs.list': [{ states?: JobState[]; limit?: number }, Job[]];
   'jobs.cancel': [{ id: string }, Job];
-  'index.submit': [{ vod: string }, Job];
+  'index.submit': [{ vod: string; twitch_vod?: string; chat_path?: string }, Job];
   'resolve.status': [Record<string, never>, ResolveStatus];
   'settings.get': [Record<string, never>, Settings];
   'settings.set': [SettingsPatch, Settings];
@@ -152,5 +166,10 @@ export interface Methods {
   'find.candidates': [{ vod: string; k?: number }, { candidates: Candidate[] }];
   'build.submit': [BuildParams, Job];
   'files.reveal': [{ path: string }, { ok: boolean }];
+  'twitch.status': [Record<string, never>, TwitchStatus];
+  'twitch.connectStart': [{ client_id?: string }, TwitchStart];
+  'twitch.connectPoll': [Record<string, never>, { state: 'idle' | 'pending' | 'connected' | 'expired'; login?: string }];
+  'twitch.openActivate': [Record<string, never>, { ok: boolean }];
+  'twitch.disconnect': [Record<string, never>, TwitchStatus];
 }
 export type Method = keyof Methods;

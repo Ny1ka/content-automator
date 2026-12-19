@@ -4,7 +4,7 @@ import type { Deliverable, Job, Settings, SettingsPatch } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, fmtBytes, fmtClock, plainError } from '../app/format';
 import { fmtMMSS } from '../ui';
-import { Banner, Button, EmptyState, JobRow, SettingRow, TextField, Toggle } from '../ui';
+import { Banner, Button, EmptyState, Field, JobRow, SettingRow, TextField, Toggle } from '../ui';
 import { mapJob, sortJobs } from './mapJob';
 
 export interface JobsScreenProps {
@@ -30,9 +30,9 @@ export function JobsScreen({ settings, onSettings }: JobsScreenProps) {
       setError(plainError(e instanceof Error ? e.message : String(e)));
     }
   }
-  const index = (vod: string) =>
+  const index = (vod: string, extra: TwitchExtra = {}) =>
     act(async () => {
-      await client.call('index.submit', { vod });
+      await client.call('index.submit', { vod, ...extra });
       setPicking(false);
     });
 
@@ -137,10 +137,21 @@ function JobActions({ job, act, onIndex, building, onBuild }: JobActionsProps) {
   return null;
 }
 
-function NewJob({ folder, onIndex, onCancel }: { folder: string; onIndex: (vod: string) => void; onCancel: () => void }) {
+type TwitchExtra = { twitch_vod?: string; chat_path?: string };
+
+function NewJob({ folder, onIndex: submit, onCancel }: { folder: string; onIndex: (vod: string, extra?: TwitchExtra) => void; onCancel: () => void }) {
   const vods = useRpc('vods.list', { limit: 6 });
   const chooseFile = host()?.chooseFile;
   const [path, setPath] = useState('');
+  const [more, setMore] = useState(false);
+  const [twitchVod, setTwitchVod] = useState('');
+  const [chat, setChat] = useState('');
+  const onIndex = (vod: string) => {
+    const extra: TwitchExtra = {};
+    if (twitchVod.trim()) extra.twitch_vod = twitchVod.trim();
+    if (chat.trim()) extra.chat_path = chat.trim();
+    submit(vod, extra);
+  };
   return (
     <section className="ca-card ca-cardpad" aria-label="Index a VOD">
       <div className="ca-row">
@@ -151,6 +162,34 @@ function NewJob({ folder, onIndex, onCancel }: { folder: string; onIndex: (vod: 
           Close
         </Button>
       </div>
+      <div className="ca-row">
+        <Button size="sm" variant="ghost" icon={more ? 'chevron-down' : 'chevron-right'} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          Add Twitch link or chat
+        </Button>
+      </div>
+      {more ? (
+        <div className="ca-stack">
+          <Field id="nj-twitch" label="Twitch VOD link" hint="Reads markers and viewer clips. Needs Twitch connected in Settings.">
+            <TextField id="nj-twitch" mono placeholder="https://www.twitch.tv/videos/…" value={twitchVod} onChange={(e) => setTwitchVod(e.target.value)} />
+          </Field>
+          <Field id="nj-chat" label="Chat replay file" hint="A TwitchDownloader chat export (.json). Chat spikes and laughs help find clips.">
+            <div className="ca-row ca-folder">
+              <TextField id="nj-chat" mono placeholder="/Users/you/Movies/chat.json" value={chat} onChange={(e) => setChat(e.target.value)} />
+              {chooseFile ? (
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    const p = await chooseFile(folder);
+                    if (p) setChat(p);
+                  }}
+                >
+                  Choose
+                </Button>
+              ) : null}
+            </div>
+          </Field>
+        </div>
+      ) : null}
       {vods.data && vods.data.length > 0 ? (
         vods.data.map((v) => (
           <SettingRow

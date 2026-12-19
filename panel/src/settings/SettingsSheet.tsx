@@ -3,6 +3,7 @@ import type { Settings, SettingsPatch } from '../api/types';
 import { FolderField } from '../app/FolderField';
 import { useDaemon, useRpc } from '../app/daemon';
 import { fmtBytes, plainError } from '../app/format';
+import { TwitchSection } from './TwitchSection';
 import { Badge, Banner, Button, SegmentedControl, SettingRow, SettingsSection, Toggle } from '../ui';
 
 const MODES = [
@@ -42,17 +43,7 @@ export function SettingsSheet({ settings, onSettings, onShowJobs }: SettingsShee
         <FolderField id="f-lib" label="Media library" value={settings.folders.library} onChange={(p) => onSettings({ folders: { library: p } })} />
         <FolderField id="f-out" label="Renders" value={settings.folders.renders} onChange={(p) => onSettings({ folders: { renders: p } })} />
       </SettingsSection>
-      <SettingsSection title="Twitch" hint="Reads chat replays, markers and viewer clips from your own channel. Read-only.">
-        <SettingRow
-          label="Not connected"
-          hint="Coming in a later version. Clip detection works without it, with fewer signals."
-          control={
-            <Button size="sm" disabled>
-              Connect Twitch
-            </Button>
-          }
-        />
-      </SettingsSection>
+      <TwitchSection />
       <SettingsSection title="Media sources" hint="Off until you turn one on. Each file keeps its source and license with it. Used once media inserts arrive.">
         <SettingRow
           label="Wikimedia Commons"

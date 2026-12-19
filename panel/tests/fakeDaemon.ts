@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, VodFile } from '../src/api/types';
+import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile } from '../src/api/types';
 
 export interface FakeState {
   settings: Settings;
@@ -10,6 +10,7 @@ export interface FakeState {
   vods: VodFile[];
   engine: EngineStatus;
   candidates: Candidate[];
+  twitch: TwitchStatus;
   calls: { method: string; params: Record<string, unknown> }[];
 }
 
@@ -45,6 +46,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
       folders: { vods: '~/Movies', library: '~/Movies/Content Automator/Library', renders: '~/Movies/Content Automator/Renders' },
       ai: { tier1: true, tier2: true },
       media_sources: { commons: false, pexels: false, freesound: false },
+      twitch: { client_id: '' },
     },
     jobs: [],
     resolve: { state: 'connected', product: 'DaVinci Resolve Studio', version: '21.0.3', studio: true, project: 'Stream edits' },
@@ -69,6 +71,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
       { rank: 1, start: 3927.1, end: 3965.9, score: 138.3, signals: { loud: 577 }, cues: ['wait'], snippet: 'oh wait no youtube streaming maybe oh wait yeah oh why can’t i see oh here what what yeah this is fake', reason: 'strongest signal: loud' },
       { rank: 2, start: 1203.4, end: 1229.8, score: 97.1, signals: { spike: 80 }, cues: [], snippet: 'sketch is funny yeah he’s there i think', reason: 'strongest signal: spike' },
     ],
+    twitch: { client_id_set: false, connected: false, login: null, pending: false },
     calls: [],
     ...over,
   };
@@ -135,8 +138,24 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
     }
     case 'files.reveal':
       return { ok: true };
+    case 'twitch.status':
+      return st.twitch;
+    case 'twitch.connectStart':
+      if (params.client_id) st.twitch.client_id_set = true;
+      if (!st.twitch.client_id_set) throw new FakeRpcError(-32602, "ValueError: add your Twitch app's client ID first");
+      st.twitch.pending = true;
+      return { user_code: 'WDJB-MJHT', verification_uri: 'https://www.twitch.tv/activate', expires_in: 1800 };
+    case 'twitch.connectPoll':
+      if (!st.twitch.pending) return { state: st.twitch.connected ? 'connected' : 'idle' };
+      st.twitch = { ...st.twitch, pending: false, connected: true, login: 'nyika' };
+      return { state: 'connected', login: 'nyika' };
+    case 'twitch.openActivate':
+      return { ok: true };
+    case 'twitch.disconnect':
+      st.twitch = { ...st.twitch, connected: false, login: null, pending: false };
+      return st.twitch;
     case 'index.submit': {
-      const j = job({ id: `j${seq++}`, params: { vod: String(params.vod) } });
+      const j = job({ id: `j${seq++}`, params: { ...params, vod: String(params.vod) } });
       st.jobs.unshift(j);
       return j;
     }

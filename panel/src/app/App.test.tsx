@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { RpcClient } from '../api/rpc';
 import { fakeState, fakeWebSocketClass, job, type FakeState } from '../../tests/fakeDaemon';
 import { App } from './App';
+import { DaemonProvider } from './daemon';
+import { TwitchSection } from '../settings/TwitchSection';
 import { PanelHeader, SettingRow, Toggle } from '../ui';
 
 function mount(st: FakeState) {
@@ -141,5 +143,50 @@ describe('panel shell', () => {
     await userEvent.click(within(first as HTMLElement).getByRole('button', { name: 'Build' }));
     expect(st.calls.find((c) => c.method === 'build.submit')?.params).toEqual({ vod: '/Users/me/Movies/2026-12-18 stream.mp4', candidate: 1, target: 'auto' });
     expect(await screen.findByText('Build · clip 1 · 2026-12-18 stream.mp4')).toBeInTheDocument();
+  });
+});
+
+describe('twitch', () => {
+  function mountTwitch(st: FakeState) {
+    const WS = fakeWebSocketClass(st);
+    const client = new RpcClient(async () => ({ url: 'ws://127.0.0.1:1', token: 't' }), { WebSocket: WS as unknown as typeof WebSocket });
+    render(
+      <DaemonProvider client={client}>
+        <TwitchSection pollMs={20} />
+      </DaemonProvider>,
+    );
+  }
+
+  it('connects with a device code and disconnects', async () => {
+    const st = fakeState();
+    mountTwitch(st);
+    const connect = await screen.findByRole('button', { name: 'Connect Twitch' });
+    expect(connect).toBeDisabled();
+    await userEvent.type(await screen.findByLabelText('Client ID'), 'abcdefghij0123456789abcdefghij');
+    await userEvent.click(connect);
+    expect(st.calls.find((c) => c.method === 'twitch.connectStart')?.params).toEqual({ client_id: 'abcdefghij0123456789abcdefghij' });
+    expect(screen.getByText('WDJB-MJHT')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open twitch.tv/activate' }));
+    expect(st.calls.some((c) => c.method === 'twitch.openActivate')).toBe(true);
+    expect(await screen.findByText('Connected as nyika')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    expect(await screen.findByText('Not connected')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Client ID')).toBeNull(); // the client ID is kept
+  });
+
+  it('sends a Twitch link and chat file with a new index job', async () => {
+    const st = fakeState();
+    mount(st);
+    await userEvent.click(await screen.findByRole('button', { name: 'Index a VOD' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Twitch link or chat' }));
+    await userEvent.type(screen.getByLabelText('Twitch VOD link'), 'https://www.twitch.tv/videos/2301234567');
+    await userEvent.type(screen.getByLabelText('Chat replay file'), '/m/chat.json');
+    const row = (await screen.findByText('RANKING STREAMERS.mp4')).closest('.ca-setting')!;
+    await userEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Index' }));
+    expect(st.calls.find((c) => c.method === 'index.submit')?.params).toEqual({
+      vod: '/Users/me/Movies/RANKING STREAMERS.mp4',
+      twitch_vod: 'https://www.twitch.tv/videos/2301234567',
+      chat_path: '/m/chat.json',
+    });
   });
 });
