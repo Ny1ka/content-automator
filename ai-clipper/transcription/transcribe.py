@@ -4,6 +4,7 @@ from pathlib import Path
 from faster_whisper import WhisperModel
 
 from common.progress import ProgressReporter
+
 from . import cache as cache_mod
 from .audio import TempWav, extract_chunk_wav, iter_chunks, probe_duration
 from .silence import detect_silences

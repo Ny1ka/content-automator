@@ -1,4 +1,91 @@
 [project]
 name = "ai-clipper"
 version = "0.1.0"
+description = "content-automator engine: on-device stream VOD editor (DaVinci Resolve first)"
 requires-python = ">=3.11"
+dependencies = [
+    "faster-whisper>=1.2.1",
+    # faster-whisper 1.2.1 calls av.open(metadata_errors=...), which newer PyAV
+    # releases dropped; 18.0.0 is the version the Phase 1 gate ran on.
+    "av==18.0.0",
+    "pydantic>=2.13",
+    "python-dotenv>=1.2",
+    # Tier 3 (bring-your-own cloud key) backends. Still imported eagerly by
+    # analysis/client.py; they move behind an optional extra once the Model
+    # Router (M1.4) makes cloud opt-in. See docs/AUDIT.md §3.
+    "anthropic>=0.117",
+    "google-genai>=2.13",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "hypothesis>=6.140",
+    "ruff>=0.14",
+    "pyright>=1.1.405",
+    "pre-commit>=4.3",
+]
+
+[tool.uv]
+# Flat layout of top-level packages (transcription/, analysis/, ...) run from
+# this directory; not built or installed as a distribution.
+package = false
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: needs ffmpeg and/or downloads models; not run in CI",
+    "resolve: needs DaVinci Resolve Studio running locally; never run in CI",
+    "network: allowed to open sockets (unit tests are network-blocked by default)",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [".venv", "eval/cache", "eval/vods"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    # `class X(str, Enum)` -> StrEnum changes str()/format() output of
+    # values serialized into prompts and JSON; not worth the risk in legacy code.
+    "UP042",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Pre-v2 modules: long lines and sys.path-before-import CLIs are left as-is
+# rather than reformatted in bulk (no drive-by refactors, master prompt §10.1).
+"transcription/**" = ["E501"]
+"analysis/**" = ["E501"]
+"cutting/**" = ["E501"]
+"execution/**" = ["E501", "E402"]
+"cli/**" = ["E501", "E402"]
+"eval/**" = ["E501", "E402"]
+"common/**" = ["E501"]
+# Resolve's embedded interpreter injects `bmd` as a global.
+"execution/resolve_scripts/**" = ["F821", "E501", "N999"]
+"spikes/**" = ["E501", "E402"]
+
+[tool.ruff.format]
+# Formatter is enforced on v2 modules only; legacy files keep their layout
+# until they're touched for a real reason.
+exclude = ["transcription/**", "analysis/**", "cutting/**", "execution/**", "cli/**", "eval/**", "common/**"]
+
+# ---------------------------------------------------------------- pyright
+[tool.pyright]
+pythonVersion = "3.11"
+venvPath = "."
+venv = ".venv"
+# v2 packages only. Legacy modules have 19 basic-mode findings (TypedDict list
+# invariance, the untyped Resolve module) recorded in docs/AUDIT.md §4; each
+# legacy file joins this list when it is next changed for a real reason.
+include = ["tests"]  # add each v2 package here as it lands
+exclude = [".venv", "eval/cache", "execution/resolve_scripts", "spikes", "**/__pycache__"]
+typeCheckingMode = "basic"
+# Strict for every v2 package as it lands (master prompt §10.1).
+strict = ["edit_ir", "ai", "engine", "index", "passes", "compile", "resolve_api", "styles", "polish", "tests"]
+reportMissingModuleSource = false

@@ -33,7 +33,11 @@ def main() -> int:
     ok &= check("silence #2 near [19, 23]", abs(sils[1]["start"] - 19) < 0.5 and abs(sils[1]["end"] - 23) < 0.5)
 
     r1 = transcribe(str(tone_path), model_size="tiny", chunk_len=12, overlap=3, force=True)
-    ok &= check("chunked transcribe produces silences field", len(r1["silences"]) == 2)
+    # transcribe() attaches the *default* coarse pass (-30dB / 6s, retuned on
+    # 2026-07-21), so the 3s and 4s fixture gaps are correctly not flagged
+    # there. Assert it attaches exactly what the default pass returns.
+    default_pass = detect_silences(str(tone_path))
+    ok &= check("chunked transcribe attaches the default silence pass", r1["silences"] == default_pass)
     ok &= check("chunked transcribe produces no false speech on pure tones", len(r1["segments"]) == 0)
 
     t0 = time.time()

@@ -338,8 +338,8 @@ def format_report(decision: dict) -> str:
         "",
         "## Runtime",
         "",
-        f"| | runtime | change |",
-        f"|---|---|---|",
+        "| | runtime | change |",
+        "|---|---|---|",
         f"| source VOD | {_hms(src)} | — |",
         f"| after pause tightening | {_hms(tight)} | −{_hms(src - tight)} ({(src - tight) / src:.1%}) |",
     ] + ([

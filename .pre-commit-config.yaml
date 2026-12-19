@@ -1,0 +1,33 @@
+# Local hooks run the project's own pinned tools through uv, so installing
+# the hooks needs no extra downloads and versions never drift from CI.
+# Each runs from inside ai-clipper/ so pyproject's per-path rules resolve.
+#   uv run --project ai-clipper pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: bash -c 'cd ai-clipper && uv run ruff check --fix .'
+        pass_filenames: false
+        language: system
+        types: [python]
+        files: ^ai-clipper/
+      - id: ruff-format
+        name: ruff format
+        entry: bash -c 'cd ai-clipper && uv run ruff format .'
+        pass_filenames: false
+        language: system
+        types: [python]
+        files: ^ai-clipper/
+      - id: pyright
+        name: pyright
+        entry: bash -c 'cd ai-clipper && uv run pyright'
+        language: system
+        pass_filenames: false
+        files: ^ai-clipper/.*\.py$
+      - id: pytest-unit
+        name: pytest (unit)
+        entry: bash -c 'cd ai-clipper && uv run pytest -q -m "not integration and not resolve"'
+        language: system
+        pass_filenames: false
+        files: ^ai-clipper/

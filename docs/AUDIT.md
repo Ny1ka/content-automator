@@ -97,6 +97,17 @@ scripts. There is no test runner, lint, typecheck, CI or packaging.
 12. **Disk:** 63 GB free. Proxies, index artifacts and an optional ~2–4 GB VLM fit, but per-VOD index size
     must be reported (bench).
 
+13. **Unpinned PyAV breaks transcription.** faster-whisper 1.2.1 calls `av.open(metadata_errors=...)`,
+    which PyAV 19 removed. A fresh resolve picks av 19.1 and every transcription fails. Pinned
+    `av==18.0.0` (the version the Phase 1 gate ran on) in M0.2.
+14. **Stale assertion in `smoke_test_transcription.py`.** It expected 2 silences from `transcribe()`
+    on a fixture with 3 s and 4 s gaps, but the default coarse pass was retuned to 6 s on 2026-07-21. The
+    test failed before v2 work began. Fixed in M0.2 to assert that the default pass is attached.
+15. **Legacy typing:** pyright in basic mode reports 19 findings in pre-v2 modules (TypedDict list
+    invariance, the untyped Resolve module, `object`-typed registries). None is a runtime bug.
+    Pyright covers v2 packages (strict) and `tests/`. A legacy file joins it when it is next
+    changed for a real reason.
+
 ## 5. Environment baseline (this Mac)
 
 | Item | Value |

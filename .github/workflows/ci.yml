@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "phase-*/**"]
+  pull_request:
+
+jobs:
+  engine:
+    # Apple Silicon runner: the product targets macOS on M-series only.
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ai-clipper
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Typecheck
+        run: uv run pyright
+      - name: Unit tests
+        # No models, no Resolve, no network in CI (master prompt §9).
+        run: uv run pytest -q -m "not integration and not resolve"

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 
 import common.env  # noqa: F401 - loads .env before any os.environ lookups below
 from common.progress import ProgressReporter
+
 from . import cache as analysis_cache
 from .anthropic_backend import DEFAULT_ANTHROPIC_MODEL, call_tool_anthropic
 from .gemini_backend import DEFAULT_GEMINI_MODEL, call_tool_gemini

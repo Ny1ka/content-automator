@@ -1,4 +1,3 @@
-from enum import Enum
 from typing import Literal, TypedDict
 
 Corner = Literal["top-left", "top-right"]

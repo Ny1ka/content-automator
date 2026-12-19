@@ -33,7 +33,7 @@ TWO PAUSE MODES (`pause_mode`):
       and it is never selected by default.
 """
 import bisect
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from transcription.silence import detect_silences, detect_voice_silences
 from transcription.types import Silence
