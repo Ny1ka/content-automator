@@ -86,7 +86,14 @@ class Daemon:
         self.n_workers = workers
         self.methods: dict[str, Method] = {
             "ping": lambda p: {"ok": True, "version": VERSION, "pid": os.getpid()},
-            "index.submit": lambda p: _job(self.engine.submit_index(str(p["vod"]), transcript=p.get("transcript"))),
+            "index.submit": lambda p: _job(
+                self.engine.submit_index(
+                    str(p["vod"]),
+                    transcript=p.get("transcript"),
+                    twitch_vod=p.get("twitch_vod"),
+                    chat_path=p.get("chat_path"),
+                )
+            ),
             "jobs.list": lambda p: [
                 _job(j)
                 for j in self.engine.queue.list(

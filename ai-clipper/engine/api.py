@@ -34,6 +34,27 @@ INDEX_STAGE_WEIGHTS: dict[str, float] = {
 _HASH = re.compile(r"^[0-9a-f]{16}$")
 
 
+def index_params(
+    vod: str, *, transcript: str | None = None, twitch_vod: str | None = None, chat_path: str | None = None
+) -> dict[str, Any]:
+    """Index job params. A chat file is keyed by size and mtime so editing it re-runs only the twitch stage."""
+    params: dict[str, Any] = {"vod": str(Path(vod).expanduser().resolve())}
+    if transcript:
+        params["transcript_path"] = str(Path(transcript).expanduser().resolve())
+    if twitch_vod:
+        from twitch.helix import parse_vod_id
+
+        params["twitch_vod"] = parse_vod_id(twitch_vod)
+    if chat_path:
+        chat = Path(chat_path).expanduser().resolve()
+        if not chat.is_file():
+            raise FileNotFoundError(f"no chat file at {chat}")
+        st = chat.stat()
+        params["chat_path"] = str(chat)
+        params["chat_sig"] = f"{st.st_size}:{int(st.st_mtime)}"
+    return params
+
+
 class Engine:
     def __init__(self, root: Path | None = None) -> None:
         self.root = root or data_root()
@@ -55,12 +76,16 @@ class Engine:
     ) -> Worker:
         return Worker(self.queue, self.handlers, name=name, may_start=may_start, hold=hold)
 
-    def submit_index(self, vod: str, *, transcript: str | None = None) -> Job:
-        path = str(Path(vod).expanduser().resolve())
-        params: dict[str, Any] = {"vod": path}
-        if transcript:
-            params["transcript_path"] = str(Path(transcript).expanduser().resolve())
-        return self.queue.submit("index", params, dedupe_key=f"index:{vod_hash(path)}")
+    def submit_index(
+        self,
+        vod: str,
+        *,
+        transcript: str | None = None,
+        twitch_vod: str | None = None,
+        chat_path: str | None = None,
+    ) -> Job:
+        params = index_params(vod, transcript=transcript, twitch_vod=twitch_vod, chat_path=chat_path)
+        return self.queue.submit("index", params, dedupe_key=f"index:{vod_hash(params['vod'])}")
 
     def _job_index(self, ctx: JobContext) -> dict[str, Any]:
         return run_index(ctx.job.params, ctx.progress, root=self.root / "index")

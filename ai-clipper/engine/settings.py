@@ -30,6 +30,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "ai": {"tier1": True, "tier2": True},
     "media_sources": {"commons": False, "pexels": False, "freesound": False},
+    "twitch": {"client_id": ""},  # the user's own Twitch app (dev.twitch.tv), public client
 }
 
 PRESETS = ("shorts_9x16", "shorts_1x1")  # styles/builtin

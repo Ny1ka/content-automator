@@ -21,7 +21,7 @@ from typing import Any
 
 from index.paths import data_root
 
-from .api import Engine, run_index
+from .api import Engine, index_params, run_index
 from .client import DaemonClient
 from .daemon import read_daemon_file
 
@@ -86,9 +86,7 @@ def cmd_index(a: argparse.Namespace, root: Path) -> int:
     client = None if a.local else DaemonClient.from_root(root)
     if client is None:
         t0 = time.time()
-        params: dict[str, Any] = {"vod": str(Path(a.vod).resolve())}
-        if a.transcript:
-            params["transcript_path"] = str(Path(a.transcript).resolve())
+        params = index_params(a.vod, transcript=a.transcript, twitch_vod=a.twitch, chat_path=a.chat)
 
         def progress(stage: str, frac: float, eta: float | None) -> None:
             print(f"\r{time.time() - t0:7.1f}s  {frac * 100:5.1f}%  {stage:<20}", end="", flush=True)
@@ -98,7 +96,9 @@ def cmd_index(a: argparse.Namespace, root: Path) -> int:
         print(json.dumps(result, indent=2))
         return 0
     with client:
-        job = client.call("index.submit", {"vod": str(Path(a.vod).resolve()), "transcript": a.transcript})
+        req = {"vod": str(Path(a.vod).resolve()), "transcript": a.transcript, "twitch_vod": a.twitch}
+        req["chat_path"] = str(Path(a.chat).resolve()) if a.chat else None
+        job = client.call("index.submit", req)
         print(f"submitted {job['id']}")
         if a.no_wait:
             return 0
@@ -264,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("index", help="index a VOD (proxy, transcript, audio, shots, vision, layout)")
     i.add_argument("vod")
     i.add_argument("--transcript")
+    i.add_argument("--twitch", help="Twitch VOD link or id (markers, viewer clips; needs Twitch connected)")
+    i.add_argument("--chat", help="chat replay file (TwitchDownloader .json, or JSONL)")
     i.add_argument("--local", action="store_true", help="run in this process even if the daemon is up")
     i.add_argument("--no-wait", action="store_true")
 

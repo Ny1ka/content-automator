@@ -33,3 +33,15 @@ where it came from and what Claude already verified, so the human test is the la
 - *Claude verified:* everything above through the scripting API, a headless Resolve build+render, the
   built panel in Chrome (from file:// with the plugin host), Playwright screenshots and axe, and
   OBS log parsing against real OBS marker lines.
+
+## Phase 3 (CHECKPOINT 3): context and clips
+
+- [ ] Twitch: register an app at dev.twitch.tv/console (category Application Integration, client
+  type Public, any OAuth redirect such as `http://localhost`). In Settings › Twitch, paste the client
+  ID, Connect Twitch, enter the code on twitch.tv/activate. The panel says "Connected as <you>".
+- [ ] Index a VOD with its Twitch link and a TwitchDownloader chat export. Check that `twitch.json`
+  in the index folder lists your viewer clips and markers at the right times. Then check that Detect
+  Clips ranks your viewer-clipped moments and chat spikes higher.
+- *Claude verified:* recorded Helix responses (paging, rate limit, expired token), the device flow,
+  a live Keychain round trip, and a live index with a chat file. Not verified: real Twitch data.
+

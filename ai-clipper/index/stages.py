@@ -3,8 +3,9 @@
 """Index stages (master prompt §7.1). Each writes into `index/<vod_hash>/` and returns a summary.
 
 Implemented with FFmpeg, numpy and Apple Vision only: no new models, no network. Stages that
-need a model or network the user has not approved yet (YAMNet-class audio classifier, CLIP-class
-text-image embeddings, Twitch chat) are listed in `DEFERRED` with the reason.
+need a model the user has not approved yet (YAMNet-class audio classifier, CLIP-class text-image
+embeddings) are listed in `DEFERRED` with the reason. The Twitch stage (M3.1) is the only one that may
+use the network, and only when the user connected their own Twitch account and gave a VOD id.
 """
 
 from __future__ import annotations
@@ -33,7 +34,6 @@ F32 = npt.NDArray[np.float32]
 DEFERRED: dict[str, str] = {
     "audio_classifier": "YAMNet-class ONNX model (laughter/screams/applause): new model, needs Nyika's OK",
     "text_image_embeddings": "CLIP/SigLIP-class model for text search: new model, needs Nyika's OK",
-    "twitch_chat": "Twitch chat replay/clips/markers: network + OAuth, needs Nyika's OK",
 }
 
 
@@ -692,3 +692,57 @@ def stage_layout(ctx: StageContext) -> dict[str, Any]:
     counts = Counter(kinds)
     _write_json(ctx.path("layout.json"), {"facecam": zone, "runs": runs, "frame_kinds": dict(counts)})
     return {"facecam": zone, "runs": len(runs), "frame_kinds": dict(counts)}
+
+
+# ------------------------------------------------------------------ twitch (M3.1)
+
+
+def stage_twitch(ctx: StageContext) -> dict[str, Any]:
+    """Chat replay signals from a chat export file, and viewer clips + markers from Helix."""
+    vod_id = ctx.params.get("twitch_vod")
+    chat_path = ctx.params.get("chat_path")
+    if not vod_id and not chat_path:
+        raise StageSkipped("no Twitch VOD id or chat file given")
+    out: dict[str, Any] = {"vod_id": vod_id, "chat": False, "clips": [], "markers": [], "warnings": []}
+    if chat_path:
+        from twitch.chat import chat_signals, parse_chat
+
+        msgs = parse_chat(Path(str(chat_path)))
+        _write_json(ctx.path("chat.json"), chat_signals(msgs, ctx.vod.duration_s))
+        out["chat"] = True
+        out["chat_messages"] = len(msgs)
+        ctx.progress(0.4, f"{len(msgs)} chat messages")
+    if vod_id:
+        out.update(_twitch_api(str(vod_id), out["warnings"]))
+    _write_json(ctx.path("twitch.json"), out)
+    return {
+        "chat": out["chat"],
+        "clips": len(out["clips"]),
+        "markers": len(out["markers"]),
+        "warnings": out["warnings"],
+    }
+
+
+def _twitch_api(vod_id: str, warnings: list[str]) -> dict[str, Any]:
+    from engine.settings import Settings
+    from twitch.auth import Keychain, valid_token
+    from twitch.helix import Helix, TwitchError
+
+    from .paths import data_root
+
+    client_id = str(Settings(data_root()).get()["twitch"]["client_id"])
+    token = valid_token(client_id, Keychain()) if client_id else None
+    if not token:
+        warnings.append("Twitch isn't connected, so viewer clips and markers were skipped")
+        return {}
+    api = Helix(client_id, token)
+    video = api.video(vod_id)
+    res: dict[str, Any] = {
+        "video": {k: video.get(k) for k in ("id", "title", "created_at", "duration", "user_login", "user_id")},
+        "clips": api.clips_for_video(video),
+    }
+    try:
+        res["markers"] = api.markers(vod_id)
+    except TwitchError as e:  # markers are broadcaster-only
+        warnings.append(f"stream markers unavailable: {e}")
+    return res

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -333,6 +334,101 @@ def reveal(path: str, allowed: list[Path], opener: Callable[[list[str]], Any] | 
     return {"ok": True}
 
 
+# ------------------------------------------------------------------ twitch (M3.1)
+
+
+class TwitchConnect:
+    """Device-code login for the panel. The device code stays in the daemon; the panel only sees the
+    short user code and the activation link."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        store: Any = None,
+        post: Any = None,
+        opener: Callable[[list[str]], Any] | None = None,
+        helix: Callable[[str, str], Any] | None = None,
+    ) -> None:
+        from twitch.auth import Keychain
+
+        self.settings = settings
+        self.store = store or Keychain()
+        self._post = post
+        self._open = opener or _open
+        self._helix = helix
+        self._pending: dict[str, Any] | None = None
+
+    def _client_id(self) -> str:
+        return str(self.settings.get()["twitch"]["client_id"]).strip()
+
+    def status(self) -> dict[str, Any]:
+        tok = self.store.get()
+        return {
+            "client_id_set": bool(self._client_id()),
+            "connected": bool(tok),
+            "login": (tok or {}).get("login"),
+            "pending": self._pending is not None,
+        }
+
+    def start(self, p: dict[str, Any]) -> dict[str, Any]:
+        from twitch.auth import start_device
+
+        if p.get("client_id"):
+            cid = str(p["client_id"]).strip()
+            if not re.fullmatch(r"[a-z0-9]{20,40}", cid):
+                raise ValueError("that doesn't look like a Twitch client ID (30 letters and digits)")
+            self.settings.patch({"twitch": {"client_id": cid}})
+        cid = self._client_id()
+        if not cid:
+            raise ValueError("add your Twitch app's client ID first")
+        r = start_device(cid, self._post) if self._post else start_device(cid)
+        self._pending = {**r, "started": time.monotonic()}
+        return {
+            "user_code": r["user_code"],
+            "verification_uri": r["verification_uri"],
+            "expires_in": r.get("expires_in", 1800),
+        }
+
+    def poll(self, _: dict[str, Any]) -> dict[str, Any]:
+        from twitch.auth import poll_device
+        from twitch.helix import Helix
+
+        pend = self._pending
+        if pend is None:
+            return {"state": "connected" if self.store.get() else "idle"}
+        if time.monotonic() - float(pend["started"]) > float(pend.get("expires_in", 1800)):
+            self._pending = None
+            return {"state": "expired"}
+        cid = self._client_id()
+        tok = (
+            poll_device(cid, str(pend["device_code"]), self._post)
+            if self._post
+            else poll_device(cid, str(pend["device_code"]))
+        )
+        if tok is None:
+            return {"state": "pending"}
+        api = (self._helix or Helix)(cid, str(tok["access_token"]))
+        me = api.me()
+        tok["login"] = me.get("login")
+        tok["user_id"] = me.get("id")
+        self.store.set(tok)
+        self._pending = None
+        return {"state": "connected", "login": tok["login"]}
+
+    def open_activate(self, _: dict[str, Any]) -> dict[str, Any]:
+        uri = str((self._pending or {}).get("verification_uri") or "https://www.twitch.tv/activate")
+        host = urllib.parse.urlparse(uri)
+        if host.scheme != "https" or host.netloc not in ("www.twitch.tv", "twitch.tv", "id.twitch.tv"):
+            raise ValueError("unexpected Twitch activation link")
+        self._open(["open", uri])
+        return {"ok": True}
+
+    def disconnect(self, _: dict[str, Any]) -> dict[str, Any]:
+        self.store.delete()
+        self._pending = None
+        return self.status()
+
+
 # ------------------------------------------------------------------ registration
 
 
@@ -343,11 +439,13 @@ def register(
     resolve_status: ResolveStatus | None = None,
     policy: EnginePolicy | None = None,
     opener: Callable[[list[str]], Any] | None = None,
+    twitch: TwitchConnect | None = None,
 ) -> Settings:
     """Add the panel methods to a Daemon and the Tier 2 install and build handlers to the engine."""
     settings = Settings(engine.root)
     status = resolve_status or ResolveStatus()
     pol = policy or EnginePolicy(settings)
+    tw = twitch or TwitchConnect(settings, opener=opener)
     engine.register("tier2.install", run_install_tier2)
     engine.register("build", build_handler(engine, settings))
 
@@ -379,6 +477,11 @@ def register(
         "vods.list": lambda p: list_vods(settings.folder("vods"), int(p.get("limit", 50))),
         "engine.status": lambda p: pol.status(),
         "build.submit": submit_build,
+        "twitch.status": lambda p: tw.status(),
+        "twitch.connectStart": tw.start,
+        "twitch.connectPoll": tw.poll,
+        "twitch.openActivate": tw.open_activate,
+        "twitch.disconnect": tw.disconnect,
         "files.reveal": lambda p: reveal(str(p["path"]), [settings.folder("renders"), engine.root / "renders"], opener),
     }
     for name, fn in methods.items():

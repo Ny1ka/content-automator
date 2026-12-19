@@ -21,6 +21,10 @@ from index.view import IndexView
 F64 = npt.NDArray[np.float64]
 
 DEFAULT_WEIGHTS: dict[str, float] = {"loud": 1.0, "spike": 1.5, "cue": 1.0, "speech": 0.4, "cuts": 0.3}
+# Twitch signals (M3.1). All zeros (so no effect on ranking) for VODs without chat or viewer clips.
+# Untuned starting weights; M3.5's eval reports how they move recall.
+TWITCH_WEIGHTS: dict[str, float] = {"chat": 1.5, "clips": 2.0}
+REACTIONS = ("laugh", "hype", "shock")
 
 
 @dataclass(frozen=True)
@@ -46,7 +50,7 @@ def _z(x: F64) -> F64:
 
 def per_second_signals(view: IndexView) -> tuple[dict[str, F64], dict[int, list[str]]]:
     n = max(1, int(np.ceil(view.duration)))
-    sig: dict[str, F64] = {k: np.zeros(n) for k in DEFAULT_WEIGHTS}
+    sig: dict[str, F64] = {k: np.zeros(n) for k in (*DEFAULT_WEIGHTS, *TWITCH_WEIGHTS)}
     cue_hits: dict[int, list[str]] = {}
     if view.has("loudness_m.npy"):
         lm = view.loudness.astype(np.float64)
@@ -77,7 +81,32 @@ def per_second_signals(view: IndexView) -> tuple[dict[str, F64], dict[int, list[
     if view.has("shots.json"):
         for a, _ in view.shots[1:]:
             sig["cuts"][min(n - 1, int(a))] += 1.0
+    _twitch_signals(view, sig, n)
     return sig, cue_hits
+
+
+def _twitch_signals(view: IndexView, sig: dict[str, F64], n: int) -> None:
+    """Chat: messages above a 2-minute rolling median, plus reaction emotes counted double.
+    Clips: each viewer clip adds log(1 + views) + 1 across its span (viewers already picked it)."""
+    if view.has("chat.json"):
+        chat: dict[str, Any] = view.read_json("chat.json")
+        rate = np.asarray(chat.get("rate") or [], dtype=np.float64)[:n]
+        if len(rate):
+            from index.stages import rolling_median
+
+            base = rolling_median(rate.astype(np.float32), 120).astype(np.float64)
+            react = np.zeros(len(rate))
+            cats: dict[str, list[float]] = chat.get("categories") or {}
+            for c in REACTIONS:
+                series = np.asarray(cats.get(c, [0.0] * len(rate)), dtype=np.float64)[: len(rate)]
+                react[: len(series)] += series
+            sig["chat"][: len(rate)] = np.clip(rate - base, 0, None) + 2.0 * react
+    if view.has("twitch.json"):
+        clips: list[dict[str, Any]] = view.read_json("twitch.json").get("clips") or []
+        for c in clips:
+            a = int(float(c["vod_offset"]))
+            b = int(np.ceil(float(c["vod_offset"]) + float(c.get("duration", 30))))
+            sig["clips"][max(0, a) : min(n, b)] += float(np.log1p(float(c.get("views", 0)))) + 1.0
 
 
 def find_candidates(
@@ -89,7 +118,7 @@ def find_candidates(
     max_len: float = 60.0,
     weights: dict[str, float] | None = None,
 ) -> list[Candidate]:
-    w = {**DEFAULT_WEIGHTS, **(weights or {})}
+    w = {**DEFAULT_WEIGHTS, **TWITCH_WEIGHTS, **(weights or {})}
     sig, cue_hits = per_second_signals(view)
     n = len(next(iter(sig.values())))
     total = np.zeros(n)

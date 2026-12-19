@@ -213,7 +213,7 @@ def test_index_synthetic_vod_end_to_end(tmp_path: Path) -> None:
     info, out, recs = index_vod(vod, params={"transcript_path": str(tr)}, root=tmp_path / "index")
     assert {k: r.status for k, r in recs.items()} == dict.fromkeys(
         ["proxy", "audio", "transcript", "silences", "loudness", "shots", "vision", "layout"], "done"
-    )
+    ) | {"twitch": "skipped"}
     view = IndexView(out)
     assert view.words[0].text == "hi"
     assert len(view.loudness) == pytest.approx(80, abs=2)
@@ -222,7 +222,9 @@ def test_index_synthetic_vod_end_to_end(tmp_path: Path) -> None:
     assert emb is not None and emb[0].shape[1] == 768 and len(emb[1]) >= 15
     # second run is fully cached
     _, _, again = index_vod(vod, params={"transcript_path": str(tr)}, root=tmp_path / "index")
-    assert all(a.finished == b.finished for a, b in zip(recs.values(), again.values(), strict=True))
+    # cache hit: every stage that ran is reused (a skipped stage is re-checked; it costs nothing)
+    ran = [k for k, r in recs.items() if r.status == "done"]
+    assert all(recs[k].finished == again[k].finished for k in ran)
     assert info.hash == vod_hash(vod)
 
 

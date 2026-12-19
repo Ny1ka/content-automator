@@ -17,6 +17,9 @@ DEFAULT_PARAMS: dict[str, Any] = {
     "proxy_height": 360,
     "proxy_segment_s": 300,
     "transcript_path": None,
+    "twitch_vod": None,
+    "chat_path": None,
+    "chat_sig": None,  # size:mtime of the chat file, so an updated export re-runs the stage
     "whisper_model": "medium",
     "scdet_threshold": 10.0,
     "vision_faces_every": 1,
@@ -44,6 +47,14 @@ STAGES: tuple[Stage, ...] = (
         outputs=("vision.jsonl",),
     ),
     Stage("layout", 2, s.stage_layout, deps=("vision",), optional=True, outputs=("layout.json",)),
+    Stage(
+        "twitch",
+        1,
+        s.stage_twitch,
+        optional=True,
+        params=("twitch_vod", "chat_path", "chat_sig"),
+        outputs=("twitch.json",),
+    ),
 )
 
 

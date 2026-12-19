@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased: phase 3 (context and clips)
+
+- Twitch ingest (ADR 0016).
+  - A chat replay from a TwitchDownloader export, plus markers and viewer clips from your own
+    channel through the official Twitch API.
+  - Connect in Settings with a short device code. Tokens are kept in the Keychain.
+  - New job takes an optional Twitch link and chat file; on the CLI, `index --twitch/--chat`.
+  - Chat spikes, laughs and viewer clips become Detect Clips signals.
+  - Everything is optional, and nothing touches the network unless you connect Twitch and add a
+    link.
+
 ## Unreleased: phase 2 (Resolve compiler and panel)
 
 - `resolve_api/` (ADR 0011): the only package that talks to Resolve. Every call is checked and
