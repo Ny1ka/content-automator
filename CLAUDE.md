@@ -49,14 +49,18 @@ Legacy CLIs still run as modules, e.g. `uv run python -m cli.transcribe_cli <vod
 
 ## Gotchas
 
-- **ffmpeg on this Mac is broken** (it links `libx265.216` but x265 4.3 is linked). Fix with
-  `brew upgrade ffmpeg`. Until then, prefix commands with
-  `DYLD_LIBRARY_PATH=/opt/homebrew/Cellar/x265/4.2/lib`.
+- Homebrew ffmpeg (9.1) has **no libass/drawtext**; captions are drawn with Pillow (ADR 0005).
 - `av` is pinned to 18.0.0: faster-whisper 1.2.1 breaks on PyAV 19.
 - Resolve scripts in `execution/resolve_scripts/` run only from Resolve's Workspace › Scripts menu (they
   use the injected `bmd` global).
-- Resolve installed here is 21.0.3. The spec targets Studio 21.1+ (see ADR 0002).
-- Xcode SDK is 14.5: Swift code importing `FoundationModels` won't compile until Xcode 26.
+- Resolve here is **Studio 21.0.3** (spec floor is 21.1; gate on capabilities, not on the version). Headless:
+  `…/Contents/MacOS/Resolve -nogui`. New timelines default to the *project* fps (24): set the timeline fps
+  before appending, or source frames get conformed (ADR 0002).
+- Fusion keyframes: `tool.Size = comp.BezierSpline(); tool.Size[f] = v` and never `comp.Lock()`. Lock plus
+  `SetInput` reads back fine but renders nothing (ADR 0004). Assert zooms in rendered pixels.
+- Item `GetUniqueId()` changes on `DuplicateTimeline`; `customData` markers survive (ADR 0003).
+- Xcode is 15.4: the official `apple-fm-sdk` and Swift `FoundationModels` code need Xcode 26. Tier 1 uses
+  the community `apple-foundation-models` wheel until then (ADR 0006).
 
 ## Design system (UI work)
 

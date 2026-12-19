@@ -1,0 +1,67 @@
+{
+  "model": "mlx-community/Qwen3.5-2B-4bit",
+  "env_size_mb": 774,
+  "frames": {
+    "vod_t=300s": {
+      "model": "mlx-community/Qwen3.5-2B-4bit",
+      "load_s": 42.77,
+      "runs": 3,
+      "latency_s": {
+        "median": 2.72,
+        "max": 6.67
+      },
+      "gen_tokens_per_s": 91.3,
+      "valid_without_repair": 3,
+      "peak_rss_gb": 1.76,
+      "samples": [
+        {
+          "output": "```json\n{\n  \"scene\": \"facecam\",\n  \"insert_type\": \"meme_image\",\n  \"on_screen_text\": \"Followers: 33, 1/10, Daily Subs: 0\",\n  \"description\": \"Two men wearing headphones in a room with anime posters.\"\n}\n```"
+        },
+        {
+          "output": "```json\n{\n  \"scene\": \"facecam\",\n  \"insert_type\": \"meme_image\",\n  \"on_screen_text\": \"Followers: 33, 1/10, Daily Subs: 0\",\n  \"description\": \"Two men wearing headphones in a room with anime posters.\"\n}\n```"
+        }
+      ]
+    },
+    "vod_t=1500s": {
+      "model": "mlx-community/Qwen3.5-2B-4bit",
+      "load_s": 1.49,
+      "runs": 3,
+      "latency_s": {
+        "median": 2.74,
+        "max": 3.07
+      },
+      "gen_tokens_per_s": 63.2,
+      "valid_without_repair": 3,
+      "peak_rss_gb": 2.18,
+      "samples": [
+        {
+          "output": "```json\n{\n  \"scene\": \"browser\",\n  \"insert_type\": \"none\",\n  \"on_screen_text\": \"Daily Subs: 0\",\n  \"description\": \"Two streamers reacting to a tier list ranking on a browser tab.\"\n}\n```"
+        },
+        {
+          "output": "```json\n{\n  \"scene\": \"browser\",\n  \"insert_type\": \"none\",\n  \"on_screen_text\": \"Daily Subs: 0\",\n  \"description\": \"Two streamers reacting to a tier list ranking on a browser tab.\"\n}\n```"
+        }
+      ]
+    },
+    "vod_t=3000s": {
+      "model": "mlx-community/Qwen3.5-2B-4bit",
+      "load_s": 1.53,
+      "runs": 3,
+      "latency_s": {
+        "median": 2.59,
+        "max": 2.62
+      },
+      "gen_tokens_per_s": 87.3,
+      "valid_without_repair": 3,
+      "peak_rss_gb": 2.18,
+      "samples": [
+        {
+          "output": "```json\n{\n  \"scene\": \"facecam\",\n  \"insert_type\": \"meme_image\",\n  \"on_screen_text\": \"Followers: 33\",\n  \"description\": \"Two men wearing headphones in a room with anime posters.\"\n}\n```"
+        },
+        {
+          "output": "```json\n{\n  \"scene\": \"facecam\",\n  \"insert_type\": \"meme_image\",\n  \"on_screen_text\": \"Followers: 33\",\n  \"description\": \"Two men wearing headphones in a room with anime posters.\"\n}\n```"
+        }
+      ]
+    }
+  },
+  "human_check_t300": "scene=facecam correct; on-screen text exact; insert_type=meme_image WRONG (wall posters)"
+}

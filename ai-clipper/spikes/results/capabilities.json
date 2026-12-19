@@ -1,22 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-19T00:56:59-0500",
+  "generated_at": "2026-12-19T01:12:23-0500",
   "machine": {
     "macos": "26.5.2",
     "arch": "arm64",
     "chip": "Apple M3 Pro",
     "ram_gb": 36,
     "cpu_cores": 11,
-    "free_disk_gb": 66,
+    "free_disk_gb": 59,
     "python": "3.13.0"
   },
   "ffmpeg": {
     "path": "/opt/homebrew/bin/ffmpeg",
-    "executes": false,
-    "load_error": "Library not loaded: /opt/homebrew/opt/x265/lib/libx265.216.dylib",
-    "fix": "brew upgrade ffmpeg (its linked libraries were upgraded underneath it)",
-    "executes_with_workaround": true,
-    "version": "ffmpeg version 8.1.2 Copyright (c) 2000-2026 the FFmpeg developers",
+    "executes": true,
+    "version": "ffmpeg version 9.1 Copyright (c) 2000-2026 the FFmpeg developers",
     "encoders": {
       "h264_videotoolbox": true,
       "hevc_videotoolbox": true,
@@ -42,11 +39,7 @@
     "meets_spec_min_21_1": false,
     "running": false,
     "external_scripting_pref": "local",
-    "workflow_integration_root_exists": false,
-    "api_connect": {
-      "ok": false,
-      "s": 0.019
-    }
+    "workflow_integration_root_exists": false
   },
   "ai": {
     "apple_foundation_models": {

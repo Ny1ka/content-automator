@@ -21,9 +21,10 @@ bundled; each is a one-time, user-consented download (master prompt §5).
 | Component | License | ADR |
 |---|---|---|
 | Pillow | HPND (MIT-CMU) | 0005: caption card rendering |
-| apple-fm-sdk | Apache-2.0 | 0006: Tier 1 |
+| apple-foundation-models (community binding, interim) | MIT | 0006: Tier 1 |
+| apple-fm-sdk (once Xcode 26) | Apache-2.0 | 0006: Tier 1 |
 | mlx, mlx-vlm | MIT | 0007: Tier 2 |
-| Qwen3.5-2B (MLX 4-bit) | Apache-2.0 | 0007: Tier 2 model (download only) |
+| mlx-community/Qwen3.5-2B-4bit | Apache-2.0 | 0007: Tier 2 model, optional download (1.6 GB) |
 
 ## Models downloaded today
 

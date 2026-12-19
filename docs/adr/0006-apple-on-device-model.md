@@ -1,32 +1,27 @@
 # ADR 0006: Apple on-device model from Python (spike e, Tier 1)
 
-- Status: **blocked on two approvals**. See "Ask Nyika".
-- Date: 2026-12-19 · Probe: `ai-clipper/spikes/e_apple_fm/probe.py`
+- Status: **accepted** (measured 2026-12-19). The binding choice is temporary until Xcode 26.
+- Probe: `ai-clipper/spikes/e_apple_fm/probe.py`. Result: `spikes/results/apple_fm_probe.json`
 
 ## Evidence
 
-- `FoundationModels.framework` is on the OS (macOS 26.5.2, M3 Pro, a supported Mac).
-- **Official `apple-fm-sdk` 0.2.3** (Apache-2.0, from Apple's GitHub) ships as source only and builds a
-  Swift extension. On this Mac the build fails with *"Xcode version 15.4 found, but version 26.0 or
-  higher is required."* A small Swift helper CLI has the same requirement (the SDK is 14.5).
-- **Community `apple-foundation-models` 0.2.2** (MIT, github.com/btucker) has prebuilt
-  `macosx_26_0` wheels, JSON-schema/pydantic structured output, and a documented **4,096-token
-  context per session** (instructions + prompt + output). That confirms the spec's ≤ 3k-token
-  input budget. Running its prebuilt binary was held for Nyika's approval, so availability, latency
-  and schema validity are **unmeasured**.
-- The probe runs a real router task (classify a clip candidate; boundaries, hook, title) N times,
-  validates every output, and tries the official SDK first.
+- The official `apple-fm-sdk` 0.2.3 (Apache-2.0) won't build here: *"Xcode version 15.4 found, but version
+  26.0 or higher is required."*
+- The community `apple-foundation-models` 0.2.2 (MIT, prebuilt macOS 26 wheel) works.
+  **Apple Intelligence is available** on this Mac. Context is 4,096 tokens per session.
+- Same clip-candidate input, two formulations, 5 runs each:
 
-## Decision (proposed)
+| Formulation | Median latency | Valid | Consistency | Quality |
+|---|---|---|---|---|
+| Free-form numbers (model writes start/end offsets) | 1.1–1.3 s | 3–4/5 | type flips funny↔informational | **misreads "1:12:04" as 12.04 s**; proposes a 0.37 s clip |
+| **Pick from code-prepared options** (enum A/B/C + type), temperature 0 | **0.85 s** | **5/5** | identical every run (B, funny) | sensible pick (setup + reveal + laugh) |
 
-- Tier 1 uses the **official `apple-fm-sdk`** once Xcode 26 is installed (Apple-maintained, Apache-2.0).
-  The community binding is acceptable only as a measured stop-gap.
-- Prompts are written for ≤ 3,000 input tokens, leaving ≥ 1k for output. The router counts tokens
-  before calling and falls back to Tier 0 rather than truncating.
+## Decision
 
-## Ask Nyika
-
-1. Install **Xcode 26** (free from the App Store, ~3 GB download) so the official SDK can build. Or
-2. approve running the probe with the community wheel now:
-   `uv venv /tmp/fm -p 3.13 && uv pip install -p /tmp/fm/bin/python apple-foundation-models pydantic && /tmp/fm/bin/python -I spikes/e_apple_fm/probe.py 5`
-3. Confirm Apple Intelligence is turned on (System Settings › Apple Intelligence & Siri).
+- Tier 1 = the Apple on-device model, via the community binding now and `apple-fm-sdk` once Xcode 26 is
+  installed. Both sit behind one `ai/tier1_apple.py` adapter.
+- **Every Tier 1 task is a choice over code-prepared options** (enums, ids, option letters) at temperature 0.
+  Numbers (times, sizes) come from code, never from the model. That is the spec's "AI does the least work"
+  rule, and the measurements show it's also what makes this model reliable.
+- Free text (hook, title, search query) is allowed but length-capped, and validated by code.
+- Inputs stay ≤ 3,000 tokens. The router counts before calling and falls back to Tier 0.

@@ -226,15 +226,16 @@ def s_zoom_fusion(ctx: dict) -> dict:
     tools = list((comp.GetToolList(False) or {}).values())
     names = [t.GetAttrs().get("TOOLS_Name") for t in tools]
     mi, mo = comp.FindTool("MediaIn1"), comp.FindTool("MediaOut1")
-    comp.Lock()
     xf = comp.AddTool("Transform", -32768, -32768)
     xf.Input = mi.Output
     mo.Input = xf.Output
-    xf.Size = comp.BezierSpline({})
+    # Working recipe (verified by headless render, ADR 0004): attach a
+    # BezierSpline and key it with Input[frame] = value, *without*
+    # comp.Lock(). Lock()+SetInput(name, value, time) reads back correctly
+    # but renders unzoomed.
+    xf.Size = comp.BezierSpline()
     for frame, val in ((0, 1.0), (15, 1.25), (165, 1.25), (180, 1.0)):
-        xf.SetInput("Size", val, frame)
-    xf.SetInput("Center", {1: 0.62, 2: 0.6, 3: 0.0}, 0)
-    comp.Unlock()
+        xf.Size[frame] = val
     keys = xf.Size.GetConnectedOutput().GetTool().GetKeyFrames() if xf.Size.GetConnectedOutput() else None
     return {
         "add_comp_s": round(t_add, 3),

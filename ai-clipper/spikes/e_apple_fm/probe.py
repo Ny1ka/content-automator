@@ -53,6 +53,48 @@ PROMPT = (
 )
 
 
+# The spec's formulation (§1.6): code prepares candidates, the model picks.
+CHOICE_PROMPT = (
+    "Pick the best boundaries and a label for one short-form clip from a stream. Choose ONE option id.\n"
+    "A: +0.0 to +26.0 (setup, guess, reveal, laugh)\n"
+    "B: +4.1 to +26.3 (bollard reasoning, reveal, laugh, 'deleting the game')\n"
+    "C: +14.6 to +37.0 (reveal onward, no setup)\n"
+    "hook: the first line a viewer reads, under 10 words. title: how a viewer would describe the moment.\n\n"
+    + CANDIDATE
+)
+CHOICE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "option": {"type": "string", "enum": ["A", "B", "C"]},
+        "type": {"type": "string", "enum": TYPES},
+        "hook": {"type": "string"},
+        "title": {"type": "string"},
+    },
+    "required": ["option", "type", "hook", "title"],
+}
+
+
+def run_community_choice(n: int) -> dict:
+    from applefoundationmodels import Session  # type: ignore[import-not-found]
+
+    lat, results = [], []
+    for _ in range(n):
+        t0 = time.perf_counter()
+        with Session(instructions="Answer only with the requested structure.") as s:
+            r = s.generate(CHOICE_PROMPT, schema=CHOICE_SCHEMA, temperature=0.0)
+        lat.append(time.perf_counter() - t0)
+        results.append(r.parsed if isinstance(r.parsed, dict) else json.loads(r.text))
+    return {
+        "binding": "apple-foundation-models (community), choice formulation, temperature 0",
+        "runs": n,
+        "latency_s": {"median": round(statistics.median(lat), 2), "max": round(max(lat), 2)},
+        "options": [r.get("option") for r in results],
+        "types": [r.get("type") for r in results],
+        "valid": sum(1 for r in results if r.get("option") in "ABC" and r.get("type") in TYPES),
+        "sample": results[0],
+    }
+
+
 def validate(d: dict) -> list[str]:
     errs = [f"missing {k}" for k in SCHEMA["required"] if k not in d]
     if d.get("type") not in TYPES:
@@ -134,6 +176,11 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             info["result"] = {"binding": runner.__name__, "error": repr(e)}
             break
+    if "result" in info and info["result"].get("available") and "community" in info["result"].get("binding", ""):
+        try:
+            info["choice"] = run_community_choice(n)
+        except Exception as e:  # noqa: BLE001
+            info["choice"] = {"error": repr(e)}
     print(json.dumps(info, indent=2))
     return 0
 

@@ -1,0 +1,233 @@
+{
+  "steps": {
+    "a_identity": {
+      "ok": true,
+      "s": 0.0,
+      "product": "DaVinci Resolve Studio",
+      "version": "21.0.3.7",
+      "studio": true,
+      "page": "media"
+    },
+    "a_call_latency": {
+      "ok": true,
+      "s": 0.031,
+      "ms_median": 0.168,
+      "ms_p95": 0.233
+    },
+    "build_timeline": {
+      "ok": true,
+      "s": 1.675,
+      "timeline": "CA_spike_010918",
+      "fps": 60.0,
+      "appended": 3,
+      "video_tracks": 5,
+      "start_frame": 86400
+    },
+    "b_mark_in_out_and_markers": {
+      "ok": true,
+      "s": 0.005,
+      "SetMarkInOut": true,
+      "GetMarkInOut": {
+        "video": {
+          "in": 86520,
+          "out": 86700
+        },
+        "audio": {
+          "in": 86520,
+          "out": 86700
+        }
+      },
+      "AddMarker": true,
+      "GetMarkers": {
+        "200": {
+          "color": "Yellow",
+          "duration": 90,
+          "note": "captions bigger and yellow",
+          "name": "polish request",
+          "customData": "req_001"
+        }
+      },
+      "GetMarkerByCustomData": {
+        "color": "Yellow",
+        "duration": 90,
+        "note": "captions bigger and yellow",
+        "name": "polish request",
+        "customData": "req_001"
+      },
+      "note": "marker frameId is relative to timeline start; mark in/out compared against start_frame"
+    },
+    "mapping_item_ids": {
+      "ok": true,
+      "s": 0.282,
+      "items": [
+        {
+          "uid": "57ae3a85-8033-4215-9245-9f31c56c3703",
+          "start": 86400,
+          "end": 86519,
+          "src_start": 0,
+          "src_end": 297,
+          "marker_ok": true,
+          "customData": "clip_0000"
+        },
+        {
+          "uid": "c72a987d-95b0-4175-83d7-87d010bfd9fe",
+          "start": 86519,
+          "end": 86638,
+          "src_start": 360,
+          "src_end": 657,
+          "marker_ok": true,
+          "customData": "clip_0001"
+        },
+        {
+          "uid": "2cf33799-5589-46c7-a905-c29d32ba5727",
+          "start": 86638,
+          "end": 86757,
+          "src_start": 720,
+          "src_end": 1017,
+          "marker_ok": true,
+          "customData": "clip_0002"
+        }
+      ],
+      "duplicate": true,
+      "duplicate_items": [
+        {
+          "uid": "c605fb9d-ed96-497b-92d6-1a60ad33cb4b",
+          "start": 86400,
+          "customData": [
+            "clip_0000"
+          ]
+        },
+        {
+          "uid": "e4b8de73-864d-4da9-8bef-99c323b982d0",
+          "start": 86519,
+          "customData": [
+            "clip_0001"
+          ]
+        },
+        {
+          "uid": "9ae13baa-65aa-4e98-97db-807cbea2c7ef",
+          "start": 86638,
+          "customData": [
+            "clip_0002"
+          ]
+        }
+      ],
+      "uids_survive_duplicate": false,
+      "customData_survives_duplicate": true
+    },
+    "c_static_zoom_property": {
+      "ok": true,
+      "s": 0.042,
+      "set_ok": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "before": {
+        "ZoomX": 1.0,
+        "ZoomY": 1.0,
+        "Pan": 0.0,
+        "Tilt": 0.0
+      },
+      "after": {
+        "ZoomX": 1.25,
+        "ZoomY": 1.25,
+        "Pan": 200.0,
+        "DynamicZoomEase": 3
+      }
+    },
+    "c_fusion_keyframed_zoom": {
+      "ok": true,
+      "s": 0.022,
+      "add_comp_s": 0.011,
+      "default_tools": [
+        "MediaIn1",
+        "MediaOut1"
+      ],
+      "size_at": {
+        "0": 1.0,
+        "8": 1.1333333333333333,
+        "15": 1.25,
+        "100": 1.25,
+        "180": 1.0
+      },
+      "keyframes": {
+        "0.0": {
+          "1": 1.0,
+          "RH": {
+            "1": 5.0,
+            "2": 0.08333333333333326
+          }
+        },
+        "15.0": {
+          "1": 1.25,
+          "LH": {
+            "1": -5.0,
+            "2": -0.08333333333333326
+          },
+          "RH": {
+            "1": 50.0,
+            "2": 0.0
+          }
+        },
+        "165.0": {
+          "1": 1.25,
+          "LH": {
+            "1": -50.0,
+            "2": 0.0
+          },
+          "RH": {
+            "1": 5.0,
+            "2": -0.08333333333333326
+          }
+        },
+        "180.0": {
+          "1": 1.0,
+          "LH": {
+            "1": -5.0,
+            "2": 0.08333333333333326
+          }
+        }
+      },
+      "fusion_comp_count": 1
+    },
+    "d_caption_cards_import": {
+      "ok": true,
+      "s": 0.165,
+      "files": 40,
+      "imported": 40,
+      "import_s": 0.021,
+      "placed": 40,
+      "append_s": 0.062,
+      "on_V4": 40,
+      "first_record_frames": [
+        86400,
+        86478,
+        86556
+      ],
+      "tilt_ok": [
+        true,
+        true,
+        true
+      ],
+      "alpha_note": "verify visually that cards composite over V1 (alpha honoured)"
+    },
+    "ai_api_presence": {
+      "ok": true,
+      "s": 0.017,
+      "Timeline.DetectSceneCuts": true,
+      "Timeline.CreateSubtitlesFromAudio": true,
+      "TimelineItem.SmartReframe": true,
+      "MediaPoolItem.TranscribeAudio": true,
+      "Folder.PerformAudioClassification": true,
+      "MediaPoolItem.AnalyzeForIntellisearch": true,
+      "Resolve.DisableBackgroundTasksForCurrentResolveSession": true
+    }
+  },
+  "connect": {
+    "ok": true,
+    "s": 0.011
+  },
+  "project": "content-automator-spike-20261219-010853"
+}

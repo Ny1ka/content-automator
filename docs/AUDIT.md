@@ -63,12 +63,12 @@ scripts. There is no test runner, lint, typecheck, CI or packaging.
 
 ## 4. Risks and defects found
 
-1. **This Mac's ffmpeg is broken.** `/opt/homebrew/bin/ffmpeg` (8.1.2_1) links `libx265.216.dylib`, but
+1. **(Resolved 2026-12-19 by `brew upgrade ffmpeg` → 9.1.)** **This Mac's ffmpeg was broken.** `/opt/homebrew/bin/ffmpeg` (8.1.2_1) links `libx265.216.dylib`, but
    `opt/x265` now points at 4.3, so every ffmpeg/ffprobe call fails at load. Transcription, silence
    detection and both renderers are down until `brew upgrade ffmpeg` (or `brew reinstall ffmpeg`).
    Spikes worked around it with `DYLD_LIBRARY_PATH=/opt/homebrew/Cellar/x265/4.2/lib`. The engine
    should probe ffmpeg at startup and say this plainly (M1.3).
-2. **Resolve here is 21.0.3, and the edition is unconfirmed.** The spec targets Studio 21.1+ (21.1 made
+2. **(Resolved: it is Studio, ADR 0002.)** **Resolve here is 21.0.3, and the edition was unconfirmed.** The spec targets Studio 21.1+ (21.1 made
    advanced scripting Studio-only). Workflow Integration plugins are Studio-only. Spike (a) records what
    this install allows.
 3. **Xcode SDK is 14.5** (`xcrun --show-sdk-version`), while the OS is 26.5. A Swift helper that imports

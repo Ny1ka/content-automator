@@ -1,0 +1,67 @@
+{
+  "python": "3.13.0",
+  "macos": "26.5.2",
+  "machine": "arm64",
+  "skipped": [
+    "run_official: No module named 'apple_fm_sdk'"
+  ],
+  "result": {
+    "binding": "apple-foundation-models (community)",
+    "available": true,
+    "runs": 5,
+    "latency_s": {
+      "median": 1.31,
+      "min": 1.06,
+      "max": 1.75
+    },
+    "valid": 4,
+    "errors": [
+      [
+        "offsets out of range"
+      ]
+    ],
+    "sample": {
+      "title": "Peruvian Bollard Misidentification",
+      "end_offset_s": 19,
+      "type": "funny",
+      "hook": "Peruvian Bollard Mistake",
+      "start_offset_s": 12
+    },
+    "types": [
+      "funny",
+      "funny",
+      "funny",
+      "funny",
+      "funny"
+    ]
+  },
+  "choice": {
+    "binding": "apple-foundation-models (community), choice formulation, temperature 0",
+    "runs": 5,
+    "latency_s": {
+      "median": 0.85,
+      "max": 0.87
+    },
+    "options": [
+      "B",
+      "B",
+      "B",
+      "B",
+      "B"
+    ],
+    "types": [
+      "funny",
+      "funny",
+      "funny",
+      "funny",
+      "funny"
+    ],
+    "valid": 5,
+    "sample": {
+      "option": "B",
+      "type": "funny",
+      "hook": "Peru Bollard Mystery",
+      "title": "Peru Bollard Mystery"
+    }
+  }
+}
