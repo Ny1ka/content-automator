@@ -2,6 +2,15 @@
 
 ## Unreleased: phase 3 (context and clips)
 
+- Detect Clips and the Clips tab (ADR 0018).
+  - Finds the top moments in an indexed VOD. The on-device model labels each one (type, title,
+    hook, tight boundaries).
+  - Each clip shows why it was picked ("Chat ×4.8", "Loud reactions ×2.0", "3 viewer clips") with a
+    thumbnail.
+  - Review with J/K/A/R, preview a clip in Resolve with Space (In/Out on a review timeline), and
+    build every approved clip with one button.
+  - CLI: `engine detect <vod>`.
+
 - Context timeline and segments (ADR 0017).
   - Every index now writes `context/timeline.json`: 20 s windows with speech, loudness, chat,
     on-screen text without overlays, scene and layout.

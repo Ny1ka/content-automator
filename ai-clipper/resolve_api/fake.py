@@ -307,6 +307,16 @@ class FakeTimeline:
     def GetMarkInOut(self) -> dict[str, dict[str, int]]:  # noqa: N802
         return {k: dict(v) for k, v in self.mark.items()}
 
+    def SetCurrentTimecode(self, tc: str) -> bool:  # noqa: N802
+        parts = tc.split(":")
+        if len(parts) != 4 or not all(p.isdigit() for p in parts):
+            return False
+        self.timecode = tc
+        return True
+
+    def GetCurrentTimecode(self) -> str:  # noqa: N802
+        return getattr(self, "timecode", "01:00:00:00")
+
     def AddMarker(self, frame: int, color: str, name: str, note: str, duration: int, custom_data: str = "") -> bool:  # noqa: N802
         if frame in self.markers or frame < 0:
             return False

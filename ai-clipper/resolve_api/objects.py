@@ -33,6 +33,13 @@ def fps_setting(fps: Fraction) -> str:
     return f"{float(fps):.3f}".rstrip("0").rstrip(".")
 
 
+def frames_to_tc(frame: int, fps: float) -> str:
+    """Absolute frame → non-drop-frame timecode HH:MM:SS:FF."""
+    rate = max(1, round(fps))
+    f, s = frame % rate, frame // rate
+    return f"{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}:{f:02d}"
+
+
 class ResolveApp:
     def __init__(self, raw: Any) -> None:
         self.raw = raw
@@ -334,6 +341,13 @@ class Timeline:
     def set_mark_in_out(self, start: int, end: int) -> None:
         """Set In/Out from a relative half-open span (Resolve's Out mark is inclusive)."""
         call(self.raw, "SetMarkInOut", self.start_frame + start, self.start_frame + end - 1)
+
+    def set_playhead(self, frame: int) -> None:
+        """Move the playhead to a relative frame (non-drop timecode; OBS records whole-number rates)."""
+        call(self.raw, "SetCurrentTimecode", frames_to_tc(self.start_frame + frame, self.fps))
+
+    def playhead_tc(self) -> str:
+        return str(call(self.raw, "GetCurrentTimecode", accept=non_empty))
 
     def markers(self) -> dict[int, dict[str, Any]]:
         """Timeline markers keyed by relative frame (Resolve already reports them relative)."""

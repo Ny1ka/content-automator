@@ -42,6 +42,11 @@ where it came from and what Claude already verified, so the human test is the la
 - [ ] Index a VOD with its Twitch link and a TwitchDownloader chat export. Check that `twitch.json`
   in the index folder lists your viewer clips and markers at the right times. Then check that Detect
   Clips ranks your viewer-clipped moments and chat spikes higher.
+- [ ] Clips: on an indexed VOD, Detect clips, then review in the Clips tab inside Resolve. Space
+  should put In/Out on a "CA review · <VOD>" timeline in your open project. Approve a few with A and
+  Build them. Judge whether the picks and titles are moments you'd clip.
+- [ ] Decide on `design/proposals/PanelHeader-offline-copy.md` ("Resolve not found" shows when
+  Resolve is merely closed).
 - *Claude verified:* recorded Helix responses (paging, rate limit, expired token), the device flow,
   a live Keychain round trip, and a live index with a chat file. Not verified: real Twitch data.
 

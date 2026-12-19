@@ -168,6 +168,33 @@ def cmd_find(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+def cmd_detect(a: argparse.Namespace, root: Path) -> int:
+    """Detect Clips: Tier 0 candidates labeled by the model tiers Settings allows."""
+    client = None if a.local else DaemonClient.from_root(root)
+    if client is not None:
+        with client:
+            job = client.call(
+                "clips.detect", {"vod": str(Path(a.vod).resolve()) if Path(a.vod).exists() else a.vod, "k": a.k}
+            )
+            print(f"submitted {job['id']}")
+            if a.no_wait:
+                return 0
+            return _watch(client, str(job["id"]))
+    from ai.router import Router
+
+    from .detect import detect_clips, save
+    from .settings import ai_config
+
+    engine = Engine(root)
+    res = detect_clips(engine.view(a.vod), k=a.k, router=Router(ai_config(root)), progress=lambda s, f: None)
+    save(engine.index_dir(a.vod), res)
+    print(f"{len(res['clips'])} clips in {res['seconds']}s from {', '.join(res['sources'])}; tiers {res['tiers']}")
+    for c in res["clips"]:
+        why = ", ".join(x["label"] for x in c["signals"])
+        print(f"  {c['score']:.2f} {_fmt_s(c['start'])}-{_fmt_s(c['end'])} {c['type']:<13} {c['title']}  [{why}]")
+    return 0
+
+
 # ------------------------------------------------------------------ build
 
 
@@ -281,6 +308,12 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--query")
     f.add_argument("--json", action="store_true")
 
+    dt = sub.add_parser("detect", help="Detect Clips: find moments and label each with the on-device model")
+    dt.add_argument("vod", help="VOD path or index hash")
+    dt.add_argument("-k", type=int, default=15)
+    dt.add_argument("--local", action="store_true", help="run in this process even if the daemon is up")
+    dt.add_argument("--no-wait", action="store_true")
+
     ai = sub.add_parser("ai", help="model tiers: status, install the optional Tier 2 component")
     ai.add_argument("action", choices=["status", "install-tier2"])
     ai.add_argument("--yes", action="store_true", help="consent to the Tier 2 download")
@@ -313,6 +346,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_jobs(a, root)
     if a.cmd == "find":
         return cmd_find(a, root)
+    if a.cmd == "detect":
+        return cmd_detect(a, root)
     if a.cmd == "build":
         return cmd_build(a, root)
     if a.cmd == "ai":

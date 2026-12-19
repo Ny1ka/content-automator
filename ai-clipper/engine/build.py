@@ -81,6 +81,8 @@ def build(
     presets: list[str],
     window: tuple[float, float] | None = None,
     candidate: int | None = None,
+    label: dict[str, Any] | None = None,
+    rank: int | None = None,
     use_ai: bool = False,
     edits_root: Path,
     renders_root: Path,
@@ -97,7 +99,7 @@ def build(
 
     vod_hash = str(view.manifest["vod"]["hash"])
     job = job or f"job_{vod_hash[:8]}"
-    meta: dict[str, Any] = {}
+    meta: dict[str, Any] = {"label": label} if label else {}
     if window is None:
         if candidate is None:
             raise ValueError("give a window or a candidate rank")
@@ -122,9 +124,9 @@ def build(
         base, span = k / n, 1 / n
         report("plan", base)
         style, folder = load_pack(preset)
-        name = f"{slugify(meta.get('label', {}).get('title', '') or f'c{candidate or 0}')}_{style.slug}"
-        if candidate:
-            name = f"c{candidate:02d}_{name}"
+        name = f"{slugify(meta.get('label', {}).get('title', '') or f'c{candidate or rank or 0}')}_{style.slug}"
+        if candidate or rank:
+            name = f"c{(candidate or rank or 0):02d}_{name}"
         version = (store.versions(job, name) or [0])[-1] + 1
         ir: EditIR = build_short(view, style, folder, window, job=job, deliverable=name, version=version)
         path = store.save(ir, {"request": "build", "preset": style.slug, "window": list(window), **meta})

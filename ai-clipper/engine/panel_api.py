@@ -264,8 +264,10 @@ def validate_build(p: dict[str, Any]) -> dict[str, Any]:
         out["window"] = [float(w[0]), float(w[1])]  # pyright: ignore[reportUnknownArgumentType]
     elif isinstance(p.get("candidate"), int) and int(p["candidate"]) >= 1:
         out["candidate"] = int(p["candidate"])
+    elif isinstance(p.get("clip"), str) and re.fullmatch(r"\d+-\d+", str(p["clip"])):
+        out["clip"] = str(p["clip"])
     else:
-        raise ValueError("give a candidate rank (1 = best) or a window")
+        raise ValueError("give a detected clip, a candidate rank (1 = best) or a window")
     presets = p.get("presets")
     if presets is not None:
         if not isinstance(presets, list) or not presets or any(x not in PRESETS for x in presets):  # pyright: ignore[reportUnknownVariableType]
@@ -286,11 +288,22 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
         resolve, render_with = plan_target(str(p.get("target", "auto")), running())
         ctx.progress("build:plan", 0.02)
         window = p.get("window")
+        presets = list(p.get("presets") or [])
+        label: dict[str, Any] | None = None
+        rank: int | None = None
+        if p.get("clip"):
+            clip = find_clip(engine, str(p["vod"]), str(p["clip"]))
+            window = [clip["start"], clip["end"]]
+            label = {k: clip[k] for k in ("title", "type", "hook", "tier")}
+            rank = int(clip["rank"])
+            presets = presets or ([clip["preset"]] if clip.get("preset") else [])
         results = build(
             engine.view(str(p["vod"])),
-            presets=list(p.get("presets") or [settings.get()["default_preset"]]),
+            presets=presets or [settings.get()["default_preset"]],
             window=(float(window[0]), float(window[1])) if window else None,
             candidate=p.get("candidate"),
+            label=label,
+            rank=rank,
             use_ai=bool(p.get("ai", True)),
             edits_root=engine.root / "edits",
             renders_root=settings.folder("renders"),
@@ -302,7 +315,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
         deliverables: list[dict[str, Any]] = []
         for r in results:
             rs: dict[str, Any] = r.summary.get("resolve") or {}
-            label: dict[str, Any] = r.summary.get("label") or {}
+            meta: dict[str, Any] = r.summary.get("label") or {}
             deliverables.append(
                 {
                     "name": r.deliverable,
@@ -311,12 +324,67 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
                     "timeline": rs.get("timeline"),
                     "headless": bool(r.summary.get("headless")),
                     "duration_s": r.summary.get("duration_s"),
-                    "title": label.get("title"),
+                    "title": meta.get("title"),
                 }
             )
         return {"target": "resolve" if resolve else "ffmpeg", "deliverables": deliverables}
 
     return run
+
+
+# ------------------------------------------------------------------ detect clips (M3.3)
+
+
+def find_clip(engine: Engine, vod: str, cid: str) -> dict[str, Any]:
+    from .detect import load
+
+    found = load(engine.index_dir(vod))
+    clip = next((c for c in (found or {}).get("clips", []) if c["id"] == cid), None)
+    if clip is None:
+        raise KeyError(f"no detected clip {cid}; run Detect clips again")
+    return clip
+
+
+def detect_handler(engine: Engine) -> Callable[[JobContext], dict[str, Any]]:
+    def run(ctx: JobContext) -> dict[str, Any]:
+        from ai.router import Router
+
+        from .detect import detect_clips, save
+        from .settings import ai_config
+
+        p = ctx.job.params
+        d = engine.index_dir(str(p["vod"]))
+        result = detect_clips(
+            engine.view(str(p["vod"])),
+            k=int(p.get("k", 15)),
+            router=Router(ai_config(engine.root)),
+            progress=lambda stage, f: ctx.progress(f"detect:{stage}", min(0.99, f)),
+        )
+        save(d, result)
+        return {"vod_hash": result["vod_hash"], "clips": len(result["clips"]), "tiers": result["tiers"]}
+
+    return run
+
+
+def clips_list(engine: Engine, vod: str | None) -> dict[str, Any] | None:
+    """Detected clips with their review state, for one VOD or the most recently detected one."""
+    from .detect import load, reviews
+
+    if vod:
+        d = engine.index_dir(vod)
+    else:
+        found = sorted((engine.root / "index").glob("*/clips/detect.json"), key=lambda f: f.stat().st_mtime)
+        if not found:
+            return None
+        d = found[-1].parent.parent
+    result = load(d)
+    if result is None:
+        return None
+    state = reviews(d)
+    for c in result["clips"]:
+        c["status"] = state.get(c["id"])
+    result["name"] = Path(str(result.get("vod") or d.name)).name
+    return result
 
 
 def _open(cmd: list[str]) -> None:
@@ -448,6 +516,39 @@ def register(
     tw = twitch or TwitchConnect(settings, opener=opener)
     engine.register("tier2.install", run_install_tier2)
     engine.register("build", build_handler(engine, settings))
+    engine.register("detect", detect_handler(engine))
+
+    def submit_detect(p: dict[str, Any]) -> dict[str, Any]:
+        from index.vod import vod_hash
+
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+
+        vod = str(p["vod"])
+        engine.index_dir(vod)
+        k = int(p.get("k", 15))
+        if not 1 <= k <= 50:
+            raise ValueError("k must be between 1 and 50")
+        h = vod if re.match(r"^[0-9a-f]{16}$", vod) else vod_hash(Path(vod).expanduser())
+        return _job(engine.queue.submit("detect", {"vod": vod, "k": k}, dedupe_key=f"detect:{h}"))
+
+    def review(p: dict[str, Any]) -> dict[str, Any]:
+        from .detect import set_review
+
+        status = p.get("status")
+        return {
+            "reviews": set_review(
+                engine.index_dir(str(p["vod"])), str(p["id"]), None if status is None else str(status)
+            )
+        }
+
+    def preview_clip(p: dict[str, Any]) -> dict[str, Any]:
+        from .preview import preview
+
+        clip = find_clip(engine, str(p["vod"]), str(p["id"]))
+        vod = Path(str(engine.view(str(p["vod"])).manifest["vod"]["path"]))
+        if not vod.exists():
+            raise FileNotFoundError(f"the VOD moved or was deleted: {vod}")
+        return preview(vod, float(clip["start"]), float(clip["end"]))
 
     def submit_build(p: dict[str, Any]) -> dict[str, Any]:
         from index.vod import vod_hash
@@ -477,6 +578,10 @@ def register(
         "vods.list": lambda p: list_vods(settings.folder("vods"), int(p.get("limit", 50))),
         "engine.status": lambda p: pol.status(),
         "build.submit": submit_build,
+        "clips.detect": submit_detect,
+        "clips.list": lambda p: clips_list(engine, str(p["vod"]) if p.get("vod") else None),
+        "clips.review": review,
+        "clips.preview": preview_clip,
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,
         "twitch.connectPoll": tw.poll,
