@@ -1,0 +1,13 @@
+<!-- @dsCard group="Status" height=256 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>EmptyState — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(C.EmptyState, { icon: 'flag', title: 'Select a range to polish', action: h(C.Button, { size: 'sm', icon: 'refresh' }, 'Read selection') },
+  'Set In and Out points on the timeline, or drop a marker with a note, then come back here.'));
+</script>
+</body>
+</html>

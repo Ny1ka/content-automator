@@ -1,0 +1,15 @@
+<!-- @dsCard group="Status" height=146 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Progress — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack', style: { maxWidth: 360, gap: 18 } },
+  h(C.Progress, { label: 'Transcribing', value: 64, detail: '6 min left' }),
+  h(C.Progress, { label: 'Waiting for Resolve' }),
+  h(C.Progress, { label: 'Render failed at 81%', value: 81, tone: 'danger', detail: '81%' })));
+</script>
+</body>
+</html>

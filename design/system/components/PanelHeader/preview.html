@@ -1,0 +1,14 @@
+<!-- @dsCard group="Navigation" height=126 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>PanelHeader — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack', style: { gap: 12 } },
+  h(C.PanelHeader, { connection: 'connected', actions: h(C.IconButton, { icon: 'sliders', label: 'Settings' }) }),
+  h(C.PanelHeader, { connection: 'offline', actions: h(C.Button, { size: 'sm' }, 'Retry') })));
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+/* Content Automator — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --bg-0: #0d0e10;
+  --bg-1: #141619;
+  --bg-2: #1b1e22;
+  --bg-3: #24282d;
+  --bg-4: #2e3339;
+  --line: #2c3036;
+  --line-strong: #69717d;
+  --ink: #eceef1;
+  --ink-muted: #a7aeb8;
+  --ink-faint: #8a929d;
+  --signal: #3fd9b0;
+  --signal-strong: #6be6c5;
+  --signal-soft: #3fd9b029;
+  --on-signal: #052b21;
+  --range: #ffb547;
+  --range-soft: #ffb54729;
+  --on-range: #2e1d00;
+  --danger: #ff7a6b;
+  --danger-soft: #ff7a6b26;
+  --on-danger: #2e0702;
+  --warn: #f2d35b;
+  --warn-soft: #f2d35b24;
+  --focus: #8fe9d1;
+  --scrim: #000000b3;
+  --video: #000000;
+  --on-video: #eceef1;
+  --shadow-pop: 0 8px 24px #00000073, 0 0 0 1px #2c3036;
+}
+[data-theme="light"] {
+  --bg-0: #eef0f3;
+  --bg-1: #f7f8fa;
+  --bg-2: #ffffff;
+  --bg-3: #eceef1;
+  --bg-4: #e2e5e9;
+  --line: #dde1e6;
+  --line-strong: #7c848f;
+  --ink: #15181c;
+  --ink-muted: #4f5762;
+  --ink-faint: #5f6873;
+  --signal: #087459;
+  --signal-strong: #066650;
+  --signal-soft: #0a7a5f1f;
+  --on-signal: #ffffff;
+  --range: #9a5a00;
+  --range-soft: #e08a0026;
+  --on-range: #ffffff;
+  --danger: #c4321f;
+  --danger-soft: #c4321f1f;
+  --on-danger: #ffffff;
+  --warn: #7a6200;
+  --warn-soft: #7a62001f;
+  --focus: #0a7a5f;
+  --scrim: #0d0e1066;
+  --video: #000000;
+  --on-video: #eceef1;
+  --shadow-pop: 0 8px 24px #1018281f, 0 0 0 1px #dde1e6;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 36px;
+  --panel-min: 360px;
+  --lane-h: 22px;
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+.display { font-family: var(--font-sans); font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.title { font-family: var(--font-sans); font-size: 15px; line-height: 20px; font-weight: 600; }
+.heading { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 600; }
+.body { font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 400; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 500; }
+.timecode { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.code { font-family: var(--font-mono); font-size: 12px; line-height: 18px; font-weight: 400; font-variant-numeric: tabular-nums; }

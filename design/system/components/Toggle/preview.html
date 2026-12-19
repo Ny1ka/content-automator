@@ -1,0 +1,14 @@
+<!-- @dsCard group="Forms" height=84 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Toggle — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack' },
+  h(C.Toggle, { defaultChecked: true, label: "Pause jobs while I'm live" }),
+  h(C.Toggle, { label: 'Use cloud model (your API key)' })));
+</script>
+</body>
+</html>

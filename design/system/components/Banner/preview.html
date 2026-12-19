@@ -1,0 +1,16 @@
+<!-- @dsCard group="Status" height=276 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Banner — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack', style: { maxWidth: 400 } },
+  h(C.Banner, { tone: 'danger', title: "Can't reach DaVinci Resolve", action: h(C.Button, { size: 'sm' }, 'Retry') }, 'Open Resolve Studio 21.1 or later, or keep going headless.'),
+  h(C.Banner, { tone: 'warn', title: 'Timeline changed since v3' }, 'You edited it by hand. Polish will create v4 from your version.'),
+  h(C.Banner, { title: 'Runs on this Mac' }, 'No AI credits, no uploads.'),
+  h(C.Banner, { tone: 'signal', compact: true, title: 'All 12 clips built' })));
+</script>
+</body>
+</html>

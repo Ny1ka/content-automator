@@ -1,0 +1,14 @@
+<!-- @dsCard group="Navigation" height=48 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Tabs — preview</title></head>
+<body>
+<div id="root" class=""></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h(C.Tabs, { defaultValue: 'polish', items: [
+  { id: 'jobs', label: 'Jobs', count: 2 }, { id: 'clips', label: 'Clips', count: 12 },
+  { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }));
+</script>
+</body>
+</html>

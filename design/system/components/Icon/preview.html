@@ -1,0 +1,12 @@
+<!-- @dsCard group="Foundations" height=84 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Icon — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-row', style: { gap: 16, color: 'var(--ink-muted)' } }, C.ICON_NAMES.map(function (n) { return h('span', { key: n, title: n, style: { display: 'inline-flex' } }, h(C.Icon, { name: n, size: 18, label: n })); })));
+</script>
+</body>
+</html>

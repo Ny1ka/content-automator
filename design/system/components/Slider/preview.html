@@ -1,0 +1,14 @@
+<!-- @dsCard group="Forms" height=132 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Slider — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack', style: { maxWidth: 360, gap: 16 } },
+  h(C.Field, { id: 'zs', label: 'Zoom scale' }, h(C.Slider, { id: 'zs', min: 1, max: 1.6, step: 0.05, defaultValue: 1.25, format: function (v) { return v.toFixed(2) + '×'; } })),
+  h(C.Field, { id: 'duck', label: 'Music under voice' }, h(C.Slider, { id: 'duck', min: -30, max: 0, step: 1, defaultValue: -18, format: function (v) { return v + ' dB'; } }))));
+</script>
+</body>
+</html>

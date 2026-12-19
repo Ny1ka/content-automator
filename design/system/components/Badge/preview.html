@@ -1,0 +1,16 @@
+<!-- @dsCard group="Status" height=82 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Badge — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack', style: { gap: 10 } },
+  h('div', { className: 'ca-row' },
+    h(C.StatusBadge, { status: 'queued' }), h(C.StatusBadge, { status: 'running' }), h(C.StatusBadge, { status: 'done' }),
+    h(C.StatusBadge, { status: 'review' }), h(C.StatusBadge, { status: 'failed' }), h(C.StatusBadge, { status: 'paused' })),
+  h('div', { className: 'ca-row' }, h(C.Badge, { dot: false }, 'Funny'), h(C.Badge, { dot: false }, 'Crazy'), h(C.Badge, { tone: 'range', dot: false }, 'Range 00:15'), h(C.Badge, { tone: 'signal' }, 'Current'))));
+</script>
+</body>
+</html>

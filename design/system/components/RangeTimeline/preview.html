@@ -1,0 +1,19 @@
+<!-- @dsCard group="Editing" height=195 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>RangeTimeline — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { style: { maxWidth: 520 } }, h(C.RangeTimeline, Object.assign({ start: 720, end: 745, tickStep: 5, playhead: 731, range: [724, 739], selectedIds: ['z14', 'c88'],
+  lanes: [
+    { name: 'Video', items: [{ id: 'v1', start: 720, end: 729.5, label: 'A-roll' }, { id: 'v2', start: 729.5, end: 745, label: 'A-roll' }] },
+    { name: 'Zoom', items: [{ id: 'z13', start: 721, end: 723, label: 'zoom_13' }, { id: 'z14', start: 728, end: 731, label: 'zoom_14' }] },
+    { name: 'Captions', items: [{ id: 'c86', start: 720, end: 723.5, label: 'cap_86' }, { id: 'c88', start: 725, end: 734, label: 'cap_88–92' }, { id: 'c93', start: 740, end: 744, label: 'cap_93' }] },
+    { name: 'Media', items: [{ id: 'm3', start: 734, end: 736, label: 'shocked cat' }] },
+    { name: 'SFX', items: [{ id: 's21', start: 733.6, end: 734.6, label: 'boom' }] },
+    { name: 'Music', items: [{ id: 'mu', start: 720, end: 745, label: 'lofi_bed  −18 dB' }] } ] }, { allowLocked: false }))));
+</script>
+</body>
+</html>

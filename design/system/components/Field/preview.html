@@ -1,0 +1,15 @@
+<!-- @dsCard group="Forms" height=294 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Field — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack', style: { maxWidth: 360, gap: 16 } },
+  h(C.Field, { id: 'ref', label: 'Reference link', hint: 'YouTube, Twitch or TikTok. Up to 10 per preset.' }, h(C.TextField, { id: 'ref', placeholder: 'https://' })),
+  h(C.Field, { id: 'ts', label: 'Segment', error: 'End must be after start' }, h(C.TextField, { id: 'ts', mono: true, defaultValue: '01:12:40 – 01:02:10', invalid: true })),
+  h(C.Field, { id: 'note', label: 'Notes for this preset' }, h(C.TextArea, { id: 'note', rows: 2, placeholder: 'Hook in the first second. Captions 3 words max.' }))));
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!-- @dsCard group="Screens" height=734 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ScreenClips — preview</title><style>body{background:var(--bg-0)} #root{padding:16px 0}</style></head>
+<body>
+<div id="root" class=""></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-screen' }, h(C.PanelHeader, { connection: 'connected', actions: h(C.IconButton, { icon: 'sliders', label: 'Settings' }) }), h(C.Tabs, { value: 'clips', items: [{ id: 'jobs', label: 'Jobs', count: 1 }, { id: 'clips', label: 'Clips', count: 12 }, { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }),
+  h('div', { className: 'ca-screen__body' },
+    h(C.Banner, { title: '12 moments found in 1 m 58 s' }, 'From chat spikes, laughter, viewer clips and stream markers. Ran on this Mac.'),
+    h('div', { className: 'ca-row', style: { justifyContent: 'space-between' } },
+      h(C.SegmentedControl, { label: 'Filter', defaultValue: 'all', options: [{ value: 'all', label: 'All 12' }, { value: 'ok', label: 'Approved 2' }, { value: 'no', label: 'Rejected 1' }] }),
+      h(C.Button, { variant: 'primary', size: 'sm', icon: 'play' }, 'Build 2')),
+    h('div', { className: 'ca-stack', style: { gap: 8 } },
+      h(C.ClipCard, { type: 'Funny', preset: 'Funny 9:16', score: '0.91', title: 'Guesses Peru from one bollard', start: '01:12:40', end: '01:13:14', duration: '0:34', status: 'approved', signals: [{ icon: 'messages', label: 'Chat ×4.8' }, { icon: 'laugh', label: 'Laughter' }, { icon: 'film', label: '3 viewer clips' }] }),
+      h(C.ClipCard, { type: 'Crazy', preset: 'Trend edit 9:16', score: '0.84', title: '5,000 points with 2 seconds left', start: '02:03:11', end: '02:03:39', duration: '0:28', status: 'approved', signals: [{ icon: 'messages', label: 'Chat ×6.1' }, { icon: 'sfx', label: 'Yelling' }] }),
+      h(C.ClipCard, { type: 'Wholesome', preset: 'Funny 9:16', score: '0.71', title: 'Chat teaches me Cyrillic', start: '00:52:03', end: '00:52:44', duration: '0:41', signals: [{ icon: 'messages', label: 'Chat ×3.2' }, { icon: 'flag', label: 'Marker' }] }),
+      h(C.ClipCard, { type: 'Cool', score: '0.62', title: 'Reading the road lines out loud', start: '00:38:02', end: '00:38:40', duration: '0:38', status: 'rejected', signals: [{ icon: 'type', label: 'Cue: "watch this"' }] })))));
+</script>
+</body>
+</html>

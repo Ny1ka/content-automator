@@ -1,0 +1,19 @@
+<!-- @dsCard group="Actions" height=96 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Button — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-row' },
+  h(C.Button, { variant: 'primary', icon: 'play' }, 'Build in Resolve'),
+  h(C.Button, { icon: 'refresh' }, 'Re-learn'),
+  h(C.Button, { variant: 'ghost' }, 'Cancel'),
+  h(C.Button, { variant: 'danger', icon: 'trash' }, 'Delete preset'),
+  h(C.Button, { variant: 'primary', size: 'sm' }, 'Apply as v4'),
+  h(C.Button, { loading: true }, 'Indexing'),
+  h(C.Button, { disabled: true }, 'Render')));
+</script>
+</body>
+</html>

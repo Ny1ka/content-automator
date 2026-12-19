@@ -1,0 +1,27 @@
+<!-- @dsCard group="Screens" height=902 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ScreenPresets — preview</title><style>body{background:var(--bg-0)} #root{padding:16px 0}</style></head>
+<body>
+<div id="root" class=""></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-screen' }, h(C.PanelHeader, { connection: 'connected', actions: h(C.IconButton, { icon: 'sliders', label: 'Settings' }) }), h(C.Tabs, { value: 'presets', items: [{ id: 'jobs', label: 'Jobs', count: 1 }, { id: 'clips', label: 'Clips', count: 12 }, { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }),
+  h('div', { className: 'ca-screen__body' },
+    h('div', { className: 'ca-section-head' }, h('span', { className: 'heading' }, 'Presets'), h('span', { className: 'ca-spacer' }), h(C.Button, { size: 'sm', icon: 'plus' }, 'New preset')),
+    h('div', { className: 'ca-stack', style: { gap: 6 } },
+      h(C.PresetCard, { name: 'YouTube long-form', aspect: '16:9', refs: 4, score: 88 }),
+      h(C.PresetCard, { name: 'Funny short', aspect: '9:16', refs: 6, score: 92, learned: 'Dec 18', selected: true }),
+      h(C.PresetCard, { name: 'GeoGuessr square', aspect: '1:1', refs: 3, score: 79 })),
+    h('div', { className: 'ca-card', style: { padding: 12, display: 'flex', flexDirection: 'column', gap: 12 } },
+      h('div', { className: 'ca-section-head' }, h('span', { className: 'title' }, 'Funny short'), h('span', { className: 'ca-spacer' }), h(C.Button, { size: 'sm', icon: 'refresh' }, 'Re-learn')),
+      h(C.StyleScore, { score: 92 }),
+      h('div', null,
+        h(C.MetricRow, { label: 'Zooms per minute', value: 9.6, min: 6, max: 9 }),
+        h(C.MetricRow, { label: 'Cuts per minute', value: 18.2, min: 14, max: 22 }),
+        h(C.MetricRow, { label: 'Media inserts per minute', value: 2.1, min: 1.5, max: 3 })),
+      h(C.Banner, { tone: 'signal', icon: 'sliders', title: 'Suggested from your polish fixes', action: h(C.Button, { size: 'sm' }, 'Review') }, 'You lowered zoom 4 times. Default zoom 1.25× → 1.15×?'),
+      h(C.Field, { id: 'ref', label: 'Add a reference', hint: '6 of 10 used' }, h(C.TextField, { id: 'ref', placeholder: 'Paste a YouTube, Twitch or TikTok link' }))))));
+</script>
+</body>
+</html>

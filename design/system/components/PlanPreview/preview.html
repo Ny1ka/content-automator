@@ -1,0 +1,15 @@
+<!-- @dsCard group="Polish" height=418 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>PlanPreview — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack', style: { maxWidth: 400 } },
+  h(C.PlanPreview, { range: '00:12:04 – 00:12:19', version: 'v4', warning: 'Cutting the pause shifts everything after it by −0.6 s',
+    ops: [{ verb: 'Remove', target: 'zoom_14', detail: '1.25× punch-in at 00:12:08' }, { verb: 'Set', target: 'cap_88–92 size 64 → 80', detail: 'Same font, color and position' }, { verb: 'Trim', target: 'pause 00:12:15.2–15.8', detail: 'Ripple: later items move together' }] }),
+  h(C.PlanPreview, { range: '00:12:04 – 00:12:19', version: 'v4', status: 'applied', ops: [{ verb: 'Remove', target: 'zoom_14' }] })));
+</script>
+</body>
+</html>

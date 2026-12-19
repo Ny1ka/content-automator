@@ -1,0 +1,76 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Content Automator</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg-1); color: var(--ink); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; height: 288px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 288px; overflow: hidden; }
+  .art svg { display: block; width: 520px; height: 288px; }
+  .sig { fill: var(--signal); }
+  .rng { fill: var(--range); }
+  .deep { fill: var(--ink); }
+  .tint { fill: var(--line-strong); }
+  .cut { fill: var(--bg-1); }
+  .onsig { fill: var(--on-signal); }
+  .blk { rx: var(--radius-lg); }
+  .pill { rx: var(--radius-sm); }
+  .words { position: absolute; left: var(--space-6); bottom: var(--space-6); max-width: 440px; }
+  .name { margin: 0; font-size: 80px; line-height: .95; font-weight: 600; letter-spacing: -.02em; color: var(--ink); }
+  .tag { margin: var(--space-2) 0 0 3px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 520 288" width="520" height="288">
+<!--
+  blocks      signal 144x280 slab bled off the top (the accent, largest) · range 112x112 (the polish range, the product's signature) · ink 216x192 bleeding off the right edge · line-strong 112x96 tint — about 35% of 960x288
+  arrangement one tall signal slab with satellites, bottoms on one line space-6 above the edge, space-4 gutters
+  pattern     timeline clips, from "a literal motif": 8px pills (rx radius-sm) laid in lanes at a 24px track pitch, cut into the ink block and the tint in bg-1, three lanes in on-signal on the slab; the range block is the In/Out band over them
+  scales      sides in space-4 multiples; gutters space-4; lane pitch space-6; block corners radius-lg; pill corners radius-sm
+-->
+<rect class="sig blk" x="16" y="-16" width="144" height="280" rx="10"/>
+<rect class="tint blk" x="176" y="40" width="112" height="96" rx="10"/>
+<rect class="rng blk" x="176" y="152" width="112" height="112" rx="10"/>
+<rect class="deep blk" x="304" y="72" width="232" height="192" rx="10"/>
+<rect class="cut pill" x="320" y="96" width="40" height="8" rx="4"/>
+<rect class="cut pill" x="368" y="96" width="72" height="8" rx="4"/>
+<rect class="cut pill" x="448" y="96" width="40" height="8" rx="4"/>
+<rect class="cut pill" x="320" y="120" width="24" height="8" rx="4"/>
+<rect class="cut pill" x="352" y="120" width="56" height="8" rx="4"/>
+<rect class="cut pill" x="416" y="120" width="64" height="8" rx="4"/>
+<rect class="cut pill" x="336" y="144" width="88" height="8" rx="4"/>
+<rect class="cut pill" x="432" y="144" width="48" height="8" rx="4"/>
+<rect class="cut pill" x="320" y="168" width="48" height="8" rx="4"/>
+<rect class="cut pill" x="376" y="168" width="32" height="8" rx="4"/>
+<rect class="cut pill" x="416" y="168" width="56" height="8" rx="4"/>
+<rect class="cut pill" x="320" y="192" width="104" height="8" rx="4"/>
+<rect class="cut pill" x="432" y="192" width="40" height="8" rx="4"/>
+<rect class="cut pill" x="344" y="216" width="40" height="8" rx="4"/>
+<rect class="cut pill" x="392" y="216" width="72" height="8" rx="4"/>
+<rect class="cut pill" x="320" y="240" width="64" height="8" rx="4"/>
+<rect class="cut pill" x="392" y="240" width="24" height="8" rx="4"/>
+<rect class="cut pill" x="424" y="240" width="56" height="8" rx="4"/>
+<rect class="cut pill" x="192" y="64" width="32" height="8" rx="4"/>
+<rect class="cut pill" x="232" y="64" width="40" height="8" rx="4"/>
+<rect class="cut pill" x="192" y="88" width="56" height="8" rx="4"/>
+<rect class="cut pill" x="256" y="88" width="16" height="8" rx="4"/>
+<rect class="cut pill" x="200" y="112" width="40" height="8" rx="4"/>
+<rect class="onsig pill" x="32" y="200" width="48" height="8" rx="4"/>
+<rect class="onsig pill" x="88" y="200" width="24" height="8" rx="4"/>
+<rect class="onsig pill" x="32" y="224" width="24" height="8" rx="4"/>
+<rect class="onsig pill" x="64" y="224" width="64" height="8" rx="4"/>
+<rect class="onsig pill" x="48" y="248" width="40" height="8" rx="4"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Content Automator</h1>
+<p class="tag">An on-device editor that learns your style.</p>
+</div>
+</div>
+</body>
+</html>

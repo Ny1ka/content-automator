@@ -1,0 +1,19 @@
+<!-- @dsCard group="Editing" height=92 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Chip — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-stack', style: { gap: 10 } },
+  h('div', { className: 'ca-row' },
+    h(C.Chip, { kind: 'zoom', meta: '1.25×', selected: true, onClick: function () {} }, 'zoom_14'),
+    h(C.Chip, { kind: 'caption', meta: '×5', onClick: function () {} }, 'cap_88–92'),
+    h(C.Chip, { kind: 'media', onClick: function () {} }, 'shocked cat'),
+    h(C.Chip, { kind: 'sfx', onClick: function () {} }, 'vine boom')),
+  h('div', { className: 'ca-row' },
+    h(C.Chip, { kind: 'music', locked: true }, 'lofi_bed'), h(C.Chip, { kind: 'range' }, '00:12:04 → 00:12:19'))));
+</script>
+</body>
+</html>

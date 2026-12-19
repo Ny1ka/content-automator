@@ -1,0 +1,17 @@
+<!-- @dsCard group="Actions" height=60 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>IconButton — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-row' },
+  h(C.IconButton, { icon: 'sliders', label: 'Settings' }),
+  h(C.IconButton, { icon: 'refresh', label: 'Retry', variant: 'secondary' }),
+  h(C.IconButton, { icon: 'check', label: 'Approve clip', variant: 'secondary', active: true }),
+  h(C.IconButton, { icon: 'send', label: 'Send request', variant: 'primary' }),
+  h(C.IconButton, { icon: 'x', label: 'Dismiss', size: 'sm' })));
+</script>
+</body>
+</html>

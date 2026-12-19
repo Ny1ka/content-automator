@@ -1,0 +1,36 @@
+<!-- @dsCard group="Screens" height=999 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ScreenPolish — preview</title><style>body{background:var(--bg-0)} #root{padding:16px 0}</style></head>
+<body>
+<div id="root" class=""></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-screen' }, h(C.PanelHeader, { connection: 'connected', actions: h(C.IconButton, { icon: 'sliders', label: 'Settings' }) }), h(C.Tabs, { value: 'polish', items: [{ id: 'jobs', label: 'Jobs', count: 1 }, { id: 'clips', label: 'Clips', count: 12 }, { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }),
+  h('div', { className: 'ca-screen__body' },
+    h('div', { className: 'ca-section-head' }, h('span', { className: 'heading' }, 'Funny short · v3'), h('span', { className: 'ca-spacer' }), h(C.Badge, { tone: 'range', dot: false }, 'Range 00:15')),
+    h(C.RangeTimeline, { start: 720, end: 745, tickStep: 5, playhead: 731, range: [724, 739], selectedIds: ['z14', 'c88'],
+  lanes: [
+    { name: 'Video', items: [{ id: 'v1', start: 720, end: 729.5, label: 'A-roll' }, { id: 'v2', start: 729.5, end: 745, label: 'A-roll' }] },
+    { name: 'Zoom', items: [{ id: 'z13', start: 721, end: 723, label: 'zoom_13' }, { id: 'z14', start: 728, end: 731, label: 'zoom_14' }] },
+    { name: 'Captions', items: [{ id: 'c86', start: 720, end: 723.5, label: 'cap_86' }, { id: 'c88', start: 725, end: 734, label: 'cap_88–92' }, { id: 'c93', start: 740, end: 744, label: 'cap_93' }] },
+    { name: 'Media', items: [{ id: 'm3', start: 734, end: 736, label: 'shocked cat' }] },
+    { name: 'SFX', items: [{ id: 's21', start: 733.6, end: 734.6, label: 'boom' }] },
+    { name: 'Music', items: [{ id: 'mu', start: 720, end: 745, label: 'lofi_bed  −18 dB' }] } ] }),
+    h('div', { className: 'ca-row', style: { gap: 6 } },
+      h(C.Chip, { kind: 'zoom', meta: '1.25×', selected: true, onClick: function () {} }, 'zoom_14'),
+      h(C.Chip, { kind: 'caption', meta: '×5', selected: true, onClick: function () {} }, 'cap_88–92'),
+      h(C.Chip, { kind: 'media', onClick: function () {} }, 'shocked cat'),
+      h(C.Chip, { kind: 'sfx', onClick: function () {} }, 'boom'),
+      h(C.Chip, { kind: 'music', meta: '−18 dB', onClick: function () {} }, 'lofi_bed')),
+    h('div', { className: 'ca-stack', style: { gap: 12 } },
+      h(C.ChatMessage, { role: 'user' }, 'no zoom here, and make the captions bigger'),
+      h(C.ChatMessage, { role: 'editor', meta: 'rule' }, 'Two changes, both inside the range. Nothing else in the short moves.'),
+      h(C.PlanPreview, { range: '00:12:04 – 00:12:19', version: 'v4',
+        ops: [{ verb: 'Remove', target: 'zoom_14', detail: '1.25× punch-in at 00:12:08' }, { verb: 'Set', target: 'cap_88–92 size 64 → 80', detail: 'Same font, color and position' }] })),
+    h(C.Composer, { disabled: true, placeholder: 'Apply or discard the plan to continue', context: [h(C.Chip, { key: 'r', kind: 'range' }, '00:12:04 → 00:12:19'), h(C.Chip, { key: 'n' }, '2 items')] }),
+    h('div', { className: 'ca-stack', style: { gap: 4 } }, h('span', { className: 'heading' }, 'Versions'),
+      h(C.VersionList, { versions: [{ id: 'v3', note: 'Swapped meme at 00:34', time: '10:02 PM', current: true }, { id: 'v2', note: 'Trimmed intro by 1.2 s', time: '9:58 PM' }, { id: 'v1', note: 'Built from Funny 9:16', time: '9:42 PM' }] })))));
+</script>
+</body>
+</html>

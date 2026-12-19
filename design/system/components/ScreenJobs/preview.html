@@ -1,0 +1,22 @@
+<!-- @dsCard group="Screens" height=686 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ScreenJobs — preview</title><style>body{background:var(--bg-0)} #root{padding:16px 0}</style></head>
+<body>
+<div id="root" class=""></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-screen' }, h(C.PanelHeader, { connection: 'connected', actions: h(C.IconButton, { icon: 'sliders', label: 'Settings' }) }), h(C.Tabs, { value: 'jobs', items: [{ id: 'jobs', label: 'Jobs', count: 1 }, { id: 'clips', label: 'Clips', count: 12 }, { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }),
+  h('div', { className: 'ca-screen__body' },
+    h('div', { className: 'ca-row', style: { justifyContent: 'space-between' } }, h(C.Toggle, { defaultChecked: true, label: "Pause while I'm live" }), h(C.Button, { size: 'sm', icon: 'plus' }, 'New job')),
+    h(C.JobRow, { title: 'Index · stream 2026-12-18', meta: '3h 12m VOD · 1080p60', status: 'running', progress: 64, stage: 'Shots and scenes', eta: '6 min left',
+      stages: [{ name: 'Proxy', status: 'done' }, { name: 'Transcript', status: 'done' }, { name: 'Audio', status: 'done' }, { name: 'Shots', status: 'active' }, { name: 'Faces', status: 'pending' }, { name: 'Chat', status: 'pending' }],
+      actions: [h(C.Button, { key: 'p', size: 'sm', variant: 'ghost', icon: 'pause' }, 'Pause')] }),
+    h(C.JobRow, { title: 'Style check · Funny short v1', meta: 'Zooms per minute above references', status: 'review',
+      actions: [h(C.Button, { key: 'o', size: 'sm' }, 'Open report')] }),
+    h(C.JobRow, { title: 'Build · 3 shorts · Funny 9:16', meta: 'Finished 9:42 PM', status: 'done',
+      actions: [h(C.Button, { key: 'o', size: 'sm' }, 'Open in Resolve'), h(C.Button, { key: 'r', size: 'sm', icon: 'download' }, 'Render')] }),
+    h(C.JobRow, { title: 'Learn style · Trend edit', meta: 'Queued · 1 reference', status: 'queued' }))));
+</script>
+</body>
+</html>
