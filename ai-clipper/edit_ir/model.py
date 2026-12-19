@@ -96,6 +96,10 @@ class Clip(_Item):
     source_in: int = Field(ge=0)
     crop: Crop | None = None
     placement: Placement = Placement()
+    # cover: fill the placement box (crop is pre-shaped to its aspect); contain: fit inside it,
+    # letterboxed, with `background` filling the rest of the box.
+    fit: Literal["cover", "contain"] = "cover"
+    background: Literal["none", "blur"] = "none"
     audio: bool = True
     gain_db: float = 0.0
     fade: Fade = Fade()

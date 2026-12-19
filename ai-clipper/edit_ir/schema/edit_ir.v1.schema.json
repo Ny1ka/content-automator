@@ -172,6 +172,15 @@
           "title": "Audio",
           "type": "boolean"
         },
+        "background": {
+          "default": "none",
+          "enum": [
+            "none",
+            "blur"
+          ],
+          "title": "Background",
+          "type": "string"
+        },
         "crop": {
           "anyOf": [
             {
@@ -189,6 +198,15 @@
             "in_frames": 0,
             "out_frames": 0
           }
+        },
+        "fit": {
+          "default": "cover",
+          "enum": [
+            "cover",
+            "contain"
+          ],
+          "title": "Fit",
+          "type": "string"
         },
         "gain_db": {
           "default": 0.0,
