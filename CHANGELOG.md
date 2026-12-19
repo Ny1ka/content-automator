@@ -2,6 +2,14 @@
 
 ## Unreleased: phase 3 (context and clips)
 
+- Context timeline and segments (ADR 0017).
+  - Every index now writes `context/timeline.json`: 20 s windows with speech, loudness, chat,
+    on-screen text without overlays, scene and layout.
+  - It also writes `context/segments.json`: topic segments found from changes in what's said and
+    shown, plus stream markers. Each is labelled by the on-device model (activity, game, title,
+    summary) from a short summary, with checks that reject invented names and games.
+  - Adjacent segments merge into activities.
+
 - Twitch ingest (ADR 0016).
   - A chat replay from a TwitchDownloader export, plus markers and viewer clips from your own
     channel through the official Twitch API.

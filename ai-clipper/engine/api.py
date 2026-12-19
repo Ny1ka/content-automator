@@ -29,16 +29,28 @@ INDEX_STAGE_WEIGHTS: dict[str, float] = {
     "shots": 0.05,
     "vision": 0.45,
     "layout": 0.05,
+    "twitch": 0.01,
+    "context": 0.03,
 }
 
 _HASH = re.compile(r"^[0-9a-f]{16}$")
 
 
 def index_params(
-    vod: str, *, transcript: str | None = None, twitch_vod: str | None = None, chat_path: str | None = None
+    vod: str,
+    *,
+    transcript: str | None = None,
+    twitch_vod: str | None = None,
+    chat_path: str | None = None,
+    root: Path | None = None,
 ) -> dict[str, Any]:
-    """Index job params. A chat file is keyed by size and mtime so editing it re-runs only the twitch stage."""
+    """Index job params. A chat file is keyed by size and mtime so editing it re-runs only the twitch stage.
+    `ai_tiers` comes from the AI model switches in Settings (segment labels use them)."""
+    from .settings import Settings
+
     params: dict[str, Any] = {"vod": str(Path(vod).expanduser().resolve())}
+    on = Settings(root or data_root()).get()["ai"]
+    params["ai_tiers"] = [t for t in ("tier1", "tier2") if on[t]]
     if transcript:
         params["transcript_path"] = str(Path(transcript).expanduser().resolve())
     if twitch_vod:
@@ -84,7 +96,7 @@ class Engine:
         twitch_vod: str | None = None,
         chat_path: str | None = None,
     ) -> Job:
-        params = index_params(vod, transcript=transcript, twitch_vod=twitch_vod, chat_path=chat_path)
+        params = index_params(vod, transcript=transcript, twitch_vod=twitch_vod, chat_path=chat_path, root=self.root)
         return self.queue.submit("index", params, dedupe_key=f"index:{vod_hash(params['vod'])}")
 
     def _job_index(self, ctx: JobContext) -> dict[str, Any]:

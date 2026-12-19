@@ -87,6 +87,28 @@ def test_runner_orders_caches_and_resumes(tmp_path: Path) -> None:
     assert calls[-1] == "c"
 
 
+def test_soft_deps_order_and_invalidate(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    def mk(name: str) -> Stage:
+        def fn(ctx: StageContext) -> dict[str, Any]:
+            calls.append(name)
+            ctx.path(f"{name}.out").write_text("x")
+            return {}
+
+        return Stage(name, 1, fn, outputs=(f"{name}.out",), optional=True)
+
+    ctx_stage = Stage("ctx", 1, mk("ctx").fn, after=("chat", "missing"), outputs=("ctx.out",))
+    chat = Stage("chat", 1, mk("chat").fn, params=("chat",), outputs=("chat.out",))
+    stages = [ctx_stage, chat]  # listed out of order: `after` still orders them
+    run_stages(_vod(tmp_path), tmp_path / "idx", stages, {"chat": 1})
+    assert calls == ["chat", "ctx"]
+    run_stages(_vod(tmp_path), tmp_path / "idx", stages, {"chat": 1})
+    assert calls == ["chat", "ctx"]  # cached
+    run_stages(_vod(tmp_path), tmp_path / "idx", stages, {"chat": 2})
+    assert calls == ["chat", "ctx", "chat", "ctx"]  # chat re-ran, so ctx re-reads it
+
+
 def test_runner_failure_and_optional_stages(tmp_path: Path) -> None:
     calls: list[str] = []
     with pytest.raises(RuntimeError, match="a broke"):
@@ -213,7 +235,7 @@ def test_index_synthetic_vod_end_to_end(tmp_path: Path) -> None:
     info, out, recs = index_vod(vod, params={"transcript_path": str(tr)}, root=tmp_path / "index")
     assert {k: r.status for k, r in recs.items()} == dict.fromkeys(
         ["proxy", "audio", "transcript", "silences", "loudness", "shots", "vision", "layout"], "done"
-    ) | {"twitch": "skipped"}
+    ) | {"twitch": "skipped", "context": "done"}
     view = IndexView(out)
     assert view.words[0].text == "hi"
     assert len(view.loudness) == pytest.approx(80, abs=2)

@@ -26,6 +26,8 @@ DEFAULT_PARAMS: dict[str, Any] = {
     "vision_ocr_every": 4,
     "vision_print_every": 1,
     "vision_classify_every": 4,
+    "context_window_s": 20.0,
+    "ai_tiers": None,  # model tiers for segment labels, from Settings; None = rules only
 }
 
 STAGES: tuple[Stage, ...] = (
@@ -54,6 +56,16 @@ STAGES: tuple[Stage, ...] = (
         optional=True,
         params=("twitch_vod", "chat_path", "chat_sig"),
         outputs=("twitch.json",),
+    ),
+    Stage(
+        "context",
+        1,
+        s.stage_context,
+        deps=("transcript", "loudness"),
+        after=("vision", "layout", "twitch", "shots"),
+        optional=True,
+        params=("context_window_s", "ai_tiers"),
+        outputs=("context/timeline.json", "context/segments.json"),
     ),
 )
 

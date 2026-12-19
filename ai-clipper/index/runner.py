@@ -59,6 +59,8 @@ class Stage:
     params: tuple[str, ...] = ()  # keys of the run params this stage depends on
     outputs: tuple[str, ...] = ()  # files that must exist for a cached result to count
     optional: bool = False
+    # soft dependencies: run after these when they're present and re-run when they re-ran, but don't need them
+    after: tuple[str, ...] = ()
 
 
 @dataclass
@@ -116,6 +118,9 @@ def topo(stages: Iterable[Stage]) -> list[Stage]:
             if d not in by_name:
                 raise ValueError(f"{s.name} depends on unknown stage {d}")
             visit(by_name[d], (*stack, s.name))
+        for d in s.after:
+            if d in by_name:
+                visit(by_name[d], (*stack, s.name))
         seen.add(s.name)
         order.append(s)
 
@@ -156,6 +161,7 @@ def run_stages(
             and prev.params_hash == ph
             and all((out_dir / o).exists() for o in st.outputs)
             and st.name not in force
+            and not _upstream_newer(st, results, prev)
         )
         if fresh and prev is not None:
             results[st.name] = prev
@@ -192,6 +198,21 @@ def run_stages(
         progress(st.name, 1.0, rec.status)
         log.info("stage end", extra={"stage": st.name, "status": rec.status, "s": round(rec.finished - started, 2)})
     return results
+
+
+def _upstream_newer(st: Stage, results: Mapping[str, StageRecord], prev: StageRecord | None) -> bool:
+    """A soft dependency that re-ran after this stage's cached run means its inputs changed.
+
+    Hard deps don't count: they're deterministic given their params (a re-made proxy is the same proxy),
+    and re-running vision because a proxy was rebuilt would cost most of an index.
+    """
+    if prev is None:
+        return False
+    for d in st.after:
+        r = results.get(d)
+        if r is not None and r.status == "done" and r.finished > prev.started:
+            return True
+    return False
 
 
 def _with_deps(names: set[str], by_name: Mapping[str, Stage]) -> set[str]:

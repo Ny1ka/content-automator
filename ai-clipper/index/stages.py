@@ -25,7 +25,7 @@ from typing import Any, cast
 import numpy as np
 import numpy.typing as npt
 
-from .paths import bin_dir
+from .paths import bin_dir, data_root
 from .runner import StageContext, StageSkipped
 from .vod import keyframe_interval
 
@@ -746,3 +746,50 @@ def _twitch_api(vod_id: str, warnings: list[str]) -> dict[str, Any]:
     except TwitchError as e:  # markers are broadcaster-only
         warnings.append(f"stream markers unavailable: {e}")
     return res
+
+
+# ------------------------------------------------------------------ context (M3.2)
+
+
+def stage_context(ctx: StageContext) -> dict[str, Any]:
+    """`context/timeline.json` (windows measured by code) and `context/segments.json` (labeled segments)."""
+    from collections import Counter
+
+    from context.label import label_segments
+    from context.segments import segment_bounds, window_means
+    from context.timeline import build_timeline
+
+    from .view import IndexView
+
+    view = IndexView(ctx.dir)
+    window_s = float(ctx.params.get("context_window_s") or 20.0)
+    timeline = build_timeline(view, window_s=window_s)
+    out = ctx.path("context")
+    out.mkdir(exist_ok=True)
+    _write_json(out / "timeline.json", timeline)
+    ctx.progress(0.1, "timeline")
+    bounds = segment_bounds(view, timeline, window_means(view, window_s))
+    result = label_segments(
+        timeline, bounds, _context_router(ctx.params.get("ai_tiers")), progress=lambda f: ctx.progress(0.1 + 0.9 * f)
+    )
+    _write_json(out / "segments.json", result)
+    tiers = Counter(str(sg["tier"]) for sg in result["segments"])
+    return {
+        "windows": len(timeline["windows"]),
+        "segments": len(result["segments"]),
+        "activities": len(result["activities"]),
+        "tiers": dict(tiers),
+    }
+
+
+def _context_router(tiers: Any) -> Any:
+    if not tiers:
+        return None
+    from ai.router import AIConfig, Router
+    from ai.task import Tier
+
+    known: dict[str, Tier] = {"tier1": "tier1", "tier2": "tier2", "tier3": "tier3"}
+    order: list[Tier] = [known[t] for t in tiers if t in known]
+    if not order:
+        return None
+    return Router(AIConfig(order=(*order, "tier0"), cache_path=data_root() / "ai_cache.sqlite"))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any, Literal
 
@@ -111,4 +112,70 @@ FRAME_LABEL = Task(
     tiers=("tier2", "tier3"),
     needs_image=True,
     max_output_tokens=160,
+)
+
+
+ACTIVITIES = ("gameplay", "just_chatting", "reacting", "creative", "irl", "setup", "break", "other")
+Activity = Literal["gameplay", "just_chatting", "reacting", "creative", "irl", "setup", "break", "other"]
+
+
+class SegmentLabel(BaseModel):
+    activity: Activity
+    game: str = Field(default="", max_length=40)
+    title: str = Field(min_length=3, max_length=60)
+    summary: str = Field(default="", max_length=200)
+
+
+def _segment_label_fallback(inputs: Mapping[str, Any]) -> SegmentLabel:
+    """Tier 0: activity from the layout share, title from the words that stand out."""
+    share: Mapping[str, float] = inputs.get("layout_share", {})
+    activity: Activity = "other"
+    if float(inputs.get("speech_share", 1.0)) < 0.05:
+        activity = "break"
+    elif share.get("full_cam", 0.0) >= 0.6:
+        activity = "just_chatting"
+    kw: list[str] = list(inputs.get("keyword_list", []))[:4]
+    title = (", ".join(kw) if kw else "Stream segment")[:60]
+    return SegmentLabel(activity=activity, game="", title=title.ljust(3, "."), summary="")
+
+
+_CAPWORD = re.compile(r"(?<![.!?]\s)(?<!^)\b([A-Z][a-zA-Z']+)")
+_ALWAYS_OK = frozenset("I YouTube Twitch Discord Chat Streamer Streamers The A An Q&A".lower().split())
+
+
+def _corpus(inputs: Mapping[str, Any]) -> str:
+    return " ".join(str(inputs.get(k, "")) for k in ("transcript", "ocr", "keywords", "markers", "previous")).lower()
+
+
+def _segment_label_check(out: SegmentLabel, inputs: Mapping[str, Any]) -> list[str]:
+    """Grounding: a game must be named in on-screen text, markers or standout words; names must appear below."""
+    errs: list[str] = []
+    if out.game.strip():
+        seen = " ".join(str(inputs.get(k, "")) for k in ("ocr", "markers", "keywords", "previous")).lower()
+        words = [w for w in re.findall(r"[a-z0-9]+", out.game.lower()) if len(w) > 2]
+        if not words or not any(w in seen for w in words):
+            errs.append('"game" must be named in the on-screen text, markers or standout words; otherwise use ""')
+    corpus = _corpus(inputs)
+    unknown = sorted(
+        {
+            w
+            for text in (out.title, out.summary)
+            for w in _CAPWORD.findall(text)
+            if w.lower().rstrip("'s") not in corpus and w.lower() not in _ALWAYS_OK
+        }
+    )
+    if unknown:
+        errs.append(f"these names don't appear in the summary: {', '.join(unknown)}; leave them out")
+    return errs
+
+
+SEGMENT_LABEL = Task(
+    name="segment_label",
+    prompt="segment_label_v1",
+    output=SegmentLabel,
+    fallback=_segment_label_fallback,
+    tiers=("tier1", "tier2", "tier3"),
+    max_input_tokens=3000,
+    max_output_tokens=160,
+    check=_segment_label_check,
 )
