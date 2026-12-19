@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# content-automator CLI. Symlink onto PATH: ln -s "$PWD/bin/ca" ~/.local/bin/ca
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+cd "$here"
+exec uv run --quiet python -m engine "$@"

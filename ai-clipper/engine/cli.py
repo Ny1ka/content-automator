@@ -1,0 +1,267 @@
+"""`ca`: command-line client. Talks to the daemon when it runs, otherwise runs the engine in-process.
+
+ca daemon start|stop|status
+ca index <vod> [--transcript PATH] [--local] [--no-wait]
+ca jobs [--all] | ca jobs cancel <id>
+ca find <vod|hash> [-k 15] [--query TEXT] [--json]
+ca build <vod|hash> ...   (see `ca build -h`)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from index.paths import data_root
+
+from .api import Engine, run_index
+from .client import DaemonClient
+from .daemon import read_daemon_file
+
+
+def _print(obj: Any, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(obj, indent=2, default=str))
+
+
+def _fmt_s(s: float) -> str:
+    return f"{int(s // 3600)}:{int(s // 60 % 60):02d}:{s % 60:05.2f}"
+
+
+# ------------------------------------------------------------------ daemon
+
+
+def cmd_daemon(a: argparse.Namespace, root: Path) -> int:
+    info = read_daemon_file(root)
+    if a.action == "status":
+        print(json.dumps(info and {k: v for k, v in info.items() if k != "token"}) if info else "not running")
+        return 0 if info else 1
+    if a.action == "stop":
+        if not info:
+            print("not running")
+            return 0
+        os.kill(int(info["pid"]), signal.SIGTERM)
+        for _ in range(50):
+            if read_daemon_file(root) is None:
+                print("stopped")
+                return 0
+            time.sleep(0.1)
+        print("daemon did not stop in 5 s", file=sys.stderr)
+        return 1
+    if info:
+        print(f"already running (pid {info['pid']}, port {info['port']})")
+        return 0
+    logs = Path.home() / "Library" / "Logs" / "content-automator"
+    logs.mkdir(parents=True, exist_ok=True)
+    with open(logs / "daemon.log", "a") as log:
+        subprocess.Popen(
+            [sys.executable, "-m", "engine.daemon"],
+            cwd=Path(__file__).resolve().parent.parent,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+            env={**os.environ, "CA_DATA_DIR": str(root)},
+        )
+    for _ in range(100):
+        info = read_daemon_file(root)
+        if info:
+            print(f"started (pid {info['pid']}, port {info['port']})")
+            return 0
+        time.sleep(0.1)
+    print(f"daemon failed to start; see {logs / 'daemon.log'}", file=sys.stderr)
+    return 1
+
+
+# ------------------------------------------------------------------ index
+
+
+def cmd_index(a: argparse.Namespace, root: Path) -> int:
+    client = None if a.local else DaemonClient.from_root(root)
+    if client is None:
+        t0 = time.time()
+        params: dict[str, Any] = {"vod": str(Path(a.vod).resolve())}
+        if a.transcript:
+            params["transcript_path"] = str(Path(a.transcript).resolve())
+
+        def progress(stage: str, frac: float, eta: float | None) -> None:
+            print(f"\r{time.time() - t0:7.1f}s  {frac * 100:5.1f}%  {stage:<20}", end="", flush=True)
+
+        result = run_index(params, progress, root=root / "index")
+        print()
+        print(json.dumps(result, indent=2))
+        return 0
+    with client:
+        job = client.call("index.submit", {"vod": str(Path(a.vod).resolve()), "transcript": a.transcript})
+        print(f"submitted {job['id']}")
+        if a.no_wait:
+            return 0
+        return _watch(client, str(job["id"]))
+
+
+def _watch(client: DaemonClient, job_id: str) -> int:
+    job = client.call("jobs.get", {"id": job_id})
+    while job["state"] in ("queued", "running"):
+        for ev in client.events(timeout=None):
+            if ev["job_id"] != job_id:
+                continue
+            if ev["type"] == "progress":
+                d = ev["data"]
+                print(f"\r{d['progress'] * 100:5.1f}%  {d['stage']:<24}", end="", flush=True)
+            if ev["type"] in ("done", "failed", "cancelled"):
+                break
+        job = client.call("jobs.get", {"id": job_id})
+    print()
+    print(json.dumps({k: job[k] for k in ("id", "state", "error", "result")}, indent=2, default=str))
+    return 0 if job["state"] == "done" else 1
+
+
+# ------------------------------------------------------------------ jobs
+
+
+def cmd_jobs(a: argparse.Namespace, root: Path) -> int:
+    engine = Engine(root)
+    if a.action == "cancel":
+        job = engine.queue.cancel(a.id)
+        print(f"{job.id} {job.state}{' (cancel requested)' if job.cancel_requested else ''}")
+        return 0
+    states = None if a.all else [s for s in ("queued", "running")]
+    from .jobs import JobState
+
+    jobs = engine.queue.list(states=[JobState(s) for s in states] if states else None, limit=a.limit)
+    if not jobs:
+        print("no jobs" if a.all else "no active jobs (use --all for history)")
+    for j in jobs:
+        when = time.strftime("%m-%d %H:%M", time.localtime(j.created_at))
+        target = Path(str(j.params.get("vod", ""))).name
+        print(f"{j.id}  {when}  {j.kind:<6} {j.state:<9} {j.progress * 100:5.1f}%  {j.stage or '':<22} {target}")
+        if j.error:
+            print(f"    error: {j.error}")
+    return 0
+
+
+# ------------------------------------------------------------------ find
+
+
+def cmd_find(a: argparse.Namespace, root: Path) -> int:
+    engine = Engine(root)
+    res = engine.find(a.vod, k=a.k, query=a.query)
+    if a.json:
+        _print(res, True)
+        return 0
+    if a.query:
+        for h in res["hits"]:
+            print(f"{_fmt_s(h['t'])}  {h['text']}")
+        return 0
+    for c in res["candidates"]:
+        sig = " ".join(f"{k}={v:g}" for k, v in c["signals"].items() if v)
+        span = f"{_fmt_s(c['start'])}-{_fmt_s(c['end'])} ({c['end'] - c['start']:.0f}s)"
+        print(f"#{c['rank']:>2} {span} score={c['score']:.1f}")
+        print(f"     {sig}  cues={','.join(c['cues']) or '-'}")
+        print(f"     {c['snippet'][:160]}")
+    return 0
+
+
+# ------------------------------------------------------------------ build
+
+
+def cmd_build(a: argparse.Namespace, root: Path) -> int:
+    from .build import build
+
+    engine = Engine(root)
+    window = None
+    if a.window:
+        s, e = (float(x) for x in a.window.split("-", 1))
+        window = (s, e)
+    results = build(
+        engine.view(a.vod),
+        presets=a.preset or ["shorts_9x16"],
+        window=window,
+        candidate=a.candidate,
+        use_ai=a.ai,
+        edits_root=root / "edits",
+        renders_root=Path(a.out) if a.out else root / "renders",
+        job=a.job,
+        render=not a.no_render,
+    )
+    for r in results:
+        print(
+            json.dumps(
+                {
+                    "deliverable": r.deliverable,
+                    "ir": str(r.ir_path),
+                    "video": str(r.video),
+                    "window": r.window,
+                    **r.summary,
+                },
+                indent=2,
+                default=str,
+            )
+        )
+    return 0
+
+
+# ------------------------------------------------------------------ main
+
+
+def main(argv: list[str] | None = None) -> int:
+    root = data_root()
+    ap = argparse.ArgumentParser(prog="ca", description="content-automator engine CLI")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    d = sub.add_parser("daemon", help="start/stop/status the engine daemon")
+    d.add_argument("action", choices=["start", "stop", "status"])
+
+    i = sub.add_parser("index", help="index a VOD (proxy, transcript, audio, shots, vision, layout)")
+    i.add_argument("vod")
+    i.add_argument("--transcript")
+    i.add_argument("--local", action="store_true", help="run in this process even if the daemon is up")
+    i.add_argument("--no-wait", action="store_true")
+
+    j = sub.add_parser("jobs", help="list or cancel jobs")
+    j.add_argument("action", nargs="?", choices=["list", "cancel"], default="list")
+    j.add_argument("id", nargs="?")
+    j.add_argument("--all", action="store_true")
+    j.add_argument("--limit", type=int, default=30)
+
+    f = sub.add_parser("find", help="Tier 0 clip candidates, or search the transcript")
+    f.add_argument("vod", help="VOD path or index hash")
+    f.add_argument("-k", type=int, default=15)
+    f.add_argument("--query")
+    f.add_argument("--json", action="store_true")
+
+    b = sub.add_parser("build", help="build and render shorts from a window or a found candidate")
+    b.add_argument("vod", help="VOD path or index hash")
+    g = b.add_mutually_exclusive_group(required=True)
+    g.add_argument("--candidate", type=int, help="rank from `ca find` (1 = best)")
+    g.add_argument("--window", help="START-END in seconds, e.g. 1210.5-1248")
+    b.add_argument("--preset", action="append", help="style pack slug or folder (repeatable)")
+    b.add_argument("--ai", action="store_true", help="let the on-device model pick boundaries/title (Tier 1)")
+    b.add_argument("--job")
+    b.add_argument("--no-render", action="store_true")
+    b.add_argument("--out", help="renders folder (default: data dir/renders)")
+
+    a = ap.parse_args(argv)
+    if a.cmd == "daemon":
+        return cmd_daemon(a, root)
+    if a.cmd == "index":
+        return cmd_index(a, root)
+    if a.cmd == "jobs":
+        if a.action == "cancel" and not a.id:
+            ap.error("jobs cancel needs a job id")
+        return cmd_jobs(a, root)
+    if a.cmd == "find":
+        return cmd_find(a, root)
+    if a.cmd == "build":
+        return cmd_build(a, root)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

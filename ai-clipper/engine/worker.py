@@ -1,0 +1,105 @@
+"""Single-process worker loop for engine jobs."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import uuid
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from .jobs import InvalidTransition, Job, JobQueue
+
+LOGGER = logging.getLogger("engine.worker")
+
+
+class Cancelled(Exception):
+    """Raised by a handler when its job has been cancelled."""
+
+
+class JobContext:
+    """Handler access to job progress and cancellation."""
+
+    def __init__(self, queue: JobQueue, job: Job, worker: str) -> None:
+        self.job = job
+        self._queue = queue
+        self._worker = worker
+
+    def progress(self, stage: str, progress: float, eta_s: float | None = None) -> None:
+        self._queue.progress(self.job.id, stage=stage, progress=progress, eta_s=eta_s)
+        self._queue.heartbeat(self.job.id, self._worker)
+        self.check_cancelled()
+
+    def check_cancelled(self) -> None:
+        if self._queue.get(self.job.id).cancel_requested:
+            raise Cancelled()
+
+
+Handler = Callable[[JobContext], dict[str, Any]]
+
+
+class Worker:
+    """Run registered job handlers one at a time."""
+
+    def __init__(
+        self,
+        queue: JobQueue,
+        handlers: Mapping[str, Handler],
+        *,
+        name: str | None = None,
+        heartbeat_s: float = 5.0,
+        stale_after_s: float = 60.0,
+    ) -> None:
+        self.queue = queue
+        self.handlers = handlers
+        self.name = name or f"worker_{uuid.uuid4().hex[:12]}"
+        self.heartbeat_s = heartbeat_s
+        self.stale_after_s = stale_after_s
+
+    def run_once(self) -> Job | None:
+        self.queue.requeue_stale(older_than_s=self.stale_after_s)
+        job = self.queue.claim_next(self.name, self.handlers.keys())
+        if job is None:
+            return None
+        handler = self.handlers[job.kind]
+        stop_heartbeat = threading.Event()
+        heartbeat_thread = threading.Thread(
+            target=self._heartbeat_loop,
+            args=(job.id, stop_heartbeat),
+            name=f"{self.name}-heartbeat",
+            daemon=True,
+        )
+        heartbeat_thread.start()
+        context = JobContext(self.queue, job, self.name)
+        try:
+            try:
+                result = handler(context)
+                context.check_cancelled()
+                return self.queue.complete(job.id, result)
+            except Cancelled:
+                return self.queue.finish_cancelled(job.id)
+            except Exception as error:
+                LOGGER.exception("job %s failed", job.id)
+                return self.queue.fail(job.id, f"{type(error).__name__}: {error}")
+        except InvalidTransition:
+            # A cancel landed between the handler finishing and the state write: cancel wins.
+            if self.queue.get(job.id).cancel_requested:
+                return self.queue.finish_cancelled(job.id)
+            raise
+        finally:
+            stop_heartbeat.set()
+            heartbeat_thread.join()
+
+    def _heartbeat_loop(self, job_id: str, stop: threading.Event) -> None:
+        while not stop.wait(self.heartbeat_s):
+            try:
+                self.queue.heartbeat(job_id, self.name)
+            except Exception:
+                LOGGER.exception("heartbeat failed for job %s", job_id)
+                return
+
+    def run_forever(self, *, poll_s: float = 0.5, stop: threading.Event | None = None) -> None:
+        stop_event = stop or threading.Event()
+        while not stop_event.is_set():
+            if self.run_once() is None:
+                stop_event.wait(poll_s)

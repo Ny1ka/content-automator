@@ -1,0 +1,174 @@
+"""Tier 0 clip finding (§7.4 steps 1-2): score windows from free signals, NMS, top-K candidates.
+
+No model calls. Phase 3 adds chat/viewer-clip signals and the per-candidate model call. Weights are
+starting values, not tuned: Phase 3 M3.5 tunes them against `eval/expected/`.
+"""
+
+# numpy's overloaded stubs report Unknown members under strict mode.
+# pyright: reportUnknownMemberType=false
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+import numpy as np
+import numpy.typing as npt
+
+from index.cues import CUE_PHRASES, norm
+from index.view import IndexView
+
+F64 = npt.NDArray[np.float64]
+
+DEFAULT_WEIGHTS: dict[str, float] = {"loud": 1.0, "spike": 1.5, "cue": 1.0, "speech": 0.4, "cuts": 0.3}
+
+
+@dataclass(frozen=True)
+class Candidate:
+    rank: int
+    start: float
+    end: float
+    score: float
+    signals: dict[str, float]
+    cues: list[str]
+    snippet: str
+    reason: str = ""
+    extra: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())
+
+    def to_json(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _z(x: F64) -> F64:
+    sd = float(x.std())
+    return (x - float(x.mean())) / sd if sd > 1e-9 else np.zeros_like(x)
+
+
+def per_second_signals(view: IndexView) -> tuple[dict[str, F64], dict[int, list[str]]]:
+    n = max(1, int(np.ceil(view.duration)))
+    sig: dict[str, F64] = {k: np.zeros(n) for k in DEFAULT_WEIGHTS}
+    cue_hits: dict[int, list[str]] = {}
+    if view.has("loudness_m.npy"):
+        lm = view.loudness.astype(np.float64)
+        if len(lm):
+            # LU above a 30 s rolling median, max per second
+            from index.stages import rolling_median
+
+            base = rolling_median(lm.astype(np.float32), 300).astype(np.float64)
+            above = np.clip(lm - base, 0, None)
+            m = min(n, len(above) // 10)
+            sig["loud"][:m] = above[: m * 10].reshape(m, 10).max(axis=1)
+        for e in view.audio_events:
+            a, b = int(e["start"]), int(np.ceil(e["end"]))
+            sig["spike"][a : min(n, b + 1)] += float(e["delta_lu"]) / 10.0
+    words = view.words if view.has("transcript.json") else []
+    for w in words:
+        s = min(n - 1, int(w.start))
+        sig["speech"][s] += 1.0
+    # cue phrases over a sliding 4-word window
+    texts = [norm(w.text) for w in words]
+    for i, w in enumerate(words):
+        window = " ".join(texts[i : i + 4])
+        for phrase, wt in CUE_PHRASES.items():
+            if window.startswith(phrase + " ") or window == phrase:
+                s = min(n - 1, int(w.start))
+                sig["cue"][s] += wt
+                cue_hits.setdefault(s, []).append(phrase)
+    if view.has("shots.json"):
+        for a, _ in view.shots[1:]:
+            sig["cuts"][min(n - 1, int(a))] += 1.0
+    return sig, cue_hits
+
+
+def find_candidates(
+    view: IndexView,
+    *,
+    k: int = 15,
+    window_s: int = 30,
+    min_len: float = 15.0,
+    max_len: float = 60.0,
+    weights: dict[str, float] | None = None,
+) -> list[Candidate]:
+    w = {**DEFAULT_WEIGHTS, **(weights or {})}
+    sig, cue_hits = per_second_signals(view)
+    n = len(next(iter(sig.values())))
+    total = np.zeros(n)
+    for name, series in sig.items():
+        total += w.get(name, 0.0) * _z(series)
+    kernel = np.ones(window_s)
+    win = np.convolve(total, kernel, mode="valid") if n >= window_s else np.array([total.sum()])
+    order = np.argsort(-win)
+    taken: list[tuple[int, int]] = []
+    picks: list[int] = []
+    for idx in order.tolist():
+        a, b = int(idx), int(idx) + window_s
+        if any(a < tb and ta < b for ta, tb in taken):
+            continue
+        taken.append((a - window_s // 2, b + window_s // 2))  # keep candidates apart
+        picks.append(a)
+        if len(picks) >= k:
+            break
+    segs = _sentence_bounds(view)
+    out: list[Candidate] = []
+    for rank, a in enumerate(picks, start=1):
+        start, end = _snap(float(a), float(a + window_s), segs, min_len, max_len, view.duration)
+        sl = slice(int(start), int(np.ceil(end)))
+        signals = {name: round(float(series[sl].sum()), 2) for name, series in sig.items()}
+        cues = sorted({c for s in range(int(start), int(np.ceil(end))) for c in cue_hits.get(s, [])})
+        snippet = " ".join(x.text for x in view.words_between(start, end))[:400] if view.has("transcript.json") else ""
+        top = max(signals, key=lambda key: w.get(key, 0) * signals[key]) if signals else ""
+        out.append(
+            Candidate(
+                rank=rank,
+                start=round(start, 2),
+                end=round(end, 2),
+                score=round(float(win[a]), 3),
+                signals=signals,
+                cues=cues,
+                snippet=snippet,
+                reason=f"strongest signal: {top}",
+            )
+        )
+    return out
+
+
+def _sentence_bounds(view: IndexView) -> list[tuple[float, float]]:
+    if not view.has("transcript.json"):
+        return []
+    raw = view.read_json("transcript.json")["segments"]
+    return [(float(s[0]), float(s[1])) for s in raw]
+
+
+def _snap(
+    start: float, end: float, segs: list[tuple[float, float]], min_len: float, max_len: float, dur: float
+) -> tuple[float, float]:
+    """Extend to transcript segment edges so clips don't start or end mid-sentence, within length limits."""
+    for a, b in segs:
+        if a <= start < b and end - a <= max_len:
+            start = a
+        if a < end <= b and b - start <= max_len:
+            end = b
+    if end - start < min_len:
+        pad = (min_len - (end - start)) / 2
+        start, end = start - pad, end + pad
+    start = max(0.0, start)
+    end = min(dur, max(end, start + 1.0))
+    return start, end
+
+
+def search_transcript(view: IndexView, query: str, *, context_s: float = 8.0, limit: int = 20) -> list[dict[str, Any]]:
+    """Case-insensitive phrase search over the transcript with a little context."""
+    q = norm(query).split()
+    if not q:
+        return []
+    words = view.words
+    texts = [norm(w.text) for w in words]
+    hits: list[dict[str, Any]] = []
+    for i in range(len(words) - len(q) + 1):
+        if texts[i : i + len(q)] == q:
+            t = words[i].start
+            ctx = " ".join(w.text for w in view.words_between(t - context_s / 2, t + context_s))
+            hits.append({"t": round(t, 2), "text": ctx})
+            if len(hits) >= limit:
+                break
+    return hits
