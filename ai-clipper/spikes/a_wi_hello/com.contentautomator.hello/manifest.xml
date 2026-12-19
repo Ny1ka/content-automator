@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BlackmagicDesign>
+    <Plugin>
+        <Id>com.contentautomator.hello</Id>
+        <Name>Content Automator (spike)</Name>
+        <Version>0.0.1</Version>
+        <Description>Phase 0 spike: Workflow Integration hello world</Description>
+        <FilePath>main.js</FilePath>
+    </Plugin>
+</BlackmagicDesign>

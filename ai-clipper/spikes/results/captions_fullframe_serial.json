@@ -1,0 +1,21 @@
+{
+  "cards": 40,
+  "canvas": "1080x1920",
+  "jobs": 1,
+  "wall_s": 48.51,
+  "per_card_s": {
+    "median": 1.172,
+    "max": 1.697
+  },
+  "total_s": 48.4,
+  "avg_mb": 7.46,
+  "probe": {
+    "codec_name": "prores",
+    "profile": "4444",
+    "width": 1080,
+    "height": 1920,
+    "pix_fmt": "yuva444p12le",
+    "r_frame_rate": "60/1",
+    "nb_frames": "72"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "segment_s": 3.0,
+  "h264_videotoolbox_s": 1.125,
+  "prores422_s": 0.745,
+  "bar_width_px": {
+    "t=0.0": 320,
+    "t=0.1": 348,
+    "t=0.25": 400,
+    "t=1.5": 400,
+    "t=2.9": 353
+  },
+  "bar_width_px_source": 320,
+  "realtime_factor_vt": 2.7
+}

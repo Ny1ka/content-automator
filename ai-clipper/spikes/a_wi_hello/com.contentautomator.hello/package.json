@@ -1,0 +1,7 @@
+{
+  "name": "content-automator-wi-hello",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Spike (a): Workflow Integration hello world",
+  "main": "main.js"
+}
