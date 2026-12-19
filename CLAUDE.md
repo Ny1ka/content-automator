@@ -1,0 +1,77 @@
+# CLAUDE.md: content-automator
+
+An on-device stream-VOD editor that builds edits in DaVinci Resolve Studio (macOS, Apple Silicon).
+The spec and single source of truth is **`docs/MASTER_PROMPT.md`**. Read it before starting any phase.
+Decisions are recorded in `docs/adr/`. The audit of the pre-v2 code is in `docs/AUDIT.md`.
+
+## Layout
+
+- `ai-clipper/`: the Python engine (uv project; run every Python command from here).
+  - Legacy layers (keep working, evolve; don't rewrite): `transcription/`, `analysis/` (cloud Tier 3),
+    `cutting/` (`keep_ranges.py` = Pass 1), `execution/` (backends + `resolve_scripts/`), `cli/`, `eval/`.
+  - v2 packages land as top-level dirs here: `edit_ir/`, `ai/`, `index/`, `passes/`, `compile/`,
+    `resolve_api/`, `engine/`, `styles/`, `polish/`. Each one gets added to pyright's `include`.
+  - `tests/`: pytest. `spikes/`: throwaway probes, one ADR each.
+- `design/system/`: the UI design system (**read-only**; propose changes in `design/proposals/`).
+- `panel/` (Phase 2): the Resolve Workflow Integration plugin (React + TS, pnpm).
+- `docs/`: master prompt, audit, ADRs.
+
+## Commands (from `ai-clipper/`)
+
+```sh
+uv sync                                   # install (dev group included)
+uv run pytest -q                          # unit tests (network blocked by default)
+uv run pytest -q -m integration           # needs working ffmpeg; downloads whisper tiny/small
+uv run ruff check . && uv run ruff format --check .
+uv run pyright                            # strict on v2 packages + tests
+uv run pre-commit install                 # once per clone; hooks mirror CI
+```
+
+Legacy CLIs still run as modules, e.g. `uv run python -m cli.transcribe_cli <vod>`.
+
+## Conventions
+
+- Conventional Commits (`feat(index): …`). One concern per commit. Commit at each milestone and push the
+  phase branch `phase-N/<name>` (Nyika asked for pushes at milestones). Merge to `main` only at an
+  approved checkpoint. Never commit with failing tests.
+- Pytest markers: `integration` (ffmpeg/models), `resolve` (Resolve open), `network` (opt out of the
+  socket block). CI runs only the rest.
+- Ask Nyika before: a dependency > 50 MB or any PyTorch, a new model, a new network call, an IR major
+  version bump, deleting existing functionality, or changing tuned constants in `keep_ranges.py` /
+  `silence.py`.
+- Default config makes **zero** network AI calls. Cloud backends are opt-in Tier 3 only.
+- Prompts are versioned files (`config/prompts/*_vN.md`). Never edit one after an eval used it.
+- Time in the IR is rational frames. Never accumulate float seconds.
+- Only `resolve_api/` imports the Resolve scripting module. Check every return value (`False`/`None` mean
+  failure). Features check `capabilities.json`, not version strings.
+- Structured JSONL logs, not `print`, in new code. Tuned constants live in one module, with the eval that
+  justified each one.
+
+## Gotchas
+
+- **ffmpeg on this Mac is broken** (it links `libx265.216` but x265 4.3 is linked). Fix with
+  `brew upgrade ffmpeg`. Until then, prefix commands with
+  `DYLD_LIBRARY_PATH=/opt/homebrew/Cellar/x265/4.2/lib`.
+- `av` is pinned to 18.0.0: faster-whisper 1.2.1 breaks on PyAV 19.
+- Resolve scripts in `execution/resolve_scripts/` run only from Resolve's Workspace › Scripts menu (they
+  use the injected `bmd` global).
+- Resolve installed here is 21.0.3. The spec targets Studio 21.1+ (see ADR 0002).
+- Xcode SDK is 14.5: Swift code importing `FoundationModels` won't compile until Xcode 26.
+
+## Design system (UI work)
+
+- Lives in `design/system/`: `README.md` (principles, content rules), `tokens.json` (source of truth; dark
+  and light themes, type, spacing, radius, timing), `tokens.css`, `components/<Comp>/README.md` +
+  `preview.html`, a reference React `bundle.js` on `window.CA`, `index.d.ts`, and screen mockups
+  `ScreenJobs/Clips/Presets/Polish`.
+- **Port, don't import:** `panel/src/ui/<Component>.tsx` re-implements each component with the same name,
+  props, `ca-` class names and CSS variables, plus vitest tests. The panel's `tokens.css` is generated from
+  `tokens.json` at build time.
+- **Token guard:** a test fails if any panel `.tsx`/`.css` contains a raw hex color or a token-valued pixel
+  size. Use the CSS variable.
+- Resolve panel is always `data-theme="dark"`. It must work at 360px and cap content at 560px. Use sentence
+  case and verb-first buttons. Use Resolve's vocabulary. Status is never shown by color alone. All motion
+  stops under Reduce Motion.
+- A screen with no mockup (Settings, first-run, Learn Style, Segments) gets a static HTML mockup for Nyika
+  first. A missing component gets a proposal in `design/proposals/<Name>.md`.
+- Prototype stage: Nyika asked to keep logo/branding effort minimal until the core works.
