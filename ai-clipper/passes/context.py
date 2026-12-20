@@ -22,6 +22,9 @@ class PassContext:
     style: StylePack
     style_dir: Path
     window: tuple[float, float]  # source seconds
+    hook: str | None = None  # the hook line the clip label picked (pass 2's cold open)
+    kind: str | None = None  # clip type (funny, crazy…) or segment activity (gameplay…): music mood
+    library: Path | None = None  # the user's media library (pass 8 reads `music/` under it)
 
     @property
     def vod(self) -> dict[str, object]:

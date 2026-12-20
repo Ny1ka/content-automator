@@ -13,19 +13,24 @@ from .captions import captions
 from .context import SOURCE_ID, PassContext
 from .finish import color_loudness
 from .layout import layout
+from .music import music
 from .sfx import sfx
+from .structure import structure
 from .trim import trim
 from .zoom import zoom
 
 Pass = Callable[[EditIR, PassContext], EditIR]
-PHASE1_PASSES: tuple[tuple[str, Pass], ...] = (
+PASSES: tuple[tuple[str, Pass], ...] = (
     ("trim", trim),
+    ("structure", structure),
     ("layout", layout),
     ("zoom", zoom),
     ("captions", captions),
     ("sfx", sfx),
+    ("music", music),
     ("color_loudness", color_loudness),
 )
+PHASE1_PASSES = PASSES  # the old name; Phase 3 added structure (2) and music (8)
 
 
 def empty_ir(ctx: PassContext, *, job: str, deliverable: str, version: int = 1) -> EditIR:
@@ -64,9 +69,12 @@ def build_short(
     job: str,
     deliverable: str,
     version: int = 1,
+    hook: str | None = None,
+    kind: str | None = None,
+    library: Path | None = None,
 ) -> EditIR:
-    ctx = PassContext(view=view, style=style, style_dir=style_dir, window=window)
+    ctx = PassContext(view=view, style=style, style_dir=style_dir, window=window, hook=hook, kind=kind, library=library)
     ir = empty_ir(ctx, job=job, deliverable=deliverable, version=version)
-    for _, fn in PHASE1_PASSES:
+    for _, fn in PASSES:
         ir = fn(ir, ctx)
     return ir

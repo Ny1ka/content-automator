@@ -23,7 +23,7 @@ class FormatSpec(_M):
     width: int
     height: int
     fps: int = 60
-    layout: Literal["facecam_top", "center_crop", "square_pip"] = "facecam_top"
+    layout: Literal["facecam_top", "center_crop", "square_pip", "full"] = "facecam_top"
     facecam_share: float = Field(default=0.38, gt=0, lt=1)  # facecam_top: share of the height for the cam
     min_len_s: float = 15.0
     max_len_s: float = 60.0
@@ -81,6 +81,38 @@ class AudioSpec(_M):
     true_peak_db: float = -1.0
 
 
+class StructureSpec(_M):
+    """Pass 2. Shorts can open on the hook line; long-form drops stretches the segment labels mark."""
+
+    hook_first: bool = False  # a cold open: the hook line plays first, then the clip from its start
+    hook_max_s: float = 4.0
+    drop_activities: list[Literal["break", "setup", "other"]] = []  # segment activities cut from long-form
+    min_drop_s: float = 20.0  # don't cut stretches shorter than this
+
+
+class MusicSpec(_M):
+    """Pass 8. Tracks come from the user's library `music/` folder, chosen by mood."""
+
+    enabled: bool = False
+    mood_by_type: dict[str, list[str]] = {
+        "funny": ["funny", "upbeat"],
+        "crazy": ["hype", "epic"],
+        "cool": ["epic", "hype"],
+        "wholesome": ["chill", "happy"],
+        "informational": ["chill"],
+        "trend_edit": ["hype"],
+        "gameplay": ["upbeat", "chill"],
+        "just_chatting": ["chill"],
+        "reacting": ["chill", "upbeat"],
+    }
+    gain_db: float = Field(default=-20.0, le=0)
+    duck_db: float = Field(default=-10.0, le=0)
+    fade_in_s: float = 1.0
+    fade_out_s: float = 2.0
+    beat_sync: bool = False
+    max_shift_frames: int = Field(default=4, ge=0, le=12)
+
+
 class StylePack(_M):
     schema_version: Literal["1.0"] = STYLE_SCHEMA_VERSION
     slug: str
@@ -92,6 +124,8 @@ class StylePack(_M):
     sfx: SfxSpec = SfxSpec()
     color: ColorSpec = ColorSpec()
     audio: AudioSpec = AudioSpec()
+    structure: StructureSpec = StructureSpec()
+    music: MusicSpec = MusicSpec()
 
 
 def load_pack(slug_or_path: str | Path) -> tuple[StylePack, Path]:

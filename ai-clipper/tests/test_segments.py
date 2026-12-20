@@ -1,0 +1,96 @@
+"""M3.4 Segments mode: detected activities, Twitch markers, pasted timestamps and search by description."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from engine.panel_api import validate_build
+from engine.segments import detected, find, from_markers, from_timestamps, list_segments, parse_clock
+from index.view import IndexView
+
+from .test_passes import make_index
+
+DUR = 3600.0
+
+
+def _view(tmp_path: Path) -> IndexView:
+    view = make_index(tmp_path, tmp_path / "vod.mp4", dur=DUR)
+    ctx = view.dir / "context"
+    ctx.mkdir()
+    segs = [
+        {"id": 0, "start": 0, "end": 300, "activity": "setup", "game": "", "title": "Getting the stream ready"},
+        {"id": 1, "start": 300, "end": 1500, "activity": "gameplay", "game": "Valorant", "title": "Ranked games"},
+        {"id": 2, "start": 1500, "end": 2100, "activity": "gameplay", "game": "Valorant", "title": "Clutch rounds"},
+        {"id": 3, "start": 2100, "end": 3600, "activity": "just_chatting", "game": "", "title": "Internship talk"},
+    ]
+    acts = [
+        {"activity": "setup", "game": "", "start": 0, "end": 300, "segments": [0]},
+        {"activity": "gameplay", "game": "Valorant", "start": 300, "end": 2100, "segments": [1, 2]},
+        {"activity": "just_chatting", "game": "", "start": 2100, "end": 3600, "segments": [3]},
+    ]
+    (ctx / "segments.json").write_text(json.dumps({"segments": segs, "activities": acts}))
+    rows: list[dict[str, Any]] = []
+    for i in range(int(DUR // 20)):
+        t = i * 20.0
+        text = "so yeah anyway what do you think"
+        if 2400 <= t < 2520:
+            text = "the riot internship interview was about systems design and the internship offer"
+        elif 900 <= t < 960:
+            text = "that ace on haven was insane"
+        rows.append({"start": t, "end": t + 20, "text": text, **({"ocr": ["HAVEN"]} if 900 <= t < 960 else {})})
+    (ctx / "timeline.json").write_text(json.dumps({"windows": rows, "duration": DUR}))
+    return view
+
+
+def test_parse_clock_and_timestamps() -> None:
+    assert parse_clock("1:02:03") == 3723 and parse_clock("2:17") == 137
+    text = "Chapters\n0:00 Intro\n[12:30] - Ranked with friends\n1:05:12 R6 siege\n  45:00: Chatting\n2:00:00 too late"
+    segs = from_timestamps(text, DUR)
+    starts = [s["start"] for s in segs]
+    assert starts == [0, 750, 2700]  # 1:05:12 and 2:00:00 are past the end of the hour-long VOD
+    assert segs[-1]["end"] == DUR and segs[0]["end"] == 750
+    assert [s["title"] for s in segs] == ["Intro", "Ranked with friends", "Chatting"]
+    with pytest.raises(ValueError):
+        from_timestamps("no times here", DUR)
+
+
+def test_detected_and_markers(tmp_path: Path) -> None:
+    view = _view(tmp_path)
+    d = detected(view)
+    assert [(s["start"], s["end"], s["activity"], s["title"]) for s in d] == [
+        (0, 300, "setup", "Getting the stream ready"),
+        (300, 2100, "gameplay", "Valorant"),
+        (2100, 3600, "just_chatting", "Internship talk"),
+    ]
+    assert from_markers(view) == []
+    (view.dir / "twitch.json").write_text(
+        json.dumps({"markers": [{"t": 1200, "text": "ace"}, {"t": 30, "text": ""}, {"t": 1230, "text": "x"}]})
+    )
+    m = from_markers(view)
+    assert [(s["start"], s["end"], s["title"]) for s in m] == [(30, 1200, "From marker 1"), (1230, DUR, "x")]
+
+
+def test_find_by_description_grows_to_the_segment(tmp_path: Path) -> None:
+    view = _view(tmp_path)
+    hits = find(view, "the part where we talk about the Riot internship")
+    assert hits[0]["start"] == 2100 and hits[0]["end"] == 3600 and hits[0]["title"] == "Internship talk"
+    assert 2400 <= hits[0]["hit"] < 2520
+    ace = find(view, "ace on Haven")[0]
+    assert (ace["start"], ace["end"]) == (300, 1500)
+    assert find(view, "basketball tournament") == []
+    with pytest.raises(ValueError):
+        find(view, "the a an")
+    with pytest.raises(ValueError):
+        list_segments(view, "magic")
+
+
+def test_build_accepts_longform_title_and_kind() -> None:
+    p = {"vod": "x", "window": [300, 2100], "presets": ["longform_16x9"], "title": " Valorant ", "kind": "gameplay"}
+    out = validate_build(p)
+    assert out["title"] == "Valorant" and out["kind"] == "gameplay" and out["presets"] == ["longform_16x9"]
+    with pytest.raises(ValueError):
+        validate_build({**p, "kind": "../x"})

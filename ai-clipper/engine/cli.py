@@ -204,8 +204,25 @@ def _renders_folder(root: Path) -> Path:
     return Settings(root).folder("renders")
 
 
+def cmd_segments(a: argparse.Namespace, root: Path) -> int:
+    from .segments import list_segments
+
+    text = a.text or ""
+    if a.source == "timestamps" and a.file:
+        text = Path(a.file).read_text()
+    segs = list_segments(Engine(root).view(a.vod), a.source, text)
+    if a.json:
+        print(json.dumps(segs, indent=2))
+        return 0
+    for sg in segs:
+        dur = (sg["end"] - sg["start"]) / 60
+        print(f"  {_fmt_s(sg['start'])}-{_fmt_s(sg['end'])} {dur:5.1f} min  {sg['activity'] or '-':<13} {sg['title']}")
+    return 0
+
+
 def cmd_build(a: argparse.Namespace, root: Path) -> int:
     from .build import build
+    from .settings import Settings
 
     engine = Engine(root)
     window = None
@@ -225,6 +242,9 @@ def cmd_build(a: argparse.Namespace, root: Path) -> int:
         resolve=a.resolve,
         resolve_project=a.resolve_project,
         render_with=a.render_with,
+        label={"title": a.title} if a.title else None,
+        kind=a.kind,
+        library=Path(a.library) if a.library else Settings(root).folder("library"),
     )
     for r in results:
         print(
@@ -334,6 +354,16 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--resolve", action="store_true", help="also build the timeline in DaVinci Resolve")
     b.add_argument("--resolve-project", help="Resolve project to build in (loaded or created; default: the open one)")
     b.add_argument("--render-with", choices=["ffmpeg", "resolve"], default="ffmpeg")
+    b.add_argument("--title", help="deliverable title (long-form segments)")
+    b.add_argument("--kind", help="clip type or segment activity; picks the music mood")
+    b.add_argument("--library", help="media library folder (default: the Library folder in Settings)")
+
+    sg = sub.add_parser("segments", help="long-form segments: detected, markers, timestamps, or find by description")
+    sg.add_argument("vod", help="VOD path or index hash")
+    sg.add_argument("source", choices=["detected", "markers", "timestamps", "find"])
+    sg.add_argument("--text", help="the description (find) or chapter lines (timestamps)")
+    sg.add_argument("--file", help="read chapter lines from a file")
+    sg.add_argument("--json", action="store_true")
 
     a = ap.parse_args(argv)
     if a.cmd == "daemon":
@@ -350,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_detect(a, root)
     if a.cmd == "build":
         return cmd_build(a, root)
+    if a.cmd == "segments":
+        return cmd_segments(a, root)
     if a.cmd == "ai":
         return cmd_ai(a, root)
     if a.cmd == "caps":

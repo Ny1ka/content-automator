@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import subprocess
 import time
 from collections.abc import Callable, Sequence
@@ -27,9 +28,11 @@ from edit_ir import (
     Caption,
     Clip,
     Crop,
+    DuckParams,
     EditIR,
     Effect,
     LutParams,
+    Music,
     Placement,
     SaturationParams,
     Sfx,
@@ -286,6 +289,9 @@ def compile_resolve(
     sfx_items = sorted((i for i in ir.items if isinstance(i, Sfx)), key=lambda i: i.record.start)
     sfx_paths = sorted({s.asset for s in sfx_items})
     sfx_media = dict(zip(sfx_paths, pool.import_media(sfx_paths, bins["SFX"]), strict=True)) if sfx_paths else {}
+    beds = sorted((i for i in ir.items if isinstance(i, Music)), key=lambda i: i.record.start)
+    bed_paths = sorted({m.asset for m in beds})
+    bed_media = dict(zip(bed_paths, pool.import_media(bed_paths, bins["Music"]), strict=True)) if bed_paths else {}
 
     caps = sorted((i for i in ir.items if isinstance(i, Caption)), key=lambda c: c.record.start)
     cards_dir = work_dir / "cards"
@@ -415,6 +421,27 @@ def compile_resolve(
             if s.gain_db:
                 warnings.append(f"{s.id}: gain_db {s.gain_db} not applied (no audio level API)")
 
+    # music on A3 --------------------------------------------------------------------------------
+    if beds:
+        report("A3 music", 0.88)
+        bed_specs: list[AppendSpec] = []
+        for m in beds:
+            media = bed_media[m.asset]
+            mfps = Fraction(media.fps).limit_denominator(1001) if media.fps else fps
+            a = rescale(m.source_in, fps, mfps)
+            # never past the record end (that would lengthen the timeline); at most a source frame short,
+            # under the fade-out
+            b = math.floor(Fraction(m.source_in + m.record.duration) * mfps / fps)
+            b = max(a + 1, min(b, media.frames) if media.frames > 0 else b)
+            bed_specs.append(AppendSpec(media, a, b, 3, m.record.start, "audio"))
+        placed = pool.append(tl, bed_specs)
+        for m, item in zip(beds, placed, strict=True):
+            count += 1
+            entries.append(MapEntry(m.id, "music", "A3", (item.start, item.end), m.asset))
+        warnings.append(
+            f"music: gain {beds[0].gain_db} dB and fades not applied (no audio level API); lower A3 in the mixer"
+        )
+
     # effects ------------------------------------------------------------------------------------
     video_items = [i for t in (1, 2) for i in tl.items("video", t)]
     for e in (i for i in ir.items if isinstance(i, Effect)):
@@ -426,11 +453,13 @@ def compile_resolve(
             elif isinstance(p, LutParams):
                 for it in video_items:
                     it.set_lut(p.path)
+            elif isinstance(p, DuckParams):
+                warnings.append(f"{e.id}: ducking isn't scriptable in Resolve; use Fairlight's sidechain on A3")
             else:
                 warnings.append(f"{e.id}: effect {p.type} not compiled to Resolve yet")
         except ResolveCallFailed as err:
             warnings.append(f"{e.id}: {err}")
-    for other in (i for i in ir.items if i.kind in ("media", "music", "graphic")):
+    for other in (i for i in ir.items if i.kind in ("media", "graphic")):
         warnings.append(f"{other.id}: {other.kind} items are not compiled to Resolve yet")
     warnings.append(f"loudness: not normalized to {ir.loudness_lufs} LUFS in Resolve (FFmpeg render does it)")
 

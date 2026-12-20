@@ -1,5 +1,6 @@
 """Pass 3, layout/reframe: place the source into the output frame per the style's layout template.
 
+full (16:9 long-form): the whole source frame, cropped only when the aspect differs.
 facecam_top (9:16): facecam crop on top, the screen below; full-camera scenes are fitted with a blurred
 fill. square_pip (1:1): the screen fills the frame with the facecam as a PiP in its own corner.
 center_crop: a plain centered cover crop.
@@ -63,6 +64,12 @@ def layout(ir: EditIR, ctx: PassContext) -> EditIR:
             style=ctx.style.slug,
             inputs={"scene": kind, "facecam": list(fc) if fc else None},
         )
+        if fmt.layout == "full":
+            # long-form: the whole frame, whatever the scene; crop only if the aspect differs
+            same = abs(src_w / src_h - W / H) < 0.01
+            crop = None if same else cover_crop((0.0, 0.0, 1.0, 1.0), src_w, src_h, W / H)
+            out.append(it.model_copy(update={"crop": crop, "placement": Placement(), "provenance": prov}))
+            continue
         if kind == "full_cam":
             out.append(
                 it.model_copy(

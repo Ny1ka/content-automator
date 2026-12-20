@@ -33,7 +33,8 @@ DEFAULTS: dict[str, Any] = {
     "twitch": {"client_id": ""},  # the user's own Twitch app (dev.twitch.tv), public client
 }
 
-PRESETS = ("shorts_9x16", "shorts_1x1")  # styles/builtin
+PRESETS = ("shorts_9x16", "shorts_1x1")  # styles/builtin: the default preset for shorts
+BUILD_PRESETS = (*PRESETS, "longform_16x9")  # anything a build may use
 ENUMS: dict[str, tuple[str, ...]] = {"resource_mode": RESOURCE_MODES, "default_preset": PRESETS}
 
 

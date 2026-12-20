@@ -2,7 +2,12 @@
 
 One filtergraph: each V1 clip becomes a segment (its V2 layer composited on top, zooms applied to the
 zoomed layer with zoompan d=1, ADR 0004), segments are concatenated, then color effects, caption
-cards (Pillow PNGs, ADR 0005), SFX mixed over the source audio, and loudness normalization.
+cards (Pillow PNGs, ADR 0005), SFX mixed over the source audio, the music bed (A3, faded, ducked
+under the voice with a sidechain compressor), and loudness normalization.
+
+Long edits (more than `CHUNK_CLIPS` V1 clips, i.e. long-form) render in chunks cut where no item spans
+the boundary, without loudness normalization; the chunks are concatenated (video copied) and a last pass
+mixes the music and normalizes loudness once over the whole edit.
 """
 
 from __future__ import annotations
@@ -18,9 +23,13 @@ from pathlib import Path
 from edit_ir import (
     Caption,
     Clip,
+    DuckParams,
     EditIR,
     Effect,
+    Item,
     LutParams,
+    Music,
+    Range,
     SaturationParams,
     Sfx,
     Zoom,
@@ -29,6 +38,8 @@ from edit_ir import (
 )
 
 from .cards import render_card
+
+CHUNK_CLIPS = 40
 
 
 @dataclass
@@ -92,7 +103,7 @@ class _Graph:
         self.chains.append(chain)
 
 
-def compile_ffmpeg(
+def _render_graph(
     ir: EditIR,
     out: Path,
     *,
@@ -100,6 +111,7 @@ def compile_ffmpeg(
     video_bitrate: str = "12M",
     encoder: str = "h264_videotoolbox",
     dry_run: bool = False,
+    final_audio: bool = True,
 ) -> RenderResult:
     tl = ir.timeline
     fps, W, H = tl.fps, tl.width, tl.height  # noqa: N806
@@ -211,11 +223,13 @@ def compile_ffmpeg(
             f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,volume={_f(s.gain_db)}dB,adelay={ms}|{ms}[{lab}]"
         )
         amix.append(lab)
-    loud = f"loudnorm=I={_f(ir.loudness_lufs)}:TP=-1:LRA=11,aresample=48000"
+    loud = f"loudnorm=I={_f(ir.loudness_lufs)}:TP=-1:LRA=11,aresample=48000" if final_audio else "anull"
+    if final_audio:
+        amix = music_mix(g, ir, amix)
     if len(amix) > 1:
         g.add("".join(f"[{a}]" for a in amix) + f"amix=inputs={len(amix)}:normalize=0:duration=first,{loud}[aout]")
     else:
-        g.add(f"[acat]{loud}[aout]")
+        g.add(f"[{amix[0]}]{loud}[aout]")
     script = work_dir / "graph.txt"
     script.write_text(";\n".join(g.chains))
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -226,7 +240,10 @@ def compile_ffmpeg(
     cmd += ["-/filter_complex", str(script), "-map", "[vout]", "-map", "[aout]"]
     cmd += ["-c:v", encoder, "-b:v", video_bitrate, "-profile:v", "high", "-r", f"{fps.numerator}/{fps.denominator}"]
     cmd += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
-    cmd += ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)]
+    if final_audio:
+        cmd += ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)]
+    else:  # a chunk of a long edit: lossless audio, so the concatenation has no AAC priming gaps
+        cmd += ["-c:a", "pcm_s16le", str(tmp)]
     total = v1[-1].record.end
     if dry_run:
         return RenderResult(out, float(frames_to_seconds(total, fps)), total, 0.0, cmd)
@@ -239,6 +256,144 @@ def compile_ffmpeg(
     dt = time.perf_counter() - t0
     (work_dir / "render.json").write_text(json.dumps({"render_s": round(dt, 2), "frames": total}))
     return RenderResult(out, float(frames_to_seconds(total, fps)), total, round(dt, 2), cmd)
+
+
+def music_mix(g: _Graph, ir: EditIR, amix: list[str]) -> list[str]:
+    """Add the A3 music bed to the mix: trimmed, faded, at its gain, ducked under the voice (amix[0])."""
+    fps = ir.timeline.fps
+    beds = sorted((i for i in ir.items if isinstance(i, Music)), key=lambda m: m.record.start)
+    if not beds:
+        return amix
+    labs: list[str] = []
+    for m in beds:
+        idx = g.input("-i", m.asset)
+        lab = g.label("mus")
+        a = _f(frames_to_seconds(m.source_in, fps))
+        d = frames_to_seconds(m.record.duration, fps)
+        chain = f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=start={a}:duration={_f(d)}"
+        chain += ",asetpts=PTS-STARTPTS"
+        if m.fade.in_frames:
+            chain += f",afade=t=in:d={_f(frames_to_seconds(m.fade.in_frames, fps))}"
+        if m.fade.out_frames:
+            fo = frames_to_seconds(m.fade.out_frames, fps)
+            chain += f",afade=t=out:st={_f(max(Fraction(0), d - fo))}:d={_f(fo)}"
+        ms = int(round(float(frames_to_seconds(m.record.start, fps)) * 1000))
+        chain += f",volume={_f(m.gain_db)}dB,adelay={ms}|{ms}"
+        g.add(f"{chain}[{lab}]")
+        labs.append(lab)
+    bed = labs[0]
+    if len(labs) > 1:
+        bed = g.label("bed")
+        g.add("".join(f"[{x}]" for x in labs) + f"amix=inputs={len(labs)}:normalize=0:duration=longest[{bed}]")
+    duck = next((e.params for e in ir.items if isinstance(e, Effect) and isinstance(e.params, DuckParams)), None)
+    voice = amix[0]
+    if duck is not None:
+        v2, sc, ducked = g.label("voice"), g.label("sc"), g.label("duck")
+        ratio = max(2.0, min(20.0, -duck.depth_db))
+        g.add(f"[{voice}]asplit=2[{v2}][{sc}]")
+        g.add(
+            f"[{bed}][{sc}]sidechaincompress=threshold=0.02:ratio={_f(ratio)}:"
+            f"attack={duck.attack_ms}:release={duck.release_ms}[{ducked}]"
+        )
+        return [v2, *amix[1:], ducked]
+    return [*amix, bed]
+
+
+def _sub_ir(ir: EditIR, a: int, b: int, *, name: str) -> EditIR:
+    """Items in record [a, b) shifted to start at 0, without music (the final pass mixes it)."""
+    items: list[Item] = []
+    for it in ir.items:
+        if isinstance(it, Music) or (isinstance(it, Effect) and isinstance(it.params, DuckParams)):
+            continue
+        r = it.record
+        if isinstance(it, Effect) and r.start < b and a < r.end:  # range effects (color) apply per chunk
+            s, e = max(r.start, a), min(r.end, b)
+            items.append(it.model_copy(update={"record": Range(start=s - a, duration=e - s)}))
+        elif a <= r.start < b:
+            items.append(it.model_copy(update={"record": Range(start=r.start - a, duration=r.duration)}))
+    data = {k: getattr(ir, k) for k in type(ir).model_fields}
+    data["items"] = items
+    data["timeline"] = ir.timeline.model_copy(update={"name": name})
+    return EditIR.model_validate(data)
+
+
+def chunk_bounds(ir: EditIR, per: int = CHUNK_CLIPS) -> list[int]:
+    """Record frames to cut at: V1 clip boundaries every ~`per` clips where no other item spans the cut."""
+    v1 = sorted((i for i in ir.items if isinstance(i, Clip) and i.track == "V1"), key=lambda c: c.record.start)
+    spanning = [
+        i.record
+        for i in ir.items
+        if not (isinstance(i, Clip) and i.track == "V1") and not isinstance(i, Music | Effect)
+    ]
+    cuts: list[int] = []
+    k = per
+    while k < len(v1):
+        t = v1[k].record.start
+        if any(r.start < t < r.end for r in spanning):
+            k += 1  # try the next boundary
+            continue
+        cuts.append(t)
+        k += per
+    return cuts
+
+
+def compile_ffmpeg(
+    ir: EditIR,
+    out: Path,
+    *,
+    work_dir: Path,
+    video_bitrate: str = "12M",
+    encoder: str = "h264_videotoolbox",
+    dry_run: bool = False,
+    chunk_clips: int = CHUNK_CLIPS,
+) -> RenderResult:
+    v1 = [i for i in ir.items if isinstance(i, Clip) and i.track == "V1"]
+    cuts = chunk_bounds(ir, chunk_clips) if len(v1) > chunk_clips else []
+    if not cuts:
+        return _render_graph(ir, out, work_dir=work_dir, video_bitrate=video_bitrate, encoder=encoder, dry_run=dry_run)
+    t0 = time.perf_counter()
+    edges = [0, *cuts, ir.duration]
+    parts: list[Path] = []
+    for n, (a, b) in enumerate(zip(edges, edges[1:], strict=False)):
+        sub = _sub_ir(ir, a, b, name=f"{ir.timeline.name}_part{n:03d}")
+        part = work_dir / "parts" / f"part{n:03d}.mov"
+        _render_graph(
+            sub, part, work_dir=work_dir / "parts" / f"w{n:03d}", video_bitrate=video_bitrate, encoder=encoder,
+            dry_run=dry_run, final_audio=False,
+        )  # fmt: skip
+        parts.append(part)
+    listing = work_dir / "parts" / "concat.txt"
+    listing.parent.mkdir(parents=True, exist_ok=True)
+    listing.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts))
+    g = _Graph()
+    g.input("-f", "concat", "-safe", "0", "-i", str(listing))
+    mix = music_mix(g, ir, ["0:a"])
+    loud = f"loudnorm=I={_f(ir.loudness_lufs)}:TP=-1:LRA=11,aresample=48000"
+    if len(mix) > 1:
+        g.add("".join(f"[{x}]" for x in mix) + f"amix=inputs={len(mix)}:normalize=0:duration=first,{loud}[aout]")
+    else:
+        g.add(f"[0:a]{loud}[aout]")
+    script = work_dir / "final_graph.txt"
+    script.write_text(";\n".join(g.chains))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp" + out.suffix)
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-v", "error"]
+    for inp in g.inputs:
+        cmd += inp
+    cmd += ["-/filter_complex", str(script), "-map", "0:v", "-map", "[aout]", "-c:v", "copy"]
+    cmd += ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)]
+    fps = ir.timeline.fps
+    total = ir.duration
+    if dry_run:
+        return RenderResult(out, float(frames_to_seconds(total, fps)), total, 0.0, cmd)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        (work_dir / "ffmpeg_final.log").write_text(proc.stderr)
+        raise RuntimeError(f"ffmpeg (final mix) failed ({proc.returncode}): {proc.stderr.strip()[-800:]}")
+    tmp.replace(out)
+    dt = round(time.perf_counter() - t0, 2)
+    (work_dir / "render.json").write_text(json.dumps({"render_s": dt, "frames": total, "parts": len(parts)}))
+    return RenderResult(out, float(frames_to_seconds(total, fps)), total, dt, cmd)
 
 
 def probe_output(path: Path) -> dict[str, object]:

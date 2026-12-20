@@ -17,7 +17,7 @@ from typing import Any
 from .api import Engine
 from .jobs import JobState
 from .policy import EnginePolicy
-from .settings import PRESETS, Settings
+from .settings import BUILD_PRESETS, Settings
 from .worker import Cancelled, JobContext
 
 log = logging.getLogger("engine.panel_api")
@@ -270,11 +270,17 @@ def validate_build(p: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("give a detected clip, a candidate rank (1 = best) or a window")
     presets = p.get("presets")
     if presets is not None:
-        if not isinstance(presets, list) or not presets or any(x not in PRESETS for x in presets):  # pyright: ignore[reportUnknownVariableType]
-            raise ValueError(f"presets must be a list of {', '.join(PRESETS)}")
+        if not isinstance(presets, list) or not presets or any(x not in BUILD_PRESETS for x in presets):  # pyright: ignore[reportUnknownVariableType]
+            raise ValueError(f"presets must be a list of {', '.join(BUILD_PRESETS)}")
         out["presets"] = [str(x) for x in presets]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
     if p.get("resolve_project"):
         out["resolve_project"] = str(p["resolve_project"])
+    if p.get("title"):
+        out["title"] = str(p["title"]).strip()[:80]
+    if p.get("kind"):
+        if not re.fullmatch(r"[a-z_]{2,20}", str(p["kind"])):
+            raise ValueError("kind must be a clip type or activity, like funny or gameplay")
+        out["kind"] = str(p["kind"])
     return out
 
 
@@ -289,7 +295,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
         ctx.progress("build:plan", 0.02)
         window = p.get("window")
         presets = list(p.get("presets") or [])
-        label: dict[str, Any] | None = None
+        label: dict[str, Any] | None = {"title": p["title"]} if p.get("title") else None
         rank: int | None = None
         if p.get("clip"):
             clip = find_clip(engine, str(p["vod"]), str(p["clip"]))
@@ -304,6 +310,8 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
             candidate=p.get("candidate"),
             label=label,
             rank=rank,
+            kind=p.get("kind"),
+            library=settings.folder("library"),
             use_ai=bool(p.get("ai", True)),
             edits_root=engine.root / "edits",
             renders_root=settings.folder("renders"),
@@ -541,6 +549,14 @@ def register(
             )
         }
 
+    def list_segments_rpc(p: dict[str, Any]) -> dict[str, Any]:
+        from .segments import list_segments
+
+        vod = str(p["vod"])
+        view = engine.view(vod)
+        segs = list_segments(view, str(p.get("source", "detected")), str(p.get("text", "")))
+        return {"vod": view.manifest["vod"].get("path"), "vod_hash": view.manifest["vod"]["hash"], "segments": segs}
+
     def preview_clip(p: dict[str, Any]) -> dict[str, Any]:
         from .preview import preview
 
@@ -582,6 +598,7 @@ def register(
         "clips.list": lambda p: clips_list(engine, str(p["vod"]) if p.get("vod") else None),
         "clips.review": review,
         "clips.preview": preview_clip,
+        "segments.list": list_segments_rpc,
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,
         "twitch.connectPoll": tw.poll,

@@ -83,6 +83,8 @@ def build(
     candidate: int | None = None,
     label: dict[str, Any] | None = None,
     rank: int | None = None,
+    kind: str | None = None,
+    library: Path | None = None,
     use_ai: bool = False,
     edits_root: Path,
     renders_root: Path,
@@ -128,7 +130,11 @@ def build(
         if candidate or rank:
             name = f"c{(candidate or rank or 0):02d}_{name}"
         version = (store.versions(job, name) or [0])[-1] + 1
-        ir: EditIR = build_short(view, style, folder, window, job=job, deliverable=name, version=version)
+        lab: dict[str, Any] = meta.get("label") or {}
+        ir: EditIR = build_short(
+            view, style, folder, window, job=job, deliverable=name, version=version,
+            hook=lab.get("hook") or None, kind=kind or lab.get("type"), library=library,
+        )  # fmt: skip
         path = store.save(ir, {"request": "build", "preset": style.slug, "window": list(window), **meta})
         video = None
         summary: dict[str, Any] = {"items": _counts(ir), "duration_s": round(ir.duration / float(ir.timeline.fps), 2)}
