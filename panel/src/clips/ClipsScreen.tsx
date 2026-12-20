@@ -3,6 +3,7 @@ import type { ClipStatus, DetectedClip, DetectResult, Job, Settings } from '../a
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, plainError } from '../app/format';
 import { Banner, Button, ClipCard, EmptyState, Progress, SegmentedControl, SettingRow } from '../ui';
+import { SegmentsView, useIndexedVods } from './SegmentsView';
 import './ClipsScreen.css';
 
 type Filter = 'all' | 'approved' | 'rejected';
@@ -49,10 +50,23 @@ export function ClipsScreen({ settings, onShowJobs }: ClipsScreenProps) {
   const result = useRpc('clips.list', {}, { onEvents: true });
   const active = useRpc('jobs.list', { states: ['queued', 'running'] }, { onEvents: true });
   const detecting = (active.data ?? []).find((j) => j.kind === 'detect');
+  const [view, setView] = useState<'clips' | 'segments'>('clips');
   return (
     <>
-      {detecting ? <Detecting job={detecting} /> : null}
-      {result.data ? (
+      <SegmentedControl
+        label="View"
+        value={view}
+        onChange={(v) => setView(v as 'clips' | 'segments')}
+        options={[
+          { value: 'clips', label: 'Clips' },
+          { value: 'segments', label: 'Segments' },
+        ]}
+      />
+      {view === 'segments' ? (
+        <SegmentsView defaultVod={result.data ? (result.data.vod ?? result.data.vod_hash) : undefined} onShowJobs={onShowJobs} />
+      ) : null}
+      {view === 'clips' && detecting ? <Detecting job={detecting} /> : null}
+      {view !== 'clips' ? null : result.data ? (
         <Review key={result.data.vod_hash + result.data.created} result={result.data} settings={settings} onShowJobs={onShowJobs} />
       ) : result.data === null && !detecting ? (
         <NoClips />
@@ -72,14 +86,8 @@ function Detecting({ job }: { job: Job }) {
 
 function NoClips() {
   const { client } = useDaemon();
-  const done = useRpc('jobs.list', { states: ['done'], limit: 50 });
+  const vods = useIndexedVods();
   const [error, setError] = useState<string>();
-  const seen = new Set<string>();
-  const vods = (done.data ?? [])
-    .filter((j) => j.kind === 'index' && typeof j.params.vod === 'string')
-    .map((j) => String(j.params.vod))
-    .filter((v) => (seen.has(v) ? false : (seen.add(v), true)))
-    .slice(0, 6);
   return (
     <>
       <EmptyState title="No clips detected" icon="search">

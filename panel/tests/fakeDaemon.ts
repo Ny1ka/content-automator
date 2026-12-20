@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip } from '../src/api/types';
+import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment } from '../src/api/types';
 
 export interface FakeState {
   settings: Settings;
@@ -74,6 +74,43 @@ export function detectResult(): DetectResult {
       clip({ id: '18983-19189', rank: 4, start: 1898.3, end: 1918.9, score: 0.44, type: 'informational', title: 'Twitch vs YouTube stats', status: 'rejected', signals: [{ icon: 'type', label: 'Cue: “wait”' }] }),
     ],
   };
+}
+
+export function segments(): Segment[] {
+  const s = (i: number, start: number, end: number, title: string, activity: string): Segment => ({ id: `detected-${i}`, start, end, title, activity, source: 'detected' });
+  return [
+    s(0, 0, 2144.07, 'Tier List', 'just_chatting'),
+    s(1, 2144.07, 2531.7, 'Drake’s Stream', 'reacting'),
+    s(2, 2531.7, 3268.9, 'Duke vs Toast', 'reacting'),
+    s(3, 3268.9, 3883.35, 'Ranking of Kick Streamers', 'just_chatting'),
+    s(4, 3883.35, 4316.21, 'Door Dash Wrapped', 'reacting'),
+  ];
+}
+
+function parseClock(t: string): number {
+  return t.split(':').reduce((a, p) => a * 60 + Number(p), 0);
+}
+
+/** The engine's sources in miniature (engine/segments.py). */
+export function fakeSegments(source: string, text: string): Segment[] {
+  const all = segments();
+  if (source === 'detected') return all;
+  if (source === 'markers') return [];
+  if (source === 'timestamps') {
+    const marks = text
+      .split('\n')
+      .map((l) => /^\s*\[?((?:\d{1,2}:)?\d{1,2}:\d{2})\]?\s*(?:[-–—:|.)]\s*)?(.*)$/.exec(l))
+      .filter((m): m is RegExpExecArray => !!m)
+      .map((m) => ({ t: parseClock(m[1] ?? "0"), title: (m[2] ?? "").trim() || `Part at ${m[1] ?? ""}` }))
+      .sort((a, b) => a.t - b.t);
+    if (!marks.length) throw new FakeRpcError(-32602, 'ValueError: no timestamps found; write one per line, like “1:02:15 Ranked games”');
+    return marks.map((m, i) => ({ id: `timestamps-${i}`, start: m.t, end: marks[i + 1]?.t ?? 8498.68, title: m.title, activity: '', source: 'timestamps' }));
+  }
+  const words = text.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+  if (!words.length) throw new FakeRpcError(-32602, 'ValueError: describe the part with a few words, like “talking about Riot internships”');
+  return all
+    .filter((s) => words.some((w) => s.title.toLowerCase().includes(w)))
+    .map((s) => ({ ...s, source: 'find', hit: s.start + 140, snippet: 'we’re doing the door dash wrapped, look at this' }));
 }
 
 export function fakeState(over: Partial<FakeState> = {}): FakeState {
@@ -197,6 +234,8 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
     case 'clips.preview':
       if (st.resolve.state !== 'connected') throw new FakeRpcError(-32603, 'RuntimeError: Open DaVinci Resolve to preview clips');
       return { project: 'Stream edits', timeline: 'CA review · RANKING STREAMERS', in: 0, out: 1 };
+    case 'segments.list':
+      return { vod: st.detect?.vod ?? null, vod_hash: '0fdd7eeef912d0cd', segments: fakeSegments(String(params.source), String(params.text ?? '')) };
     case 'twitch.status':
       return st.twitch;
     case 'twitch.connectStart':

@@ -9,6 +9,9 @@ test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 /** Point the panel at a fake daemon: the dev discovery endpoint plus a mocked WebSocket. */
 async function withDaemon(page: Page, st: FakeState | null) {
+  // the fake jobs carry a fixed clock (fakeDaemon NOW); pin the page an hour later so "Finished 5:06 PM"
+  // doesn't turn into a date as the real calendar moves on
+  await page.clock.setFixedTime(new Date((1_797_700_000 + 3600) * 1000));
   await page.route('**/__ca/daemon', (route) =>
     st ? route.fulfill({ json: { url: WS_URL, token: 't' } }) : route.fulfill({ status: 404, body: '{}' }),
   );
@@ -94,6 +97,27 @@ for (const width of WIDTHS) {
       await page.getByRole('listitem', { name: /He checks/ }).focus();
       await page.keyboard.press('j');
       await expect(page.getByRole('listitem', { name: /Sketch is funny/ })).toBeFocused();
+    });
+
+    test('segments view matches its baseline', async ({ page }) => {
+      const st = busyQueue();
+      st.detect = detectResult();
+      await withDaemon(page, st);
+      await page.goto('/');
+      await page.getByRole('tab', { name: 'Clips' }).click();
+      await page.getByRole('radio', { name: 'Segments' }).click();
+      await expect(page.getByRole('listitem', { name: /Door Dash Wrapped/ })).toBeVisible();
+      await page.getByRole('listitem', { name: /Drake/ }).getByRole('button', { name: 'Build' }).click();
+      await expect(page.getByText('Building “Drake’s Stream”. Follow it in Jobs.')).toBeVisible();
+      await expect(page).toHaveScreenshot(`segments-${width}.png`, { fullPage: true });
+      await axe(page, 'segments');
+      await noOverflow(page);
+      await page.getByRole('radio', { name: 'Find' }).click();
+      await page.getByLabel('Describe the part').fill('door dash');
+      await page.getByRole('button', { name: 'Find' }).click();
+      await expect(page.getByText(/Best match at/)).toBeVisible();
+      await axe(page, 'segments find');
+      await noOverflow(page);
     });
 
     test('first run matches its baseline', async ({ page }) => {

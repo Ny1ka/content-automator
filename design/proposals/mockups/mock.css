@@ -23,3 +23,6 @@ body { margin: 0; background: var(--bg-0); color: var(--ink); font-family: var(-
 .mock-step p { margin: 0; }
 .mock-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .mock-actions .ca-btn { flex: 1 1 auto; }
+/* Segments (M3.4) */
+.mock-seg { padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.mock-seg__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }

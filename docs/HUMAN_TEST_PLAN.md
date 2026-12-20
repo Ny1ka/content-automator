@@ -45,8 +45,16 @@ where it came from and what Claude already verified, so the human test is the la
 - [ ] Clips: on an indexed VOD, Detect clips, then review in the Clips tab inside Resolve. Space
   should put In/Out on a "CA review · <VOD>" timeline in your open project. Approve a few with A and
   Build them. Judge whether the picks and titles are moments you'd clip.
+- [ ] Segments: put a few music tracks in your Library's `music/` folder (optionally a sidecar
+  `<track>.json` with `{"mood": ["chill"]}`). In Clips › Segments, pick a segment (Detected, Markers,
+  pasted timestamps, or Find), keep the Long-form preset and Build. Watch the render: are breaks cut,
+  is the music level right, does it duck under your voice, and do the loops and fades sound OK?
+  In Resolve, check the music sits on A3 and set its level and Fairlight sidechain by hand.
 - [ ] Decide on `design/proposals/PanelHeader-offline-copy.md` ("Resolve not found" shows when
   Resolve is merely closed).
 - *Claude verified:* recorded Helix responses (paging, rate limit, expired token), the device flow,
   a live Keychain round trip, and a live index with a chat file. Not verified: real Twitch data.
+- *Claude verified (M3.4):* a 6.3 min long-form build of the ranking VOD with a synthetic test tone as
+  music (FFmpeg one-pass and 4-part chunked renders match: 1080p60, −14.2 LUFS) and its Resolve
+  timeline (10 A3 beds, no gaps). Not verified: how real music sounds, or beat sync on real tracks.
 

@@ -250,5 +250,56 @@ describe('clips', () => {
     await userEvent.click(await screen.findByText('Sketch is funny, he’s there'));
     expect(await screen.findByText(/Open DaVinci Resolve to preview clips/)).toBeInTheDocument();
   });
-});
+  it('lists detected segments and builds one as long-form with its title and activity', async () => {
+    const st = fakeState({ detect: detectResult() });
+    await openClips(st);
+    await userEvent.click(await screen.findByRole('radio', { name: 'Segments' }));
+    const rows = await screen.findAllByRole('listitem', { name: /to/ });
+    expect(rows).toHaveLength(5);
+    expect(within(rows[1]!).getByText('00:35:44 – 00:42:11 · 6:28')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Reacting')).toBeInTheDocument();
+    await userEvent.click(within(rows[1]!).getByRole('button', { name: 'Build' }));
+    await userEvent.click(within(rows[2]!).getByRole('radio', { name: '9:16' }));
+    await userEvent.click(within(rows[2]!).getByRole('button', { name: 'Build' }));
+    const builds = st.calls.filter((c) => c.method === 'build.submit').map((c) => c.params);
+    expect(builds).toEqual([
+      { vod: '/Users/me/Movies/RANKING STREAMERS.mp4', window: [2144.07, 2531.7], presets: ['longform_16x9'], target: 'auto', title: 'Drake’s Stream', kind: 'reacting' },
+      { vod: '/Users/me/Movies/RANKING STREAMERS.mp4', window: [2531.7, 3268.9], presets: ['shorts_9x16'], target: 'auto', title: 'Duke vs Toast', kind: 'reacting' },
+    ]);
+    expect(within(rows[1]!).getByText('Building')).toBeInTheDocument();
+    expect(screen.getByText('Building “Duke vs Toast”. Follow it in Jobs.')).toBeInTheDocument();
+  });
 
+  it('finds segments from pasted timestamps and a description, and explains empty results', async () => {
+    const st = fakeState({ detect: detectResult() });
+    await openClips(st);
+    await userEvent.click(await screen.findByRole('radio', { name: 'Segments' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'Markers' }));
+    expect(await screen.findByText(/No stream markers for this VOD/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Timestamps' }));
+    expect(screen.getByRole('button', { name: 'Use timestamps' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Chapter lines'), '0:00 Intro{enter}35:44 - Drake');
+    await userEvent.click(screen.getByRole('button', { name: 'Use timestamps' }));
+    const rows = await screen.findAllByRole('listitem', { name: /to/ });
+    expect(rows.map((r) => within(r).getByText(/./, { selector: '.ca-segrow__title' }).textContent)).toEqual(['Intro', 'Drake']);
+    await userEvent.click(screen.getByRole('radio', { name: 'Find' }));
+    await userEvent.type(screen.getByLabelText('Describe the part'), 'door dash{enter}');
+    expect(await screen.findByText(/Best match at 01:07:03: “we’re doing the door dash wrapped/)).toBeInTheDocument();
+    expect(st.calls.filter((c) => c.method === 'segments.list').at(-1)?.params).toEqual({ vod: '/Users/me/Movies/RANKING STREAMERS.mp4', source: 'find', text: 'door dash' });
+    await userEvent.clear(screen.getByLabelText('Describe the part'));
+    await userEvent.type(screen.getByLabelText('Describe the part'), 'basketball{enter}');
+    expect(await screen.findByText(/Nothing said or shown matches that/)).toBeInTheDocument();
+  });
+
+  it('asks for an indexed VOD when there is no detect result', async () => {
+    const st = fakeState({ jobs: [job({ id: 'd1', state: 'done', params: { vod: '/m/old.mp4' } }), job({ id: 'd2', state: 'done', params: { vod: '/m/new.mp4' } })] });
+    await openClips(st);
+    await userEvent.click(await screen.findByRole('radio', { name: 'Segments' }));
+    expect(await screen.findByText('old.mp4')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Change VOD' }));
+    const pick = await screen.findAllByRole('button', { name: 'Use this VOD' });
+    await userEvent.click(pick[1]!);
+    expect(await screen.findByText('new.mp4')).toBeInTheDocument();
+    expect(st.calls.filter((c) => c.method === 'segments.list').at(-1)?.params).toEqual({ vod: '/m/new.mp4', source: 'detected' });
+  });
+});

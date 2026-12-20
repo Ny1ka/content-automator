@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- Static mockup for Nyika's review (M3.4). Not product code. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Segments: mockup</title>
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="../../system/components/bundle.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var C = window.CA, h = React.createElement;
+
+var SEGS = [
+  { t: 'Tier List', a: 'Just chatting', s: '00:00:00', e: '00:35:44', d: '35:44' },
+  { t: 'Drake\u2019s Stream', a: 'Reacting', s: '00:35:44', e: '00:42:11', d: '6:27' },
+  { t: 'Duke vs Toast', a: 'Reacting', s: '00:42:11', e: '00:54:28', d: '12:17' },
+  { t: 'Ranking of Kick Streamers', a: 'Just chatting', s: '00:54:28', e: '01:04:43', d: '10:15' },
+  { t: 'Door Dash Wrapped', a: 'Reacting', s: '01:04:43', e: '01:11:56', d: '7:13' },
+];
+
+function Seg(sg, i, opts) {
+  var building = opts.building === i;
+  return h('div', { key: i, className: 'ca-card mock-seg' },
+    h('div', { className: 'mock-seg__head' },
+      h('span', { className: 'body ca-truncate', style: { fontWeight: 600 } }, sg.t),
+      sg.a ? h(C.Badge, { tone: 'neutral' }, sg.a) : null),
+    h('span', { className: 'timecode ca-muted' }, sg.s + ' \u2013 ' + sg.e + ' \u00b7 ' + sg.d),
+    opts.hit && i === 0 ? h('span', { className: 'caption ca-muted' }, 'Best match at 01:07:20: \u201cwe\u2019re doing the Door Dash wrapped\u2026\u201d') : null,
+    h('div', { className: 'ca-row', style: { justifyContent: 'space-between' } },
+      h(C.SegmentedControl, { label: 'Preset for ' + sg.t, defaultValue: 'long',
+        options: [{ value: 'long', label: 'Long-form' }, { value: '9', label: '9:16' }, { value: '1', label: '1:1' }] }),
+      building ? h(C.Badge, { tone: 'signal', icon: 'check' }, 'Building') : h(C.Button, { size: 'sm', icon: 'play' }, 'Build')));
+}
+
+function Header() {
+  return h('header', { className: 'ca-header' }, h('span', { className: 'ca-header__name' }, 'Content Automator'));
+}
+
+function Screen(opts) {
+  var segs = opts.segs || SEGS;
+  return h('div', { className: 'ca-screen' }, Header(),
+    h(C.Tabs, { label: 'Panel', defaultValue: 'clips', items: [{ id: 'jobs', label: 'Jobs' }, { id: 'clips', label: 'Clips' }, { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }),
+    h('div', { className: 'ca-screen__body' },
+      h(C.SegmentedControl, { label: 'View', defaultValue: 'segments', options: [{ value: 'clips', label: 'Clips' }, { value: 'segments', label: 'Segments' }] }),
+      h('div', { className: 'ca-row', style: { justifyContent: 'space-between', flexWrap: 'nowrap' } },
+        h('span', { className: 'body ca-truncate' }, 'stream_2026-12-14.mkv'),
+        h(C.Button, { size: 'sm', variant: 'ghost' }, 'Change VOD')),
+      h(C.SegmentedControl, { label: 'Find segments by', defaultValue: opts.source,
+        options: [{ value: 'detected', label: 'Detected' }, { value: 'markers', label: 'Markers' }, { value: 'timestamps', label: 'Timestamps' }, { value: 'find', label: 'Find' }] }),
+      opts.source === 'detected' ? h('p', { className: 'caption ca-muted', style: { margin: 0 } }, 'Where the stream changes activity, found when it was indexed.') : null,
+      opts.source === 'timestamps' ? h(C.Field, { id: 'ts', label: 'Chapter lines', hint: 'One per line, like \u201c1:02:15 Ranked games\u201d. Each runs to the next.' },
+        h(C.TextArea, { id: 'ts', rows: 4, defaultValue: '0:00 Tier list\n35:44 Drake reaction\n42:12 Duke vs Toast' })) : null,
+      opts.source === 'timestamps' ? h('div', { className: 'ca-row' }, h(C.Button, { size: 'sm', icon: 'list' }, 'Use timestamps')) : null,
+      opts.source === 'find' ? h(C.Field, { id: 'q', label: 'Describe the part' },
+        h('div', { className: 'ca-row', style: { flexWrap: 'nowrap' } },
+          h(C.TextField, { id: 'q', defaultValue: 'the Door Dash wrapped part', style: { flex: '1 1 auto', minWidth: 0 } }),
+          h(C.Button, { size: 'sm', icon: 'search' }, 'Find'))) : null,
+      opts.note ? h(C.Banner, { tone: 'signal', icon: 'check', compact: true, action: h(C.Button, { size: 'sm', variant: 'ghost' }, 'Show jobs') }, opts.note) : null,
+      h('div', { className: 'ca-stack', style: { gap: 'var(--space-2)' }, role: 'list', 'aria-label': 'Segments' },
+        segs.map(function (sg, i) { return Seg(sg, i, opts); })),
+      h('p', { className: 'caption ca-faint', style: { margin: 0 } }, 'Long-form cuts breaks and setup, adds rare zooms and music from your library\u2019s music folder.')));
+}
+
+function Frame(note, el, wide) {
+  return h('div', { className: 'mock-frame' + (wide ? ' is-wide' : '') }, h('p', { className: 'caption ca-muted mock-note' }, note), el);
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'mock-page' },
+    h('div', { className: 'mock-intro' },
+      h('h1', { className: 'title', style: { margin: 0 } }, 'Segments (inside Clips)'),
+      h('p', { className: 'body ca-muted' }, 'The Clips tab gains a View switch: Clips (Detect Clips review) or Segments (long-form). Segments lists where each long video starts and ends, found four ways. Each row has its own preset and Build button.')),
+    h('div', { className: 'mock-strip' },
+      Frame('360 px, detected activities; one is building', Screen({ source: 'detected', building: 1, note: 'Building \u201cDrake\u2019s Stream\u201d. Follow it in Jobs.' })),
+      Frame('360 px, pasted timestamps', Screen({ source: 'timestamps', segs: [
+        { t: 'Tier list', s: '00:00:00', e: '00:35:44', d: '35:44' },
+        { t: 'Drake reaction', s: '00:35:44', e: '00:42:12', d: '6:28' },
+        { t: 'Duke vs Toast', s: '00:42:12', e: '02:21:38', d: '99:26' }] })),
+      Frame('560 px, find by description', Screen({ source: 'find', hit: true, segs: [SEGS[4], SEGS[2]] }), true))));
+</script>
+</body>
+</html>

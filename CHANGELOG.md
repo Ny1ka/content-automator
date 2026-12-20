@@ -2,6 +2,16 @@
 
 ## Unreleased: phase 3 (context and clips)
 
+- Long-form segments, structure and music (ADR 0019).
+  - Find long-form segments four ways: detected activities, Twitch markers, pasted chapter
+    timestamps, or a description ("the Door Dash Wrapped part"). CLI: `engine segments <vod> <source>`.
+  - A new `longform_16x9` preset: full frame 1080p60, rare zooms, no captions, breaks and setup cut
+    out, music under the voice.
+  - Music comes from your Library's `music/` folder, chosen by mood (a sidecar `.json` or words in
+    the filename). It loops, fades and ducks under your voice in the render; in Resolve it goes on A3.
+  - Optional cold open (hook first) and beat-synced cuts for future presets.
+  - Long renders are made in parts and joined, with one audio mix at the end.
+
 - Detect Clips and the Clips tab (ADR 0018).
   - Finds the top moments in an indexed VOD. The on-device model labels each one (type, title,
     hook, tight boundaries).

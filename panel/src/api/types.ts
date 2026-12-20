@@ -117,14 +117,19 @@ export interface Candidate {
 
 export type BuildTarget = 'auto' | 'resolve' | 'ffmpeg';
 
+export type BuildPreset = Settings['default_preset'] | 'longform_16x9';
+
 export interface BuildParams {
   vod: string;
   candidate?: number;
   window?: [number, number];
-  presets?: Settings['default_preset'][];
+  presets?: BuildPreset[];
   target?: BuildTarget;
   resolve_project?: string;
   clip?: string;
+  /** a long-form segment's title, and its activity (picks the music mood) */
+  title?: string;
+  kind?: string;
 }
 
 export interface Deliverable {
@@ -183,6 +188,20 @@ export interface DetectResult {
   clips: DetectedClip[];
 }
 
+export type SegmentSource = 'detected' | 'markers' | 'timestamps' | 'find';
+
+export interface Segment {
+  id: string;
+  start: number;
+  end: number;
+  title: string;
+  activity: string;
+  source: SegmentSource;
+  /** find only: where the best match is, and what's said there */
+  hit?: number;
+  snippet?: string;
+}
+
 /** method -> [params, result] */
 export interface Methods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
@@ -206,6 +225,7 @@ export interface Methods {
   'clips.list': [{ vod?: string }, DetectResult | null];
   'clips.review': [{ vod: string; id: string; status: ClipStatus | null }, { reviews: Record<string, ClipStatus> }];
   'clips.preview': [{ vod: string; id: string }, { project: string; timeline: string; in: number; out: number }];
+  'segments.list': [{ vod: string; source: SegmentSource; text?: string }, { vod: string | null; vod_hash: string; segments: Segment[] }];
   'twitch.status': [Record<string, never>, TwitchStatus];
   'twitch.connectStart': [{ client_id?: string }, TwitchStart];
   'twitch.connectPoll': [Record<string, never>, { state: 'idle' | 'pending' | 'connected' | 'expired'; login?: string }];

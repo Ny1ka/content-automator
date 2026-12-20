@@ -49,7 +49,14 @@ export function jobTitle(job: Job): string {
   if (job.kind === 'tier2.install') return 'Download · Qwen3.5 2B';
   if (job.kind === 'detect') return `Detect clips · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'build') {
-    const what = typeof job.params.candidate === 'number' ? `clip ${job.params.candidate}` : job.params.clip ? 'a detected clip' : 'a short';
+    const what =
+      typeof job.params.title === 'string' && job.params.title
+        ? `“${job.params.title}”`
+        : typeof job.params.candidate === 'number'
+          ? `clip ${job.params.candidate}`
+          : job.params.clip
+            ? 'a detected clip'
+            : 'a short';
     return `Build · ${what} · ${basename(String(job.params.vod ?? 'VOD'))}`;
   }
   return job.kind;
