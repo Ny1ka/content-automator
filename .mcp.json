@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "orchestratr": {
+      "command": "orx",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "projectId": "51a08ef1-ff38-439f-9973-c6c403366c1d",
+  "slug": "content-automator",
+  "name": "content-automator",
+  "supabaseUrl": "https://apqwkdpshzxiftvfqxyq.supabase.co",
+  "publishableKey": "sb_publishable_14pHPcRMTBmcNTKOzm5qFQ_GlcEVEAX",
+  "defaultBranch": "main",
+  "remote": "origin",
+  "template": "blank"
+}

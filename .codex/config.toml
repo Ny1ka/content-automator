@@ -1,0 +1,3 @@
+[mcp_servers.orchestratr]
+command = "orx"
+args = ["mcp"]

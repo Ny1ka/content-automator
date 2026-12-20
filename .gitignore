@@ -1,3 +1,6 @@
 .DS_Store
 # design system source archive; unpacked into design/system/
 content-automator-design-system.zip
+
+# Orchestratr task worktrees
+/.orx/worktrees/
