@@ -8,9 +8,15 @@ from typing import Any
 
 import pytest
 
-from engine.panel_api import validate_build
+from engine.client import DaemonClient, RpcCallError
+from engine.daemon import Daemon
+from engine.panel_api import build_handler, register, validate_build
+from engine.policy import EnginePolicy
 from engine.segments import detected, find, from_markers, from_timestamps, list_segments, parse_clock
+from engine.settings import Settings
+from engine.worker import JobContext
 from index.view import IndexView
+from tests.test_engine_daemon import daemon as daemon  # pyright: ignore[reportUnusedImport]
 
 from .test_passes import make_index
 
@@ -94,3 +100,44 @@ def test_build_accepts_longform_title_and_kind() -> None:
     assert out["title"] == "Valorant" and out["kind"] == "gameplay" and out["presets"] == ["longform_16x9"]
     with pytest.raises(ValueError):
         validate_build({**p, "kind": "../x"})
+
+
+def test_segments_over_rpc_and_longform_build_job(
+    tmp_path: Path, daemon: Daemon, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+
+    import engine.build as eb
+
+    engine = daemon.engine
+    register(daemon, engine, policy=EnginePolicy(Settings(engine.root), apply_background=lambda on: True))
+    src = _view(tmp_path)
+    dest = engine.root / "index" / ("f" * 16)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src.dir, dest)
+    with DaemonClient(daemon.port, daemon.token) as c:
+        out = c.call("segments.list", {"vod": "f" * 16, "source": "detected"})
+        assert out["vod_hash"] == "f" * 16 and len(out["segments"]) == 3
+        hits = c.call("segments.list", {"vod": "f" * 16, "source": "find", "text": "riot internship"})
+        assert hits["segments"][0]["snippet"].startswith("the riot internship")
+        with pytest.raises(RpcCallError, match="no timestamps"):
+            c.call("segments.list", {"vod": "f" * 16, "source": "timestamps", "text": "hello"})
+    seen: dict[str, Any] = {}
+
+    def fake_build(view: Any, **kw: Any) -> list[eb.BuildResult]:
+        seen.update(kw)
+        return []
+
+    monkeypatch.setattr(eb, "build", fake_build)
+    settings = Settings(engine.root)
+    settings.patch({"folders": {"library": str(tmp_path / "lib")}})
+    p = validate_build(
+        {"vod": "f" * 16, "window": [300, 2100], "presets": ["longform_16x9"], "title": "Valorant", "kind": "gameplay"}
+    )
+    job = engine.queue.submit("build", p)
+    claimed = engine.queue.claim_next("w", ["build"])
+    assert claimed is not None and claimed.id == job.id
+    build_handler(engine, settings)(JobContext(engine.queue, claimed, "w"))
+    assert seen["presets"] == ["longform_16x9"] and seen["window"] == (300.0, 2100.0)
+    assert seen["label"] == {"title": "Valorant"} and seen["kind"] == "gameplay"
+    assert seen["library"] == tmp_path / "lib"

@@ -124,6 +124,7 @@ def find(view: IndexView, text: str, *, limit: int = 3) -> list[dict[str, Any]]:
         seg = _seg(len(out), a, b, title[:80], str(host["activity"]) if host else "", "find")
         seg["hit"] = round(t, 2)
         seg["score"] = round(smooth[i], 2)
+        seg["snippet"] = str(rows[i]["text"])[:120]
         out.append(seg)
     return out
 
