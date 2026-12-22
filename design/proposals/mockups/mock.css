@@ -26,3 +26,17 @@ body { margin: 0; background: var(--bg-0); color: var(--ink); font-family: var(-
 /* Segments (M3.4) */
 .mock-seg { padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .mock-seg__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+/* Learn Style (M4.4) */
+.mock-ref { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.mock-ref__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mock-sub { margin: 0; }
+.mock-rule { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.mock-rule__arrow { color: var(--ink-faint); }
+.mock-rule__media { color: var(--ink); }
+.mock-shots { display: flex; gap: var(--space-2); }
+.mock-shot { display: flex; flex-direction: column; gap: var(--space-1); flex: 1 1 0; min-width: 0; }
+.mock-report h2 { margin: var(--space-2) 0 0; }
+.mock-val { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.mock-val__text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.mock-val__num { flex: none; color: var(--ink); }
+.mock-report .mock-shot { flex: 0 0 auto; width: calc(3 * var(--space-8)); }
