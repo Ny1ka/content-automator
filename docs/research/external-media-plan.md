@@ -1,6 +1,7 @@
 # External media in edits: the spec's plan, where it falls short, and a proposed update
 
-Status: **proposed for CHECKPOINT 4** (2026-12-21). Nothing here is built until Nyika approves it. The
+Status: **approved** (Nyika, 2026-12-21 and 2026-12-22): all of (a)–(e), MobileCLIP, Wikidata/Commons
+and yt-dlp. Proposed 2026-12-21. Nothing here is built until Nyika approves it. The
 items that need approval are marked **[ask]**: a new model, a new network source, a dependency.
 
 ## 1. What the spec plans now
@@ -138,8 +139,8 @@ What it does instead depends on how much the insert matters (§3.5):
   - M5.3 pass 6 with roles, confidence, slots and alternates
   - new M5.4: callbacks and chat cards from the VOD
 - **Phase 6:** Polish gets "fill this slot" (drop a file, paste a link, pick an alternate).
-- **Nyika, 2026-12-21:** likes the revamp (roles, slots, the safe fallback in §3.6). Still to approve
-  before Phase 5 builds them: the MobileCLIP model (b), Wikidata/Commons lookups (c), and yt-dlp for links.
+- **Nyika, 2026-12-21:** likes the revamp (roles, slots, the safe fallback in §3.6).
+- **Nyika, 2026-12-22:** approved MobileCLIP (b), Wikidata/Commons lookups (c) and yt-dlp for links.
 - **Decisions for you at CHECKPOINT 4:**
   - **(a)** the role-based plan above
   - **(b)** the MobileCLIP text–image model (about 43–136 MB, on-device)
