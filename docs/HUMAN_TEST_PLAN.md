@@ -80,6 +80,11 @@ where it came from and what Claude already verified, so the human test is the la
   `engine learn <preset>`). Read `style.md` and open `report.html` in the preset folder. Do the rules
   match the references? Is what's marked "Always" what you'd say the style always does? Build a short
   with the preset and compare it with a reference.
+- [ ] Style check: build 3–4 shorts with a learned preset and look at each style score (Jobs, and
+  Presets for the latest). Do higher scores look more like the references to you? Note any short that
+  scores high but looks off, or the other way round: that's what tunes the tolerances.
+- [ ] Spelling flags: on a build that names people or places, check that "Check the spelling of"
+  lists the names the captions got wrong, and not ordinary words.
 - [ ] Caption pop: build a Vertical short and watch a few caption cards appear: they should grow in
   quickly (about a tenth of a second), in the FFmpeg render and in Resolve.
 - [ ] Measuring references: download 2–3 shorts in a style you'd like to copy (any creator's; links are
@@ -100,3 +105,8 @@ where it came from and what Claude already verified, so the human test is the la
   "Varies". The report had all 15 frames. Repeat runs were identical. Not verified: links (no
   downloader), real creator clips, and a useful Tier 1 rewrite of `style.md` (it changed symbols, so the
   template was kept).
+- *Claude verified (M4.5):* the style check on three 50 s builds (`ai-clipper/eval/results/m45_check.md`).
+  Truth preset on its references' window scored 100, on new footage 73 (zoom rate fixed by a retry; the
+  footage's own scene changes flagged), and an "Off" preset 20 with captions, zooms and cuts out of range.
+  Not verified: whether the scores match your eye, tolerances on real creator references, smooth zooms
+  under about 1.1×.

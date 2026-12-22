@@ -102,9 +102,11 @@ def measure_view(view: IndexView) -> dict[str, Any]:
     }
 
 
-def measure_reference(video: Path, work: Path, *, progress: Progress | None = None) -> dict[str, Any]:
+def measure_reference(
+    video: Path, work: Path, *, progress: Progress | None = None, layout_hint: dict[str, Any] | None = None
+) -> dict[str, Any]:
     t0 = time.monotonic()
-    view = index_reference(video, work, progress=progress)
+    view = index_reference(video, work, progress=progress, layout_hint=layout_hint)
     cached = view.dir / "measurements.json"
     if cached.exists():
         data: dict[str, Any] = json.loads(cached.read_text())
@@ -317,6 +319,8 @@ def style_patch(agg: dict[str, Any], height_px: int) -> dict[str, Any]:
     trig: list[str] = []
     if (med("triggers.loud_spike") or 0) >= 0.3 or (med("triggers.reaction") or 0) >= 0.3:
         trig.append("loud_spike")
+    if (med("triggers.reaction") or 0) >= 0.3:
+        trig.append("reaction")
     if trig:
         z["triggers"] = [*trig, "cue"]
     if z:

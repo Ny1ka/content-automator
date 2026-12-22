@@ -10,7 +10,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-STYLE_SCHEMA_VERSION = "1.2"  # 1.2 (M4.3): inserts. 1.1 (M4.1): transitions, description, provenance. Older load.
+# 1.3 (M4.5): reaction zooms, min_pause_s, check. 1.2 (M4.3): inserts. 1.1 (M4.1): transitions,
+# description, provenance. Older versions load.
+STYLE_SCHEMA_VERSION = "1.3"
 BUILTIN_DIR = Path(__file__).resolve().parent / "builtin"
 
 
@@ -32,12 +34,19 @@ class FormatSpec(_M):
 class PacingSpec(_M):
     pause_mode: Literal["silence", "tighten"] = "tighten"
     dead_air_gap: float | None = 2.5  # cut pauses longer than this even in tighten mode
+    # The longest pause left in the edit. Applied only when measured or set by hand (provenance), so
+    # built-in presets keep the tuned keep_ranges padding.
     max_dead_air_s: float = 1.0
+    # Pauses at least this long are tightened (each one is a jump cut); None: keep_ranges' default.
+    # The style check's retry moves it to bring the cut rate into the references' range.
+    min_pause_s: float | None = Field(default=None, ge=0.2, le=2.0)
 
 
 class ZoomSpec(_M):
     enabled: bool = True
-    triggers: list[Literal["loud_spike", "cue", "emphasis_word"]] = ["loud_spike", "cue"]
+    # reaction: a laugh, scream, gasp or cheer (the sounds index, ADR 0022). emphasis_word: the words
+    # said loudest against the line around them (a steady rhythm when a clip has few loud moments).
+    triggers: list[Literal["loud_spike", "cue", "emphasis_word", "reaction"]] = ["loud_spike", "cue"]
     scale: float = Field(default=1.2, gt=1.0, le=2.0)
     punch_scale: float = Field(default=1.3, gt=1.0, le=2.0)
     in_s: float = 0.15
@@ -146,11 +155,19 @@ class InsertSpec(_M):
     sfx: str | None = None  # effect at each insert's start, an asset name like `SfxSpec.on_zoom`
 
 
+class CheckSpec(_M):
+    """The style check after a build (§7.9, ADR 0026)."""
+
+    enabled: bool = True
+    retries: int = Field(default=2, ge=0, le=2)  # re-plans when a metric is out of tolerance
+    tolerance: float = Field(default=1.0, ge=0.5, le=3.0)  # widens (>1) or narrows every tolerance
+
+
 Source = Literal["builtin", "hand", "measured"]
 
 
 class StylePack(_M):
-    schema_version: Literal["1.0", "1.1", "1.2"] = STYLE_SCHEMA_VERSION
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3"] = STYLE_SCHEMA_VERSION
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9_]{1,39}$")
     name: str = Field(min_length=1, max_length=60)
     description: str = Field(default="", max_length=280)
@@ -165,6 +182,7 @@ class StylePack(_M):
     music: MusicSpec = MusicSpec()
     transitions: TransitionSpec = TransitionSpec()
     inserts: InsertSpec = InsertSpec()
+    check: CheckSpec = CheckSpec()
     # Where each value came from, by dotted path ("zoom.scale": "measured"). Missing = the pack's origin.
     provenance: dict[str, Source] = {}
 

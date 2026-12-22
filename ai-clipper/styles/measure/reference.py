@@ -50,8 +50,13 @@ def motion_helper() -> Path:
     return swift_helper(MOTION_SRC, "ca-motion", "zoom measurement")
 
 
-def index_reference(video: Path, work: Path, *, progress: Progress | None = None) -> IndexView:
-    """Index `video` under `work/<hash>/` and add motion.jsonl and frames.json. Re-running resumes."""
+def index_reference(
+    video: Path, work: Path, *, progress: Progress | None = None, layout_hint: dict[str, Any] | None = None
+) -> IndexView:
+    """Index `video` under `work/<hash>/` and add motion.jsonl and frames.json. Re-running resumes.
+
+    `layout_hint` replaces the measured layout's facecam fields: for the engine's own output, where the
+    IR says where the facecam is (a busy game can hide it from the face count)."""
     from index.pipeline import STAGES
 
     only = {s.name for s in STAGES} - SKIP_STAGES
@@ -70,7 +75,10 @@ def index_reference(video: Path, work: Path, *, progress: Progress | None = None
 
         # inserted media isn't the creator's layout (a screenshot full of faces moves "the face")
         spans = insert_spans(view.dir / "proxy.mp4")
-        (view.dir / "layout_ref.json").write_text(json.dumps(measure_layout(view, exclude=spans)))
+        lay = measure_layout(view, exclude=spans)
+        if layout_hint:
+            lay = {**lay, **layout_hint, "hinted": True}
+        (view.dir / "layout_ref.json").write_text(json.dumps(lay))
     if not view.has("motion.jsonl"):
         from .layout import bands
 

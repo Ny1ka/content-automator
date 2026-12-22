@@ -4,10 +4,23 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from cutting.keep_ranges import build_keep_ranges  # pyright: ignore[reportUnknownVariableType]
+from cutting.keep_ranges import LEADING_PAD, TRAILING_PAD, build_keep_ranges  # pyright: ignore[reportUnknownVariableType]
 from edit_ir import Clip, EditIR, IdAllocator, Provenance, Range, rescale, seconds_to_frames
 
 from .context import SOURCE_ID, PassContext, with_items
+
+
+def dead_air_pads(ctx: PassContext) -> dict[str, float]:
+    """A dead-air cut keeps TRAILING_PAD + LEADING_PAD of silence (1.4 s). When the preset's longest pause
+    was measured from references or set by hand, scale both pads down to fit it (same 5:2 split)."""
+    pacing = ctx.style.pacing
+    if ctx.style.provenance.get("pacing.max_dead_air_s") not in ("measured", "hand"):
+        return {}
+    total = TRAILING_PAD + LEADING_PAD
+    if pacing.max_dead_air_s >= total:
+        return {}
+    k = pacing.max_dead_air_s / total
+    return {"trailing_pad": round(TRAILING_PAD * k, 3), "leading_pad": round(LEADING_PAD * k, 3)}
 
 
 def trim(ir: EditIR, ctx: PassContext) -> EditIR:
@@ -18,6 +31,10 @@ def trim(ir: EditIR, ctx: PassContext) -> EditIR:
     kwargs: dict[str, Any] = {"pause_mode": pacing.pause_mode}
     if pacing.dead_air_gap is not None:
         kwargs["dead_air_gap"] = pacing.dead_air_gap
+    if pacing.pause_mode == "tighten":
+        if pacing.min_pause_s is not None:
+            kwargs["tighten_min_gap"] = pacing.min_pause_s
+        kwargs.update(dead_air_pads(ctx))
     if pacing.pause_mode == "tighten":
         kwargs["voice_silences"] = sil.get("voice")
         if kwargs["voice_silences"] is None:

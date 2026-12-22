@@ -126,6 +126,10 @@ def bands(layout: dict[str, Any]) -> list[tuple[float, ...]]:
     if s:
         return [*BANDS, (0.0, float(s)), (float(s), 1.0)]
     box = face_box(layout)
+    if box is None and layout.get("box"):
+        # no face found often enough (a busy game): the style check passes where the IR put the facecam.
+        # A found face box wins: it holds only zoomed pixels (eval m45: 3/3 zooms vs 2/3 with the window)
+        return [*BANDS, tuple(float(v) for v in layout["box"])]
     return [*BANDS, box] if box else list(BANDS)
 
 

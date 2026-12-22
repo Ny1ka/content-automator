@@ -329,6 +329,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
             resolve_project=p.get("resolve_project"),
             render_with=render_with,
             progress=lambda stage, f: ctx.progress(f"build:{stage}", min(0.99, 0.02 + 0.97 * f)),
+            check=bool(p.get("check", True)),
         )
         deliverables: list[dict[str, Any]] = []
         for r in results:
@@ -343,11 +344,29 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
                     "headless": bool(r.summary.get("headless")),
                     "duration_s": r.summary.get("duration_s"),
                     "title": meta.get("title"),
+                    "style": style_summary(r.summary.get("check")),
                 }
             )
         return {"target": "resolve" if resolve else "ffmpeg", "deliverables": deliverables}
 
     return run
+
+
+def style_summary(check: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The style check for a Jobs row: score, what's out of range, and the problems to look at."""
+    if not check:
+        return None
+    out: dict[str, Any] = check.get("output") or {}
+    metrics: list[dict[str, Any]] = out.get("metrics") or check.get("metrics") or []
+    qc: list[dict[str, Any]] = [*(check.get("qc") or []), *(out.get("qc") or [])]
+    return {
+        "score": check.get("score"),
+        "measured": bool(out),
+        "off": [m["label"] for m in metrics if m["status"] in ("low", "high")],
+        "issues": [q["message"] for q in qc if q["severity"] == "fail"],
+        "warnings": [q["message"] for q in qc if q["severity"] == "warn"],
+        "retries": max(0, len(check.get("tries") or []) - 1),
+    }
 
 
 # ------------------------------------------------------------------ detect clips (M3.3)

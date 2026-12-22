@@ -16,7 +16,7 @@ from engine.panel_api import register, validate_build
 from engine.policy import EnginePolicy
 from engine.settings import Settings
 from styles import PresetError, PresetStore, load_pack
-from styles.pack import StylePack, builtin_slugs
+from styles.pack import STYLE_SCHEMA_VERSION, StylePack, builtin_slugs
 from styles.store import MAX_REFS
 from tests.test_engine_daemon import daemon as daemon  # pyright: ignore[reportUnusedImport]
 
@@ -47,7 +47,7 @@ def test_create_copies_base_and_loads_for_builds(store: PresetStore) -> None:
     }  # fmt: skip
     pack, folder = load_pack("funny_short", store.user_dir)
     assert folder == store.user_dir / "funny_short"
-    assert pack.schema_version == "1.2"
+    assert pack.schema_version == STYLE_SCHEMA_VERSION
     assert pack.captions == load_pack("shorts_1x1")[0].captions
     assert (folder / "style.md").exists() and (folder / "feedback.jsonl").exists()
     assert json.loads((folder / "refs.json").read_text())["base"] == "shorts_1x1"

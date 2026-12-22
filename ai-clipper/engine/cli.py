@@ -246,6 +246,7 @@ def cmd_build(a: argparse.Namespace, root: Path) -> int:
         kind=a.kind,
         library=Path(a.library) if a.library else Settings(root).folder("library"),
         styles_dir=Settings(root).folder("styles"),
+        check=not a.no_check,
     )
     for r in results:
         print(
@@ -378,6 +379,40 @@ def cmd_learn(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+def cmd_check(a: argparse.Namespace, root: Path) -> int:
+    """Style check (M4.5) of a rendered edit against a preset's references, without rebuilding."""
+    from edit_ir import EditIR
+    from styles.check import check_output, learning_for
+    from styles.pack import load_pack
+
+    from .settings import Settings
+
+    video = Path(a.video).expanduser()
+    if not video.is_file():
+        print(f"error: no such file: {video}", file=sys.stderr)
+        return 1
+    try:
+        pack, folder = load_pack(a.preset, Settings(root).folder("styles"))
+    except FileNotFoundError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    ir = EditIR.model_validate_json(Path(a.ir).read_text()) if a.ir else None
+    out = check_output(video, ir, pack, learning_for(folder), root / "renders" / ".checks")
+    if a.json:
+        print(json.dumps(out, indent=2, default=str))
+        return 0
+    against = "references" if learning_for(folder) else "the preset's own values"
+    print(f"{video.name}: style {out['score']} against {against}")
+    for m in out["metrics"]:
+        if m["status"] == "na":
+            continue
+        word = {"in": "in range", "low": "LOW", "high": "HIGH"}[m["status"]]
+        print(f"  {m['label']}: {m['value']:g}{m['unit']} ({m['lo']:g}–{m['hi']:g}) {word}")
+    for q in out["qc"]:
+        print(f"  {'problem' if q['severity'] == 'fail' else 'check'}: {q['message']}")
+    return 0
+
+
 def cmd_measure(a: argparse.Namespace, root: Path) -> int:
     """Measure reference videos (M4.2): what each shows, and the preset values the set of them implies."""
     from styles.measure.measure import aggregate, measure_reference, style_patch
@@ -482,6 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--ai", action="store_true", help="let the on-device model pick boundaries/title (Tier 1)")
     b.add_argument("--job")
     b.add_argument("--no-render", action="store_true")
+    b.add_argument("--no-check", action="store_true", help="skip the style check (and its retries)")
     b.add_argument("--out", help="renders folder (default: the Renders folder in Settings)")
     b.add_argument("--resolve", action="store_true", help="also build the timeline in DaVinci Resolve")
     b.add_argument("--resolve-project", help="Resolve project to build in (loaded or created; default: the open one)")
@@ -521,6 +557,12 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--dir", help="presets folder (default: the Styles folder in settings)")
     pr.add_argument("--json", action="store_true")
 
+    ck = sub.add_parser("check", help="style-check a rendered edit against a preset's references")
+    ck.add_argument("video", help="the rendered edit")
+    ck.add_argument("--preset", required=True, help="preset slug or folder")
+    ck.add_argument("--ir", help="the edit's .ir.json (says whether inserts were planned)")
+    ck.add_argument("--json", action="store_true")
+
     le = sub.add_parser("learn", help="learn a preset's style from its references (Learn Style)")
     le.add_argument("slug", help="the preset (not a built-in one)")
     le.add_argument("--dir", help="presets folder (default: the Styles folder in settings)")
@@ -558,6 +600,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_measure(a, root)
     if a.cmd == "learn":
         return cmd_learn(a, root)
+    if a.cmd == "check":
+        return cmd_check(a, root)
     if a.cmd == "caps":
         return cmd_caps(a, root)
     return 2

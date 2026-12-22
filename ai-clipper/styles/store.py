@@ -117,6 +117,7 @@ class PresetStore:
             "learned": data.get("learned"),
             "score": data.get("score"),
             "learning": data.get("learning"),
+            "last_check": data.get("last_check"),
         }
 
     def summary(self, slug: str) -> dict[str, Any]:
@@ -151,6 +152,7 @@ class PresetStore:
             "style_md": md.read_text() if md.exists() else "",
             "references": self.refs(slug)["refs"],
             "learning": self.refs(slug).get("learning"),
+            "last_check": self.refs(slug).get("last_check"),
             "report": str(folder / "report.html") if (folder / "report.html").exists() else None,
             "folder": str(folder),
         }
@@ -274,6 +276,24 @@ class PresetStore:
         if learned is not None:
             data["learned"] = learned["learned"]
             data["learning"] = learned
+        _write_atomic(f, json.dumps(data, indent=2) + "\n")
+
+    def set_score(self, slug: str, check: dict[str, Any], video: str) -> None:
+        """The latest output style check: its score is the preset's style score."""
+        folder = self._editable(slug)
+        f = folder / "refs.json"
+        try:
+            data = json.loads(f.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            data = {}
+        data["score"] = check["score"]
+        data["last_check"] = {
+            "score": check["score"],
+            "metrics": check["metrics"],
+            "qc": check["qc"],
+            "video": video,
+            "checked": _now(),
+        }
         _write_atomic(f, json.dumps(data, indent=2) + "\n")
 
     @staticmethod

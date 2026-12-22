@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from edit_ir import EditIR, VersionStore
 from index.view import IndexView
-from styles.pack import load_pack
+from styles.check import adjust, check_output, check_plan, failing, learning_for
+from styles.pack import StylePack, load_pack
 
 from .find import Candidate, find_candidates
 
@@ -96,6 +99,7 @@ def build(
     resolve_project: str | None = None,
     render_with: str = "ffmpeg",
     progress: Callable[[str, float], None] | None = None,
+    check: bool = True,
 ) -> list[BuildResult]:
     from compile.ffmpeg import compile_ffmpeg
     from passes.build import build_short
@@ -132,10 +136,13 @@ def build(
             name = f"c{(candidate or rank or 0):02d}_{name}"
         version = (store.versions(job, name) or [0])[-1] + 1
         lab: dict[str, Any] = meta.get("label") or {}
-        ir: EditIR = build_short(
-            view, style, folder, window, job=job, deliverable=name, version=version,
+
+        plan = partial(
+            build_short, view, style_dir=folder, window=window, job=job, deliverable=name, version=version,
             hook=lab.get("hook") or None, kind=kind or lab.get("type"), library=library,
         )  # fmt: skip
+        learning = learning_for(folder)
+        ir, plan_check = plan_with_retries(plan, style, learning, view, enabled=check and style.check.enabled)
         path = store.save(ir, {"request": "build", "preset": style.slug, "window": list(window), **meta})
         video = None
         summary: dict[str, Any] = {"items": _counts(ir), "duration_s": round(ir.duration / float(ir.timeline.fps), 2)}
@@ -156,10 +163,67 @@ def build(
             rr = compile_ffmpeg(ir, out, work_dir=work)
             video = rr.out
             summary["render"] = rr.to_json()
+        checked: dict[str, Any] | None = None
+        if plan_check is not None:
+            checked = {k: v for k, v in plan_check.items() if k != "results"}
+            if video is not None and Path(video).exists():
+                report("check", base + 0.9 * span)
+                out_check = check_output(Path(video), ir, style, learning, renders_root / ".checks")
+                checked |= {"output": out_check, "score": out_check["score"]}
+                if learning is not None and out_check["score"] is not None and styles_dir is not None:
+                    record_score(styles_dir, style.slug, out_check, str(video))
+            path.with_name(f"v{version}.check.json").write_text(json.dumps(checked, indent=1, default=str))
+        summary["check"] = checked
         summary.update(meta)
         results.append(BuildResult(name, path, video, window, summary))
         log.info("built", extra={"deliverable": name, "video": str(video)})
     return results
+
+
+def plan_with_retries(
+    plan: Callable[[StylePack], EditIR],
+    style: StylePack,
+    learning: dict[str, Any] | None,
+    view: IndexView,
+    *,
+    enabled: bool = True,
+) -> tuple[EditIR, dict[str, Any] | None]:
+    """Plan, check the plan against the references (instant), and re-plan up to `style.check.retries`
+    times with the passes behind failing rates re-tuned (§7.5 step 10). Keeps the best plan. The preset
+    is never changed; what was tried goes in the check."""
+    ir = plan(style)
+    if not enabled:
+        return ir, None
+    best, best_check = ir, check_plan(ir, style, learning, view)
+    tries: list[dict[str, Any]] = [{"score": best_check["score"], "changes": []}]
+    cur = style
+    for _ in range(style.check.retries):
+        if not failing(best_check["results"]):
+            break
+        adj = adjust(
+            cur, best_check["results"], duration_s=best_check["duration_s"],
+            source_cuts_per_min=best_check["source_cuts_per_min"],
+        )  # fmt: skip
+        if adj is None:
+            break
+        cur, why = adj
+        ir2 = plan(cur)
+        c2 = check_plan(ir2, cur, learning, view)
+        tries.append({"score": c2["score"], "changes": why})
+        if (c2["score"] or 0) > (best_check["score"] or 0):
+            best, best_check = ir2, c2
+    best_check["tries"] = tries
+    return best, best_check
+
+
+def record_score(styles_dir: Path, slug: str, check: dict[str, Any], video: str) -> None:
+    """The preset's style score is its latest output check (shown in Presets with the metrics under it)."""
+    from styles.store import PresetError, PresetStore
+
+    try:
+        PresetStore(styles_dir).set_score(slug, check, video)
+    except (PresetError, FileNotFoundError):  # a built-in, or deleted meanwhile
+        pass
 
 
 HEADLESS_PROJECT = "Content Automator"
