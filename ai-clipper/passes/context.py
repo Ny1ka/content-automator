@@ -53,9 +53,12 @@ class PassContext:
         return own if own.exists() else builtin_sfx(name)
 
 
+# v2 (2026-12-21): the whoosh was 18 dB quieter than the pop (peak -17 dBFS, active RMS -32) and, at the
+# presets' -10 dB, sat about 22 dB under the voice: barely audible. +13 dB brings its peak near the pop's.
+SFX_RECIPE_VERSION = 2
 _SFX_RECIPES = {
     "whoosh": "anoisesrc=d=0.45:c=pink:a=0.6,highpass=f=300,lowpass=f=5000,"
-    "afade=t=in:d=0.3:curve=exp,afade=t=out:st=0.3:d=0.15",
+    "afade=t=in:d=0.3:curve=exp,afade=t=out:st=0.3:d=0.15,volume=13dB",
     "pop": "aevalsrc='sin(2*PI*(500+1800*exp(-35*t))*t)*exp(-22*t)':d=0.18:s=48000",
 }
 
@@ -67,7 +70,7 @@ def builtin_sfx_names() -> list[str]:
 def builtin_sfx(name: str) -> Path:
     if name not in _SFX_RECIPES:
         raise FileNotFoundError(f"no builtin sfx {name!r}; add assets/sfx/{name}.wav to the pack")
-    out = data_root() / "assets" / "sfx" / f"{name}.wav"
+    out = data_root() / "assets" / "sfx" / f"{name}.v{SFX_RECIPE_VERSION}.wav"
     if not out.exists():
         out.parent.mkdir(parents=True, exist_ok=True)
         tmp = out.with_suffix(".tmp.wav")
