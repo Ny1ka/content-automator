@@ -348,6 +348,41 @@ def cmd_presets(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+def cmd_measure(a: argparse.Namespace, root: Path) -> int:
+    """Measure reference videos (M4.2): what each shows, and the preset values the set of them implies."""
+    from styles.measure.measure import aggregate, measure_reference, style_patch
+
+    work = Path(a.work).expanduser() if a.work else root / "references"
+    ms: list[dict[str, Any]] = []
+    for v in a.videos:
+        video = Path(v).expanduser()
+        if not video.is_file():
+            print(f"error: no such file: {video}", file=sys.stderr)
+            return 1
+
+        def report(stage: str, f: float, name: str = video.name) -> None:
+            if not a.json:
+                print(f"  {name}: {stage} {f:.0%}", file=sys.stderr)
+
+        ms.append(measure_reference(video, work, progress=report))
+    agg = aggregate(ms)
+    patch = style_patch(agg, int(ms[0]["layout"]["height"]))
+    if a.json:
+        print(json.dumps({"measurements": ms, "aggregate": agg, "patch": patch}, indent=2, default=str))
+        return 0
+    for v, m in zip(a.videos, ms, strict=True):
+        z, c, p = m["zoom"], m["captions"], m["pacing"]
+        print(f"{Path(v).name}: {m['layout']['aspect']} {m['layout']['layout']}, {m['layout']['duration_s']} s")
+        print(f"  cuts {p['count']} ({p['per_min']}/min), zooms {z.get('count', 0)} ({z.get('per_min', 0)}/min)")
+        if c.get("present"):
+            font = Path(str(c.get("font") or "?")).stem
+            print(f"  captions {c['words_per_card']:g} words, {c.get('size_px')} px {font} at y {c['position_y']}")
+        print(f"  loudness {m['audio'].get('lufs')} LUFS")
+    print("preset values:")
+    print(json.dumps(patch, indent=2))
+    return 0
+
+
 def _need(v: str | None, msg: str) -> str:
     from styles.store import PresetError
 
@@ -456,6 +491,11 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--dir", help="presets folder (default: the Styles folder in settings)")
     pr.add_argument("--json", action="store_true")
 
+    ms = sub.add_parser("measure", help="measure reference videos and print the preset values they imply")
+    ms.add_argument("videos", nargs="+", help="reference video files")
+    ms.add_argument("--work", help="where reference indexes go (default: references/ in the data folder)")
+    ms.add_argument("--json", action="store_true")
+
     a = ap.parse_args(argv)
     if a.cmd == "daemon":
         return cmd_daemon(a, root)
@@ -477,6 +517,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ai(a, root)
     if a.cmd == "presets":
         return cmd_presets(a, root)
+    if a.cmd == "measure":
+        return cmd_measure(a, root)
     if a.cmd == "caps":
         return cmd_caps(a, root)
     return 2

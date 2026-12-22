@@ -26,6 +26,7 @@ DEFAULT_PARAMS: dict[str, Any] = {
     "vision_ocr_every": 4,
     "vision_print_every": 1,
     "vision_classify_every": 4,
+    "vision_ocr_accurate": False,  # references: True (small caption text)
     "context_window_s": 20.0,
     "ai_tiers": None,  # model tiers for segment labels, from Settings; None = rules only
 }
@@ -46,6 +47,8 @@ STAGES: tuple[Stage, ...] = (
         s.stage_vision,
         deps=("proxy",),
         optional=True,
+        # vision_ocr_accurate is read but not hashed: adding it would re-run vision on every VOD index.
+        # Only references (indexed in their own folder) turn it on.
         params=("vision_faces_every", "vision_ocr_every", "vision_print_every", "vision_classify_every"),
         outputs=("vision.jsonl",),
     ),

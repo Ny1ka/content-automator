@@ -9,6 +9,16 @@
   rename, duplicate, delete (to a trash folder), and share as a `.zip`. Any preset can be the default
   for new shorts. CLI: `engine presets …`. Built-ins are now named Vertical short, Square short and
   Long-form.
+- Reference measurement (M4.2, ADR 0023). `engine measure <videos…>` reads reference videos on this Mac
+  and prints what they show and the preset values that follow:
+  - cuts and jump cuts
+  - smooth and punch zooms, including on a picture-in-picture facecam
+  - facecam layout
+  - captions: words per card, position, size, font, colours, case
+  - loudness, music and colour
+
+  On two shorts with a known edit it finds every zoom at the right scale, reads the right font and size,
+  and gets colours within a few levels. Effects quietly mixed under speech are mostly missed.
 
 ## Unreleased: phase 3 (context and clips)
 

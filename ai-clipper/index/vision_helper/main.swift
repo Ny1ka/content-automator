@@ -21,6 +21,7 @@ struct Options {
     var classifyEvery = 4
     var skipUntil = 0
     var jobs = 4
+    var accurate = 0  // 1: accurate OCR (slower; small caption text on short videos)
 }
 
 func parseArgs() -> Options {
@@ -42,6 +43,7 @@ func parseArgs() -> Options {
         case "--classify": o.classifyEvery = v
         case "--skip-until": o.skipUntil = v
         case "--jobs": o.jobs = max(1, v)
+        case "--accurate": o.accurate = v
         case "--fps-in": break  // accepted for symmetry; timestamps come from the file
         default: fatalError("unknown flag \(flag)")
         }
@@ -71,7 +73,7 @@ func analyze(_ buffer: CVPixelBuffer, index i: Int, time t: Double, opts o: Opti
     var reqs: [VNRequest] = []
     let faces = VNDetectFaceRectanglesRequest()
     let text = VNRecognizeTextRequest()
-    text.recognitionLevel = .fast
+    text.recognitionLevel = o.accurate == 1 ? .accurate : .fast
     text.usesLanguageCorrection = false
     let fp = VNGenerateImageFeaturePrintRequest()
     let cls = VNClassifyImageRequest()

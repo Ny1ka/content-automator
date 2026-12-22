@@ -1,0 +1,117 @@
+# ADR 0023: Measuring reference videos
+
+- Status: accepted (2026-12-21).
+- Code: `ai-clipper/styles/measure/` (`reference.py`, `layout.py`, `motion.py` + `motion_helper/main.swift`,
+  `verify.py`, `cuts.py`, `captions.py`, `audio.py`, `color.py`, `measure.py`). CLI: `engine measure <videos…>`.
+  Eval: `uv run python -m eval.m42_measure_eval RENDER IR […]`, results in `eval/results/m42_measure.md`.
+
+## Context
+
+M4.2 turns 1–10 reference videos into numbers a preset can use: cut rate, zooms, captions, layout, audio
+and SFX, colour and loudness (spec §7.3 step 2). References are the only source of style (ADR 0021).
+The numbers must be right for any creator's videos, so they're checked against edits whose truth is known.
+Two shorts the engine built from the same 50 s window serve as ground truth: Vertical short (facecam on
+top, smooth zooms, Arial Black captions) and Square short (picture-in-picture facecam, punch zooms on it,
+Impact captions). Every item's time, scale and style is in their IR.
+
+## Decision
+
+A reference is indexed by the same pipeline as a VOD, with its own settings: 30 fps, 960 px tall,
+Whisper small, accurate OCR 6 times a second, no Twitch or segment stages. Indexes live in
+`references/` in the data folder. On top of that, three more files are written:
+- `layout_ref.json`
+- `motion.jsonl`, from a new Swift helper running Vision homographic registration per band on the
+  540 px wide proxy. It has a `--width` option, but registering at 360 px lost a zoom and the jump cut
+  and let page changes through as cuts.
+- `frames.json`, FFmpeg `signalstats` per frame
+
+No new dependency, model or network call.
+
+- **Layout.** Faces come from the Vision stage.
+  - A facecam strip is found by where activity changes just below the face. On the Vertical short this
+    gives a split at 0.381 (truth 0.38).
+  - A small face off to one side means a PiP (`square_pip` for a 1:1 reference).
+- **Zooms: registration finds, pixels check.** Registration runs on several bands: the whole frame,
+  the thirds, each side of a split, or a box 2.5 face-heights wide around a PiP face. A zoom on one part
+  shows in the band that holds it.
+  - Smooth zooms are runs of same-sign scale steps. The weak head and tail are trimmed so drift doesn't
+    dilute the rate.
+  - Steps must be a similarity, with h normalized by h[8]. Page changes register as sheared,
+    stretched fits.
+  - Vision breaks on big one-frame jumps: a 1.25× punch reads as a sheared mess. So every zoom is
+    checked on the frames themselves (`verify.py`):
+    - zoom the earlier frame by s, line them up by phase correlation, and compare (NCC)
+    - keep the zoom when some s explains the band much better than a plain shift (≥ 0.8, and ≥ 0.1
+      better)
+  - Punches come from rows where a band jumped without registering cleanly. Pixels measure the factor;
+    registration reads about 4% low.
+- **Cuts.** Three sources, merged within 0.2 s:
+  - FFmpeg's scene cuts
+  - luma spikes
+  - every band failing to register
+
+  Then:
+  - With a facecam, a change while the facecam holds still is the screen changing (a page, a menu),
+    not an edit, so it's dropped.
+  - Jump cuts on a still shot are a small luma bump plus a one-frame jump of the person inside the
+    facecam.
+  - Frames inside a confirmed zoom are not cuts.
+- **Captions.**
+  - **Which text counts.** OCR lines whose words are spoken nearby, in the captions' band and case.
+    Text that stays put longer than a card is UI.
+  - **Cards.** Samples join one card when their letters match (OCR drops spaces: "NOT AS" / "NOTAS").
+  - **Words per card.** The most common count. OCR-merged words are split by what was said.
+  - **Font and size.** Fill pixels are bright pixels next to the dark stroke that differ from a median
+    background plate. Each installed font draws the OCR'd text at the fill's ink height. The best
+    overlap names the font, and that font's ink height per px gives `size_px`.
+  - **Colours.** A vote in coarse bins, then the mean of the winning bin. The accent is taken from the
+    purest half of saturated pixels.
+- **Audio.** Loudness is read from the file itself (`audio.wav` is 16 kHz mono). SFX use the
+  SoundAnalysis classes of ADR 0022. Music share comes from the classifier, and beat alignment from
+  `passes.beats`.
+- **Across references** (`aggregate`): numbers take the median with min and max, and choices take the
+  most common value. `style_patch` maps only what was measured onto StylePack fields. The rest stays as
+  the base preset.
+  - Caps like words per card and max chars come from the most common value or the maximum, since cards
+    end early at pauses.
+  - The minimum gap between zooms is half the shortest gaps seen.
+  - SFX turn on only when recognized effects line up with zooms.
+
+## Results (eval/results/m42_measure.md)
+
+| | Vertical short (truth) | Square short (truth) |
+|---|---|---|
+| Zoom-ins found | 3/3, 0 false | 3/3, 0 false |
+| Zoom scale | 1.18 (1.2), smooth | 1.25 (1.25), punch |
+| In / out / hold | 0.13 / 0.27 / 1.63 s (0.15 / 0.25 / 1.6) | punch / punch / 1.2 s (1.2) |
+| Cuts | 1/1 (the jump cut), 0 false | 0/1, 0 false |
+| Layout | facecam_top, split 0.38 (0.38) | square_pip |
+| Captions | 3 words, y 0.70, 81 px (84), Arial Black, upper, #FBD502 (#FFD400) | 4 words, y 0.82, 72 px (72), Impact, upper, #4BD3FE (#4FD1FF) |
+| Loudness | −13.1 LUFS (the render measures −13.1) | −13.3 LUFS (the render measures −13.3) |
+
+A 50 s reference takes about 3 minutes from scratch (OCR and motion registration are most of it). A cached
+reference re-measures in seconds.
+
+## Limits
+
+- **SFX under speech are mostly missed.**
+  - The classifier found 1 of 3 whooshes and 1 of 3 pops on the truth renders, and it hears in-game
+    clicks as effects.
+  - An onset test and a matched filter against the pack's own assets (spec §7.3) did no better under
+    loud speech: a whoosh at 0.08 NCC.
+  - So the patch only turns SFX on from zoom-aligned hits. Asset matching is revisited in M4.3, which
+    looks at the sound at each insert's start anyway.
+- **Pop-in can't be measured on these renders.** The compiler doesn't animate captions yet
+  (`compile/cards.py` draws static cards), so the truth renders show no pop. The detector is
+  untested.
+- **Jump cuts on a fully still screen are invisible.** On the Square short, the PiP moved under 1 px
+  at the cut.
+- Smooth zoom scale reads about 2% low (1.18 vs 1.2). In/out times are ±1 frame at 30 fps.
+- Zoom detection assumes the zoom is centred on a band, or a shift away from that. Rotation, whip pans
+  and speed ramps aren't measured. Transitions other than cut, dip and fade aren't classified.
+- The truth renders came from the engine's own presets and fonts. A reference from the wild with fonts
+  not installed here gets the nearest installed font. Real references are the human test
+  (docs/HUMAN_TEST_PLAN.md).
+- Compile findings, outside M4.2:
+  - captions don't pop
+  - renders land about 0.9 LU above the −14 LUFS target (−13.1 measured)

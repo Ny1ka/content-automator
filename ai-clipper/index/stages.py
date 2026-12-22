@@ -581,6 +581,7 @@ def stage_vision(ctx: StageContext) -> dict[str, Any]:
                     str(p["jobs"]),
                     "--skip-until",
                     str(skip),
+                    *(["--accurate", "1"] if p.get("vision_ocr_accurate") else []),
                 ],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
