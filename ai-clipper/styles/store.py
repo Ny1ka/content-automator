@@ -232,7 +232,7 @@ class PresetStore:
             raise PresetError(f"can't change {', '.join(sorted(bad))} here")
         data = json.loads((folder / "style.json").read_text())
         changed = _deep_merge(data, patch)
-        data["schema_version"] = "1.1"
+        data["schema_version"] = STYLE_SCHEMA_VERSION
         prov = dict(data.get("provenance") or {})
         prov.update({c: source for c in changed if c != "description"})
         data["provenance"] = prov
