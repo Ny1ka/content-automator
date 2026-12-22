@@ -6,7 +6,7 @@ import { basename, fmtBytes, fmtClock, plainError } from '../app/format';
 import { fmtMMSS } from '../ui';
 import { Banner, Button, EmptyState, Field, JobRow, SettingRow, TextField, Toggle } from '../ui';
 import { usePresetNames } from '../presets/names';
-import { mapJob, sortJobs } from './mapJob';
+import { mapJob, sortJobs, type InsertBrief } from './mapJob';
 
 export interface JobsScreenProps {
   settings: Settings;
@@ -149,12 +149,22 @@ function JobActions({ job, act, onIndex, building, onBuild, onOpenClips }: JobAc
     );
   }
   if (job.state === 'done' && job.kind === 'build') {
-    const d = (job.result as { deliverables?: Deliverable[] } | null)?.deliverables?.find((x) => x.video);
-    return d?.video ? (
-      <Button size="sm" icon="search" onClick={() => act(() => client.call('files.reveal', { path: d.video! }))}>
-        Show in Finder
-      </Button>
-    ) : null;
+    const ds = (job.result as { deliverables?: (Deliverable & { inserts?: InsertBrief | null })[] } | null)?.deliverables ?? [];
+    const d = ds.find((x) => x.video);
+    const credits = ds.find((x) => x.inserts?.credits_file)?.inserts?.credits_file;
+    if (!d?.video) return null;
+    return (
+      <>
+        {credits ? (
+          <Button size="sm" variant="ghost" icon="list" onClick={() => act(() => client.call('files.reveal', { path: credits }))}>
+            Show credits
+          </Button>
+        ) : null}
+        <Button size="sm" icon="search" onClick={() => act(() => client.call('files.reveal', { path: d.video! }))}>
+          Show in Finder
+        </Button>
+      </>
+    );
   }
   if ((job.state === 'running' || job.state === 'queued') && !job.cancel_requested) {
     return (

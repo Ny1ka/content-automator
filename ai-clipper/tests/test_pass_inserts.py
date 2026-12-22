@@ -282,3 +282,13 @@ def test_resolve_places_inserts_and_disables_slot_placeholders(tmp_path: Path, s
         if slot:
             assert marks[0]["color"] == "Red" and "Lisbon" in marks[0]["note"]
         assert not any("not compiled to Resolve" in w for w in res.warnings)
+
+
+def test_jobs_row_brief() -> None:
+    from engine.panel_api import insert_brief
+
+    assert insert_brief(None) is None
+    slot = {"query": "Lisbon", "line": "this is Lisbon", "start_s": 2.0}
+    full = {"placed": 2, "slots": [{"id": "m", **slot}], "credits": ["Ann"], "credits_file": "/r/a.credits.txt"}
+    got = insert_brief({**full, "dropped": [{"line": "x"}]})
+    assert got == {"placed": 2, "slots": [slot], "credits_file": "/r/a.credits.txt"}

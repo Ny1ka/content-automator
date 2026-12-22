@@ -243,7 +243,7 @@ def compare(
         v = values.get(name)
         note = ""
         if name == "inserts_per_min" and not inserts_built:
-            v, note = None, "Inserts come with the media library (Phase 5)"
+            v, note = None, "Inserts are off in this preset: turn them on to match the references"
         if v is None:
             out.append(Result(name, m.label, None, t.value, lo, hi, m.unit, "na", 0.0, t.source, note))
             continue

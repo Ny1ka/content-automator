@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
+import type { AiStatus, MediaStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
 
 export interface FakeState {
   settings: Settings;
@@ -7,6 +7,7 @@ export interface FakeState {
   resolve: ResolveStatus;
   ai: AiStatus;
   storage: Storage;
+  media: Omit<MediaStatus, 'sources'>;
   vods: VodFile[];
   engine: EngineStatus;
   candidates: Candidate[];
@@ -153,7 +154,7 @@ export function learnedPreset(): PresetDetail {
       { id: 'r2', kind: 'file', value: '/Users/me/Movies/refs/reel_0503.mp4', added: '2026-12-18T19:00:00Z', analyzed: '2026-12-18T20:00:00Z', status: 'measured' },
       { id: 'r3', kind: 'link', value: 'https://www.tiktok.com/@clips/video/7311', added: '2026-12-18T19:00:00Z', analyzed: null, status: 'needs_download' },
     ],
-    style: style('9:16', { zoom: { enabled: true, scale: 1.25, max_per_min: 9, style: 'punch' } }),
+    style: style('9:16', { zoom: { enabled: true, scale: 1.25, max_per_min: 9, style: 'punch' }, inserts: { enabled: false, per_min: 1.6, placement: 'band' } }),
     learning: learning(),
     report: '/Users/me/Movies/Content Automator/Styles/funny_short/report.html',
     last_check: lastCheck(),
@@ -171,7 +172,7 @@ export function lastCheck(): NonNullable<PresetDetail['last_check']> {
       m('cuts_per_min', 'Cuts per minute', 18.2, 14, 22, '', 'in'),
       m('zoom_scale', 'Zoom size', 1.25, 1.2, 1.3, '×', 'in'),
       m('caption_y', 'Caption height', 0.71, 0.65, 0.75, '', 'in'),
-      m('inserts_per_min', 'Media inserts per minute', null, 1.5, 3, '', 'na', 'Inserts come with the media library (Phase 5)'),
+      m('inserts_per_min', 'Media inserts per minute', null, 1.5, 3, '', 'na', 'Inserts are off in this preset: turn them on to match the references'),
     ],
     qc: [{ code: 'check_spelling', severity: 'warn', t: null, message: 'Check the spelling of: Zywoo' }],
     video: '/Users/me/Movies/Content Automator/Renders/job/c01_no_way_funny_short_v1.mp4',
@@ -258,6 +259,11 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
         { id: 'ai_cache', label: 'AI answers', detail: 'Saved model answers', bytes: 12_288 },
       ],
       clearable_bytes: 665_012_288,
+    },
+    media: {
+      library: { folder: '/Users/me/Movies/Content Automator/Library', files: 23, by_folder: { memes: 9, reactions: 12, images: 2 }, embedded: 0, scan_job: null },
+      clip: { installed: false, name: 'Picture search (MobileCLIP S0)', size_mb: 110, install_job: null },
+      keys: { pexels: false, freesound: false },
     },
     vods: [
       { path: '/Users/me/Movies/2026-12-18 stream.mp4', name: '2026-12-18 stream.mp4', bytes: 9_400_000_000, mtime: NOW - 3600 },
@@ -448,6 +454,34 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       return { state: 'connected', login: 'nyika' };
     case 'twitch.openActivate':
       return { ok: true };
+    case 'media.status':
+      return { ...st.media, sources: st.settings.media_sources };
+    case 'media.scan': {
+      const j = job({ id: `j${seq++}`, kind: 'library.scan', params: {}, state: 'running', stage: 'library:scan', progress: 0.2 });
+      st.jobs.unshift(j);
+      st.media.library.scan_job = j.id;
+      return j;
+    }
+    case 'media.installClip': {
+      const j = job({ id: `j${seq++}`, kind: 'clip.install', params: {}, state: 'running', stage: 'clip:download', progress: 0.1, eta_s: 40 });
+      st.jobs.unshift(j);
+      st.media.clip.install_job = j.id;
+      return j;
+    }
+    case 'media.setKey': {
+      const source = String(params.source) as keyof MediaStatus['keys'];
+      if (!/^[A-Za-z0-9_-]{16,128}$/.test(String(params.key))) throw new Error('that doesn’t look like a key');
+      st.media.keys[source] = true;
+      return { keys: st.media.keys };
+    }
+    case 'media.clearKey':
+      st.media.keys[String(params.source) as keyof MediaStatus['keys']] = false;
+      return { keys: st.media.keys };
+    case 'media.addLink': {
+      const j = job({ id: `j${seq++}`, kind: 'library.link', params: { url: String(params.url) }, state: 'queued' });
+      st.jobs.unshift(j);
+      return j;
+    }
     case 'twitch.disconnect':
       st.twitch = { ...st.twitch, connected: false, login: null, pending: false };
       return st.twitch;

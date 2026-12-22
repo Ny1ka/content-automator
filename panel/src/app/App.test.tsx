@@ -75,6 +75,29 @@ describe('panel shell', () => {
     expect(screen.getByRole('tablist')).toBeInTheDocument();
   });
 
+  it('sets up media: library rescan, picture search, and a source key kept in the Keychain', async () => {
+    const st = fakeState();
+    mount(st);
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    expect(await screen.findByText('Library: 23 files')).toBeInTheDocument();
+    expect(screen.getByText('9 memes · 12 reactions · 2 images')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Rescan' }));
+    expect(st.calls.some((c) => c.method === 'media.scan')).toBe(true);
+    expect(await screen.findByText(/Not downloaded · 110 MB/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }));
+    expect(await screen.findByText('Downloading 110 MB')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Pexels' }));
+    const field = await screen.findByLabelText('Pexels key');
+    expect(field).toHaveAttribute('type', 'password');
+    await userEvent.type(field, 'abcdefghijklmnop1234');
+    await userEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    expect(st.media.keys.pexels).toBe(true);
+    expect(await screen.findByText(/Key saved in the Keychain/)).toBeInTheDocument();
+    expect(st.calls.find((c) => c.method === 'media.setKey')?.params).toEqual({ source: 'pexels', key: 'abcdefghijklmnop1234' });
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Pexels key' }));
+    expect(st.media.keys.pexels).toBe(false);
+  });
+
   it('runs first run: headless, folders, skip the model, pick a preset', async () => {
     const st = fakeState({ resolve: { state: 'offline' } });
     st.settings.first_run_done = false;
@@ -319,7 +342,7 @@ describe('presets', () => {
     const detail = await screen.findByRole('region', { name: 'Funny short preset' });
     const refs = within(detail).getByRole('list', { name: 'References' });
     expect(within(refs).getAllByText('Measured')).toHaveLength(2);
-    expect(within(refs).getByText('Needs download')).toBeInTheDocument();
+    expect(within(refs).getByText('Downloads when learned')).toBeInTheDocument();
     const learn = within(detail).getByRole('region', { name: 'Learn style' });
     expect(within(learn).getByText('Learned from 2 of 3 references, Dec 18. 1 wasn’t measured.')).toBeInTheDocument();
     expect(within(learn).getByText('Punch zoom')).toBeInTheDocument();
@@ -336,7 +359,7 @@ describe('presets', () => {
       'Names something→photo62%',
       'Any other line→clip40%',
     ]);
-    expect(within(learn).getByText(/Links need the downloader/)).toBeInTheDocument();
+    expect(within(learn).getByText(/Learning downloads the link at 720p/)).toBeInTheDocument();
     await userEvent.click(within(learn).getByRole('button', { name: 'Open style report' }));
     expect(st.calls.at(-1)).toEqual({ method: 'presets.openReport', params: { slug: 'funny_short' } });
     expect(within(learn).getByRole('button', { name: 'Re-learn' })).toBeEnabled();
@@ -355,8 +378,14 @@ describe('presets', () => {
     expect(within(check).getByText('High')).toBeInTheDocument();
     expect(within(check).getByText('71% down')).toBeInTheDocument();
     expect(within(check).getByText('References 65–75% down')).toBeInTheDocument();
-    expect(within(check).getByText('Inserts come with the media library (Phase 5)')).toBeInTheDocument();
+    expect(within(check).getByText('Inserts are off in this preset: turn them on to match the references')).toBeInTheDocument();
     expect(within(check).getByText('Check the spelling of: Zywoo')).toBeInTheDocument();
+    expect(screen.getByText('About 1.6 a minute, from your library and the sources you turned on')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Media inserts' }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 450)); // edits are saved after a short pause
+    });
+    expect(st.calls.find((c) => c.method === 'presets.update')?.params).toEqual({ slug: 'funny_short', patch: { inserts: { enabled: true } } });
   });
 
   it('learns a style as a job, follows its stages, and shows the result', async () => {
@@ -393,14 +422,14 @@ describe('presets', () => {
     expect(st.calls.at(-1)).toEqual({ method: 'jobs.cancel', params: { id: 'jl' } });
   });
 
-  it('can’t learn from links alone', async () => {
+  it('learns from links alone: they download when learning starts', async () => {
     const st = fakeState();
     st.presets.splice(1, 0, { ...learnedPreset(), learning: null, report: null, learned: null, references: learnedPreset().references.slice(2) });
     await openPresets(st);
     await userEvent.click(screen.getByRole('button', { name: /Funny short/ }));
     const learn = await screen.findByRole('region', { name: 'Learn style' });
-    expect(within(learn).getByRole('button', { name: 'Learn style' })).toBeDisabled();
-    expect(within(learn).getByText(/Add video files to learn from now/)).toBeInTheDocument();
+    expect(within(learn).getByRole('button', { name: 'Learn style' })).toBeEnabled();
+    expect(within(learn).getByText(/Learning downloads the link at 720p/)).toBeInTheDocument();
   });
 
   it('lists builtins read-only and duplicates one into an editable preset', async () => {

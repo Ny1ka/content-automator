@@ -55,6 +55,9 @@ function stageKey(job: Job): string | null {
 export function jobTitle(job: Job): string {
   if (job.kind === 'index') return `Index · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'tier2.install') return 'Download · Qwen3.5 2B';
+  if (job.kind === 'library.scan') return 'Scan · media library';
+  if (job.kind === 'clip.install') return 'Download · picture search';
+  if (job.kind === 'library.link') return `Download · ${String(job.params.url ?? 'link')}`;
   if (job.kind === 'detect') return `Detect clips · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'learn') return `Learn style · ${String(job.params.name ?? job.params.slug ?? 'preset')}`;
   if (job.kind === 'build') {
@@ -122,11 +125,28 @@ function doneMeta(job: Job, now: number): string {
     return `${when} · ${n} moment${n === 1 ? '' : 's'} to review`;
   }
   if (job.kind !== 'build') return when;
-  const r = job.result as { target?: string; deliverables?: { timeline: string | null; headless: boolean; style?: StyleSummary | null }[] } | null;
+  const r = job.result as { target?: string; deliverables?: { timeline: string | null; headless: boolean; style?: StyleSummary | null; inserts?: InsertBrief | null }[] } | null;
   const d = r?.deliverables?.[0];
-  const style = styleMeta(d?.style);
+  const style = styleMeta(d?.style) + insertMeta(r?.deliverables ?? []);
   if (d?.timeline) return `${when} · timeline ${d.timeline}${d.headless ? ' (built headless)' : ''}${style}`;
   return `${when} · rendered with FFmpeg${style}`;
+}
+
+/** engine/panel_api.py `insert_brief`. */
+export interface InsertBrief {
+  placed: number;
+  slots: { query: string | null; line: string | null; start_s: number | null }[];
+  credits_file: string | null;
+}
+
+/** " · 2 slots to fill · credits saved" over all deliverables of a build. */
+function insertMeta(ds: { inserts?: InsertBrief | null }[]): string {
+  const slots = ds.reduce((n, d) => n + (d.inserts?.slots.length ?? 0), 0);
+  const credits = ds.some((d) => d.inserts?.credits_file);
+  const parts: string[] = [];
+  if (slots) parts.push(`${slots} slot${slots === 1 ? '' : 's'} to fill`);
+  if (credits) parts.push('credits saved');
+  return parts.length ? ` · ${parts.join(' · ')}` : '';
 }
 
 /** engine/panel_api.py `style_summary`. */

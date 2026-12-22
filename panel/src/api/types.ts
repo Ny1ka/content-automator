@@ -218,7 +218,7 @@ export interface PresetSummary {
   score: number | null;
 }
 
-/** Set by Learn Style: links wait for the downloader. */
+/** Set by Learn Style. `needs_download` is from Phase 4, before links were downloaded. */
 export type RefStatus = 'measured' | 'missing' | 'failed' | 'needs_download';
 
 export interface PresetRef {
@@ -260,6 +260,8 @@ export interface StyleValues {
   music?: { enabled: boolean; gain_db: number };
   audio: { loudness_lufs: number };
   transitions?: { kind: 'cut' | 'fade' | 'dip' | 'whip' | 'zoom'; duration_s: number };
+  /** pass 6 media inserts (Phase 5); learned from the references' inserts */
+  inserts?: { enabled: boolean; per_min: number; placement: 'full' | 'band' | 'box' };
   provenance?: Record<string, 'builtin' | 'hand' | 'measured'>;
 }
 
@@ -307,6 +309,16 @@ export interface PresetDetail extends PresetSummary {
 
 export type StylePatch = { [K in keyof StyleValues]?: Partial<NonNullable<StyleValues[K]>> } & { description?: string };
 
+/** The media library, the picture-search model and the online sources (Settings › Media, Phase 5). */
+export interface MediaStatus {
+  library: { folder: string; files: number; by_folder: Record<string, number>; embedded: number; scan_job: string | null };
+  clip: { installed: boolean; name: string; size_mb: number; install_job: string | null };
+  sources: Settings['media_sources'];
+  /** whether a key is saved in the Keychain, per keyed source (never the key itself) */
+  keys: { pexels: boolean; freesound: boolean };
+}
+export type KeyedSource = keyof MediaStatus['keys'];
+
 /** method -> [params, result] */
 export interface Methods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
@@ -349,5 +361,11 @@ export interface Methods {
   'twitch.connectPoll': [Record<string, never>, { state: 'idle' | 'pending' | 'connected' | 'expired'; login?: string }];
   'twitch.openActivate': [Record<string, never>, { ok: boolean }];
   'twitch.disconnect': [Record<string, never>, TwitchStatus];
+  'media.status': [Record<string, never>, MediaStatus];
+  'media.scan': [Record<string, never>, Job];
+  'media.installClip': [Record<string, never>, Job];
+  'media.setKey': [{ source: KeyedSource; key: string }, { keys: MediaStatus['keys'] }];
+  'media.clearKey': [{ source: KeyedSource }, { keys: MediaStatus['keys'] }];
+  'media.addLink': [{ url: string }, Job];
 }
 export type Method = keyof Methods;

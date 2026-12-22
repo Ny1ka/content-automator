@@ -47,7 +47,7 @@ export function LearnStyle({ p, act, onLearned }: { p: PresetDetail; act: Act; o
       size="sm"
       variant={l ? 'secondary' : 'primary'}
       icon={l ? 'refresh' : 'sliders'}
-      disabled={!files}
+      disabled={!p.references.length}
       onClick={async () => {
         setFailed(undefined);
         const j = await act('start learning', () => client.call('presets.learn', { slug: p.slug }));
@@ -70,12 +70,10 @@ export function LearnStyle({ p, act, onLearned }: { p: PresetDetail; act: Act; o
           {`Learning stopped: ${failed}`}
         </Banner>
       ) : null}
-      {job ? <Learning job={job} /> : l ? <Learned p={p} act={act} /> : <Before files={files} />}
+      {job ? <Learning job={job} /> : l ? <Learned p={p} act={act} /> : <Before files={p.references.length} />}
       {!job && links ? (
-        <Banner tone="warn" icon="download" compact>
-          {files
-            ? 'Links need the downloader, which isn’t installed yet, so learning skips them. Files work now.'
-            : 'Links need the downloader, which isn’t installed yet. Add video files to learn from now.'}
+        <Banner tone="neutral" icon="download" compact>
+          {`Learning downloads ${links === 1 ? 'the link' : `the ${links} links`} at 720p to measure ${links === 1 ? 'it' : 'them'}. The copies are listed under Settings › Storage.`}
         </Banner>
       ) : null}
     </section>
@@ -87,7 +85,7 @@ function Before({ files }: { files: number }) {
     <p className="caption ca-muted">
       {files
         ? `${files} reference${files === 1 ? '' : 's'} to learn from. Learning measures each one on this Mac: a few minutes each the first time, seconds after that.`
-        : 'Add a reference video file to learn its style.'}
+        : 'Add a reference video, as a file or a link, to learn its style.'}
     </p>
   );
 }

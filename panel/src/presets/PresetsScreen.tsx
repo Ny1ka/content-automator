@@ -353,6 +353,13 @@ function PresetDetailCard({
       <SettingsSection title="Pacing and sound">
         <SliderRow label="Longest pause kept" min={0.2} max={3} step={0.1} value={s.pacing.max_dead_air_s} format={(v) => `${v.toFixed(1)} s`} onChange={ro ? undefined : (v) => set('pacing', { max_dead_air_s: round(v, 1) })} />
         <SettingRow label="Between parts" control={<SegmentedControl label="Transition between parts" value={s.transitions?.kind ?? 'cut'} onChange={ro ? undefined : (v) => set('transitions', { kind: v as 'cut', duration_s: v === 'cut' ? 0 : (s.transitions?.duration_s || 0.25) })} options={TRANSITIONS} />} />
+        {s.inserts ? (
+          <SettingRow
+            label="Media inserts"
+            hint={s.inserts.per_min ? `About ${round(s.inserts.per_min, 1)} a minute, from your library and the sources you turned on` : 'From your library and the sources you turned on'}
+            control={<Toggle checked={s.inserts.enabled} disabled={ro} onChange={(v) => set('inserts', { enabled: v })} />}
+          />
+        ) : null}
         <SettingRow label="Sound effects" control={<Toggle checked={s.sfx.enabled} disabled={ro} onChange={(v) => set('sfx', { enabled: v })} />} />
         {s.music ? <SettingRow label="Music bed" hint="From your library’s music folder" control={<Toggle checked={s.music.enabled} disabled={ro} onChange={(v) => set('music', { enabled: v })} />} /> : null}
         <SliderRow label="Loudness" min={-23} max={-9} step={1} value={s.audio.loudness_lufs} format={(v) => `${v} LUFS`} onChange={ro ? undefined : (v) => set('audio', { loudness_lufs: v })} />

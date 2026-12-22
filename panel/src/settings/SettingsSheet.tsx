@@ -3,6 +3,7 @@ import type { Settings, SettingsPatch } from '../api/types';
 import { FolderField } from '../app/FolderField';
 import { useDaemon, useRpc } from '../app/daemon';
 import { fmtBytes, plainError } from '../app/format';
+import { MediaSection } from './MediaSection';
 import { TwitchSection } from './TwitchSection';
 import { Badge, Banner, Button, SegmentedControl, SettingRow, SettingsSection, Toggle } from '../ui';
 
@@ -45,23 +46,7 @@ export function SettingsSheet({ settings, onSettings, onShowJobs }: SettingsShee
         <FolderField id="f-styles" label="Presets" hint="Your presets, one folder each" value={settings.folders.styles} onChange={(p) => onSettings({ folders: { styles: p } })} />
       </SettingsSection>
       <TwitchSection />
-      <SettingsSection title="Media sources" hint="Off until you turn one on. Each file keeps its source and license with it. Used once media inserts arrive.">
-        <SettingRow
-          label="Wikimedia Commons"
-          hint="Places and landmarks. Licenses vary per file; credits are saved."
-          control={<Toggle checked={settings.media_sources.commons} onChange={(v) => onSettings({ media_sources: { commons: v } })} />}
-        />
-        <SettingRow
-          label="Pexels"
-          hint="Stock video and photos under the Pexels license. Needs your free API key."
-          control={<Toggle checked={settings.media_sources.pexels} onChange={(v) => onSettings({ media_sources: { pexels: v } })} />}
-        />
-        <SettingRow
-          label="Freesound"
-          hint="Sound effects. Licenses vary; non-commercial sounds are skipped."
-          control={<Toggle checked={settings.media_sources.freesound} onChange={(v) => onSettings({ media_sources: { freesound: v } })} />}
-        />
-      </SettingsSection>
+      <MediaSection settings={settings} onSettings={onSettings} onShowJobs={onShowJobs} />
       <SettingsSection title="Cloud key">
         <Banner tone="neutral" icon="info" compact>
           Never required. Everything works on this Mac without a key.

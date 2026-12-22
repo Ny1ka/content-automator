@@ -66,7 +66,7 @@ def test_one_event_is_never_out_of_style_and_failures_sort_first() -> None:
     assert [r.name for r in res][0] == "cuts_per_min"
     assert ck.score(res) == round(100 * (2 + 1 + 0) / 5)
     na = ck.compare({}, {"inserts_per_min": ck.Target(2.0, 1.0, 3.0, "references")}, 30.0, inserts_built=False)
-    assert na[0].status == "na" and "Phase 5" in na[0].note and ck.score(na) is None
+    assert na[0].status == "na" and "Inserts are off" in na[0].note and ck.score(na) is None
 
 
 def test_plan_values_count_the_ir(tmp_path: Path) -> None:

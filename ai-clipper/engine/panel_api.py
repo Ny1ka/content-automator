@@ -362,11 +362,24 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
                     "duration_s": r.summary.get("duration_s"),
                     "title": meta.get("title"),
                     "style": style_summary(r.summary.get("check")),
+                    "inserts": insert_brief(r.summary.get("inserts")),
                 }
             )
         return {"target": "resolve" if resolve else "ffmpeg", "deliverables": deliverables}
 
     return run
+
+
+def insert_brief(ins: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Pass 6 for a Jobs row: how many were placed, the slots to fill, and the credits file."""
+    if not ins:
+        return None
+    slots: list[dict[str, Any]] = ins.get("slots") or []
+    return {
+        "placed": int(ins.get("placed") or 0),
+        "slots": [{"query": s.get("query"), "line": s.get("line"), "start_s": s.get("start_s")} for s in slots],
+        "credits_file": ins.get("credits_file"),
+    }
 
 
 def style_summary(check: dict[str, Any] | None) -> dict[str, Any] | None:

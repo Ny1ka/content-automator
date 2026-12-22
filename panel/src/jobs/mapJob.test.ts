@@ -1,5 +1,5 @@
 import { job } from '../../tests/fakeDaemon';
-import { mapJob, sortJobs } from './mapJob';
+import { jobTitle, mapJob, sortJobs } from './mapJob';
 
 describe('mapJob', () => {
   it('maps a running index job to stages, progress and ETA', () => {
@@ -58,5 +58,14 @@ describe('mapJob', () => {
     expect(mapJob(done, done.updated_at * 1000).meta).toMatch(/rendered with FFmpeg · style 74 · zooms per minute out of range \(\+1\)$/);
     const bad = { ...done, result: { deliverables: [{ timeline: null, headless: false, style: { ...style, issues: ['Black for 0.5 s'] } }] } };
     expect(mapJob(bad, done.updated_at * 1000).meta).toMatch(/style 74 · 1 problem to fix$/);
+  });
+
+  it('says how many slots a build left to fill and that credits were saved', () => {
+    const slot = { query: 'Lisbon', line: 'this is Lisbon', start_s: 2.1 };
+    const inserts = { placed: 2, slots: [slot], credits_file: '/r/c01.credits.txt' };
+    const done = job({ id: 'b', kind: 'build', state: 'done', result: { deliverables: [{ timeline: null, headless: false, inserts }, { timeline: null, headless: false, inserts: { placed: 0, slots: [slot], credits_file: null } }] } });
+    expect(mapJob(done, done.updated_at * 1000).meta).toMatch(/rendered with FFmpeg · 2 slots to fill · credits saved$/);
+    expect(jobTitle(job({ id: 'c', kind: 'clip.install', params: {} }))).toBe('Download · picture search');
+    expect(jobTitle(job({ id: 'l', kind: 'library.scan', params: {} }))).toBe('Scan · media library');
   });
 });

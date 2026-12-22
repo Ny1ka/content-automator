@@ -105,9 +105,8 @@ export function refStatus(r: PresetRef): { label: string; tone: Tone } {
       return { label: 'Failed', tone: 'danger' };
     case 'missing':
       return { label: 'File missing', tone: 'warn' };
-    case 'needs_download':
-      return { label: 'Needs download', tone: 'warn' };
+    case 'needs_download': // set before links were downloaded (Phase 4); they download now
     default:
-      return r.kind === 'link' ? { label: 'Needs download', tone: 'warn' } : { label: 'New', tone: 'neutral' };
+      return r.kind === 'link' ? { label: 'Downloads when learned', tone: 'neutral' } : { label: 'New', tone: 'neutral' };
   }
 }
