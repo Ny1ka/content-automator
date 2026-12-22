@@ -138,6 +138,8 @@ What it does instead depends on how much the insert matters (§3.5):
   - M5.3 pass 6 with roles, confidence, slots and alternates
   - new M5.4: callbacks and chat cards from the VOD
 - **Phase 6:** Polish gets "fill this slot" (drop a file, paste a link, pick an alternate).
+- **Nyika, 2026-12-21:** likes the revamp (roles, slots, the safe fallback in §3.6). Still to approve
+  before Phase 5 builds them: the MobileCLIP model (b), Wikidata/Commons lookups (c), and yt-dlp for links.
 - **Decisions for you at CHECKPOINT 4:**
   - **(a)** the role-based plan above
   - **(b)** the MobileCLIP text–image model (about 43–136 MB, on-device)
