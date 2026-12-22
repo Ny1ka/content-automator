@@ -245,6 +245,7 @@ def cmd_build(a: argparse.Namespace, root: Path) -> int:
         label={"title": a.title} if a.title else None,
         kind=a.kind,
         library=Path(a.library) if a.library else Settings(root).folder("library"),
+        styles_dir=Settings(root).folder("styles"),
     )
     for r in results:
         print(
@@ -287,6 +288,72 @@ def cmd_ai(a: argparse.Namespace, root: Path) -> int:
 
 
 # ------------------------------------------------------------------ caps
+
+
+def cmd_presets(a: argparse.Namespace, root: Path) -> int:
+    """Preset management (M4.1). Every action prints JSON; errors print in words and exit 1."""
+    from styles.store import PresetError, PresetStore
+
+    from .settings import Settings
+
+    store = PresetStore(Path(a.dir).expanduser() if a.dir else Settings(root).folder("styles"))
+    try:
+        if a.action == "list":
+            out: Any = store.list()
+            if not a.json:
+                for p in out:
+                    tag = "built in" if p["builtin"] else f"{p['refs']} refs"
+                    print(f"{p['slug']:<24} {p['aspect']:<5} {tag:<9} {p['name']}")
+                return 0
+        elif a.action == "show":
+            out = store.get(_need(a.slug, "show needs a preset id"))
+        elif a.action == "new":
+            out = store.create(_need(a.name, "new needs --name"), a.base or "shorts_9x16")
+        elif a.action == "duplicate":
+            out = store.duplicate(_need(a.slug, "duplicate needs a preset id"), a.name)
+        elif a.action == "rename":
+            out = store.rename(_need(a.slug, "rename needs a preset id"), _need(a.name, "rename needs --name"))
+        elif a.action == "set":
+            patch: dict[str, Any] = {}
+            values: list[str] = list(a.value or [])
+            for kv in values:
+                key, _, raw = kv.partition("=")
+                if not _:
+                    raise PresetError(f"--value takes path=value, like zoom.scale=1.15 (got {kv!r})")
+                try:
+                    val: Any = json.loads(raw)
+                except json.JSONDecodeError:
+                    val = raw
+                node: dict[str, Any] = patch
+                *parents, leaf = key.split(".")
+                for k in parents:
+                    node = node.setdefault(k, {})
+                node[leaf] = val
+            out = store.update(_need(a.slug, "set needs a preset id"), patch)
+        elif a.action == "delete":
+            out = store.delete(_need(a.slug, "delete needs a preset id"))
+        elif a.action == "add-ref":
+            out = store.add_ref(_need(a.slug, "add-ref needs a preset id"), _need(a.ref, "add-ref needs --ref"))
+        elif a.action == "remove-ref":
+            ref = _need(a.ref, "remove-ref needs --ref")
+            out = store.remove_ref(_need(a.slug, "remove-ref needs a preset id"), ref)
+        elif a.action == "export":
+            out = {"path": str(store.export(_need(a.slug, "export needs a preset id"), Path(a.out or ".").resolve()))}
+        else:  # import
+            out = store.import_zip(Path(_need(a.slug, "import needs the .zip path")))
+    except PresetError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps(out, indent=2))
+    return 0
+
+
+def _need(v: str | None, msg: str) -> str:
+    from styles.store import PresetError
+
+    if not v:
+        raise PresetError(msg)
+    return v
 
 
 def cmd_caps(a: argparse.Namespace, root: Path) -> int:
@@ -365,6 +432,30 @@ def main(argv: list[str] | None = None) -> int:
     sg.add_argument("--file", help="read chapter lines from a file")
     sg.add_argument("--json", action="store_true")
 
+    actions = [
+        "list",
+        "show",
+        "new",
+        "duplicate",
+        "rename",
+        "set",
+        "delete",
+        "add-ref",
+        "remove-ref",
+        "export",
+        "import",
+    ]
+    pr = sub.add_parser("presets", help="style presets: " + ", ".join(actions))
+    pr.add_argument("action", choices=actions)
+    pr.add_argument("slug", nargs="?", help="preset id (or the .zip path for import)")
+    pr.add_argument("--name")
+    pr.add_argument("--base", help="new: the preset to start from (default shorts_9x16)")
+    pr.add_argument("--value", action="append", help="set: path=value, e.g. zoom.scale=1.15 (repeatable)")
+    pr.add_argument("--ref", help="add-ref: a link or file; remove-ref: the reference id (r1, r2…)")
+    pr.add_argument("--out", help="export: the folder for the .zip (default: here)")
+    pr.add_argument("--dir", help="presets folder (default: the Styles folder in settings)")
+    pr.add_argument("--json", action="store_true")
+
     a = ap.parse_args(argv)
     if a.cmd == "daemon":
         return cmd_daemon(a, root)
@@ -384,6 +475,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_segments(a, root)
     if a.cmd == "ai":
         return cmd_ai(a, root)
+    if a.cmd == "presets":
+        return cmd_presets(a, root)
     if a.cmd == "caps":
         return cmd_caps(a, root)
     return 2

@@ -27,6 +27,7 @@ DEFAULTS: dict[str, Any] = {
         "vods": "~/Movies",
         "library": "~/Movies/Content Automator/Library",
         "renders": "~/Movies/Content Automator/Renders",
+        "styles": "~/Movies/Content Automator/Styles",  # the user's presets (M4.1); builtins ship with the app
     },
     "ai": {"tier1": True, "tier2": True},
     "media_sources": {"commons": False, "pexels": False, "freesound": False},

@@ -10,9 +10,11 @@ import subprocess
 import threading
 import time
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+
+from styles.store import PresetStore
 
 from .api import Engine
 from .jobs import JobState
@@ -252,7 +254,8 @@ def list_vods(folder: Path, limit: int = 50) -> list[dict[str, Any]]:
 TARGETS = ("auto", "resolve", "ffmpeg")
 
 
-def validate_build(p: dict[str, Any]) -> dict[str, Any]:
+def validate_build(p: dict[str, Any], known: Sequence[str] = BUILD_PRESETS) -> dict[str, Any]:
+    """`known`: the preset slugs a build may use (builtins plus the user's presets)."""
     vod = str(p["vod"])
     out: dict[str, Any] = {"vod": vod, "target": str(p.get("target", "auto")), "ai": bool(p.get("ai", True))}
     if out["target"] not in TARGETS:
@@ -270,8 +273,8 @@ def validate_build(p: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("give a detected clip, a candidate rank (1 = best) or a window")
     presets = p.get("presets")
     if presets is not None:
-        if not isinstance(presets, list) or not presets or any(x not in BUILD_PRESETS for x in presets):  # pyright: ignore[reportUnknownVariableType]
-            raise ValueError(f"presets must be a list of {', '.join(BUILD_PRESETS)}")
+        if not isinstance(presets, list) or not presets or any(x not in known for x in presets):  # pyright: ignore[reportUnknownVariableType]
+            raise ValueError(f"presets must be a list of {', '.join(known)}")
         out["presets"] = [str(x) for x in presets]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
     if p.get("resolve_project"):
         out["resolve_project"] = str(p["resolve_project"])
@@ -312,6 +315,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
             rank=rank,
             kind=p.get("kind"),
             library=settings.folder("library"),
+            styles_dir=settings.folder("styles"),
             use_ai=bool(p.get("ai", True)),
             edits_root=engine.root / "edits",
             renders_root=settings.folder("renders"),
@@ -571,11 +575,20 @@ def register(
 
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
 
-        params = validate_build(p)
+        params = validate_build(p, presets_store().slugs())
         engine.index_dir(params["vod"])  # fails early, in words, if the VOD isn't indexed
         key = json.dumps({k: v for k, v in params.items() if k != "vod"}, sort_keys=True)
         h = params["vod"] if re.match(r"^[0-9a-f]{16}$", params["vod"]) else vod_hash(Path(params["vod"]).expanduser())
         return _job(engine.queue.submit("build", params, dedupe_key=f"build:{h}:{key}"))
+
+    def presets_store() -> PresetStore:
+        return PresetStore(settings.folder("styles"))
+
+    def presets_export(p: dict[str, Any]) -> dict[str, Any]:
+        dest = Path(str(p.get("dest") or settings.folder("styles") / "Exports")).expanduser()
+        if not dest.is_absolute():
+            raise ValueError("dest must be an absolute folder")
+        return {"path": str(presets_store().export(str(p["slug"]), dest))}
 
     def submit_tier2(_: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
@@ -599,6 +612,17 @@ def register(
         "clips.review": review,
         "clips.preview": preview_clip,
         "segments.list": list_segments_rpc,
+        "presets.list": lambda p: {"presets": presets_store().list()},
+        "presets.get": lambda p: presets_store().get(str(p["slug"])),
+        "presets.create": lambda p: presets_store().create(str(p["name"]), str(p.get("base") or "shorts_9x16")),
+        "presets.duplicate": lambda p: presets_store().duplicate(str(p["slug"]), p.get("name")),
+        "presets.rename": lambda p: presets_store().rename(str(p["slug"]), str(p["name"])),
+        "presets.update": lambda p: presets_store().update(str(p["slug"]), dict(p["patch"])),
+        "presets.delete": lambda p: presets_store().delete(str(p["slug"])),
+        "presets.addRef": lambda p: presets_store().add_ref(str(p["slug"]), str(p["value"])),
+        "presets.removeRef": lambda p: presets_store().remove_ref(str(p["slug"]), str(p["id"])),
+        "presets.export": presets_export,
+        "presets.import": lambda p: presets_store().import_zip(Path(str(p["path"]))),
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,
         "twitch.connectPoll": tw.poll,

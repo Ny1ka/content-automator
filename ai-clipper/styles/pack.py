@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-STYLE_SCHEMA_VERSION = "1.0"
+STYLE_SCHEMA_VERSION = "1.1"  # 1.1 (M4.1): transitions, description, provenance; 1.0 files still load
 BUILTIN_DIR = Path(__file__).resolve().parent / "builtin"
 
 
@@ -113,10 +113,22 @@ class MusicSpec(_M):
     max_shift_frames: int = Field(default=4, ge=0, le=12)
 
 
+class TransitionSpec(_M):
+    """Between kept ranges. "cut" is a hard cut (no transition item)."""
+
+    kind: Literal["cut", "fade", "dip", "whip", "zoom"] = "cut"
+    duration_s: float = Field(default=0.0, ge=0, le=2.0)
+    per_min: float = Field(default=0.0, ge=0)  # how often a non-cut transition appears
+
+
+Source = Literal["builtin", "hand", "measured", "project"]
+
+
 class StylePack(_M):
-    schema_version: Literal["1.0"] = STYLE_SCHEMA_VERSION
-    slug: str
-    name: str
+    schema_version: Literal["1.0", "1.1"] = STYLE_SCHEMA_VERSION
+    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9_]{1,39}$")
+    name: str = Field(min_length=1, max_length=60)
+    description: str = Field(default="", max_length=280)
     format: FormatSpec
     pacing: PacingSpec = PacingSpec()
     zoom: ZoomSpec = ZoomSpec()
@@ -126,12 +138,24 @@ class StylePack(_M):
     audio: AudioSpec = AudioSpec()
     structure: StructureSpec = StructureSpec()
     music: MusicSpec = MusicSpec()
+    transitions: TransitionSpec = TransitionSpec()
+    # Where each value came from, by dotted path ("zoom.scale": "measured"). Missing = the pack's origin.
+    provenance: dict[str, Source] = {}
 
 
-def load_pack(slug_or_path: str | Path) -> tuple[StylePack, Path]:
-    """Load by builtin slug or by folder path. Returns the pack and its folder (for assets)."""
+SLUG_RE = r"^[a-z0-9][a-z0-9_]{1,39}$"
+
+
+def load_pack(slug_or_path: str | Path, user_dir: Path | None = None) -> tuple[StylePack, Path]:
+    """Load by slug (user packs in `user_dir`, then builtins) or by folder path. Returns the pack and its
+    folder (for assets)."""
     p = Path(slug_or_path)
-    folder = p if (p / "style.json").exists() else BUILTIN_DIR / str(slug_or_path)
+    if (p / "style.json").exists():
+        folder = p
+    elif user_dir is not None and (user_dir / str(slug_or_path) / "style.json").exists():
+        folder = user_dir / str(slug_or_path)
+    else:
+        folder = BUILTIN_DIR / str(slug_or_path)
     if not (folder / "style.json").exists():
         raise FileNotFoundError(f"no style pack {slug_or_path!r} (looked in {folder})")
     return StylePack.model_validate_json((folder / "style.json").read_text()), folder

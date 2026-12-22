@@ -85,6 +85,7 @@ def build(
     rank: int | None = None,
     kind: str | None = None,
     library: Path | None = None,
+    styles_dir: Path | None = None,
     use_ai: bool = False,
     edits_root: Path,
     renders_root: Path,
@@ -125,7 +126,7 @@ def build(
     for k, preset in enumerate(presets):
         base, span = k / n, 1 / n
         report("plan", base)
-        style, folder = load_pack(preset)
+        style, folder = load_pack(preset, styles_dir)
         name = f"{slugify(meta.get('label', {}).get('title', '') or f'c{candidate or rank or 0}')}_{style.slug}"
         if candidate or rank:
             name = f"c{(candidate or rank or 0):02d}_{name}"
