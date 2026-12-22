@@ -281,3 +281,48 @@ STYLE_MD = Task(
     max_output_tokens=700,
     check=_style_md_check,
 )
+
+
+class InsertPick(BaseModel):
+    line: str = Field(max_length=4)
+    query: str = Field(max_length=60)
+
+
+class InsertPlan(BaseModel):
+    picks: list[InsertPick] = Field(max_length=12)
+
+
+def _insert_plan_fallback(inputs: Mapping[str, Any]) -> InsertPlan:
+    """Tier 0: the code's ranking as offered (best first), queries left to pass 6's keywords."""
+    return InsertPlan(
+        picks=[InsertPick(line=str(i), query="") for i in list(inputs["line_ids"])[: int(inputs["count"]) * 2]]
+    )
+
+
+def _insert_plan_check(out: InsertPlan, inputs: Mapping[str, Any]) -> list[str]:
+    errs: list[str] = []
+    ids = set(inputs["line_ids"])
+    seen: set[str] = set()
+    for p in out.picks:
+        if p.line not in ids:
+            errs.append(f"line must be one of {sorted(ids)}")
+        if p.line in seen:
+            errs.append(f"{p.line} is picked twice")
+        seen.add(p.line)
+        if len(p.query.split()) > 6:
+            errs.append(f"{p.line}: the query is over 6 words")
+    if not out.picks:
+        errs.append("pick at least one line")
+    return errs
+
+
+INSERT_PLAN = Task(
+    name="insert_plan",
+    prompt="insert_plan_v1",
+    output=InsertPlan,
+    fallback=_insert_plan_fallback,
+    tiers=("tier1", "tier2", "tier3"),
+    max_input_tokens=1500,
+    max_output_tokens=300,
+    check=_insert_plan_check,
+)

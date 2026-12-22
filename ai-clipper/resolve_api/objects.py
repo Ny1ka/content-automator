@@ -419,6 +419,10 @@ class TimelineItem:
     def set_clip_color(self, color: str) -> None:
         call(self.raw, "SetClipColor", color, accept=anything)
 
+    def set_enabled(self, enabled: bool) -> None:
+        """Enable or disable the item (a disabled item never renders). Raises if Resolve refuses."""
+        call(self.raw, "SetClipEnabled", enabled)
+
     def add_fusion_zoom(self, size: Sequence[tuple[int, float]], pivot: tuple[float, float] = (0.5, 0.5)) -> Any:
         """MediaIn -> Transform -> MediaOut scaling about `pivot` (normalized, y down, like the IR).
 

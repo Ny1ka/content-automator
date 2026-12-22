@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from edit_ir import EditIR, Source, TimelineSpec
 from index.view import IndexView
@@ -12,6 +13,7 @@ from styles.pack import StylePack
 from .captions import captions
 from .context import SOURCE_ID, PassContext
 from .finish import color_loudness
+from .inserts import inserts
 from .layout import layout
 from .music import music
 from .sfx import sfx
@@ -26,6 +28,7 @@ PASSES: tuple[tuple[str, Pass], ...] = (
     ("layout", layout),
     ("zoom", zoom),
     ("captions", captions),
+    ("inserts", inserts),
     ("sfx", sfx),
     ("music", music),
     ("color_loudness", color_loudness),
@@ -72,8 +75,14 @@ def build_short(
     hook: str | None = None,
     kind: str | None = None,
     library: Path | None = None,
+    media: Any = None,
+    router: Any = None,
+    report: dict[str, Any] | None = None,
 ) -> EditIR:
-    ctx = PassContext(view=view, style=style, style_dir=style_dir, window=window, hook=hook, kind=kind, library=library)
+    ctx = PassContext(
+        view=view, style=style, style_dir=style_dir, window=window, hook=hook, kind=kind, library=library,
+        media=media, router=router, report=report if report is not None else {},
+    )  # fmt: skip
     ir = empty_ir(ctx, job=job, deliverable=deliverable, version=version)
     for _, fn in PASSES:
         ir = fn(ir, ctx)

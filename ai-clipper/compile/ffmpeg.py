@@ -29,6 +29,7 @@ from edit_ir import (
     Effect,
     Item,
     LutParams,
+    MediaInsert,
     Music,
     Range,
     SaturationParams,
@@ -207,6 +208,7 @@ def _render_graph(
         else:
             continue
         vcur = nxt
+    vcur = insert_layers(g, ir, vcur)
     cards_dir = work_dir / "cards"
     cards_dir.mkdir(exist_ok=True)
     for cap in sorted((i for i in ir.items if isinstance(i, Caption)), key=lambda c: c.record.start):
@@ -271,6 +273,59 @@ def _render_graph(
     stats = {"render_s": round(dt, 2), "frames": total, "loudness_fix_db": fix}
     (work_dir / "render.json").write_text(json.dumps(stats))
     return RenderResult(out, float(frames_to_seconds(total, fps)), total, round(dt, 2), cmd)
+
+
+STILL_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".heic")
+
+
+def insert_layers(g: _Graph, ir: EditIR, vcur: str) -> str:
+    """Media inserts (V3) over the edit, under the captions. An open slot with no asset renders nothing
+    (external-media plan §3.6). `contain` fits the media inside its box over a blurred, darkened copy of
+    itself, never over black, or over the footage itself for a card (`background: none`)."""
+    tl = ir.timeline
+    fps, W, H = tl.fps, tl.width, tl.height  # noqa: N806
+    rate = f"{fps.numerator}/{fps.denominator}"
+    for m in sorted((i for i in ir.items if isinstance(i, MediaInsert) and i.asset), key=lambda i: i.record.start):
+        a = frames_to_seconds(m.record.start, fps)
+        d = frames_to_seconds(m.record.duration, fps)
+        path = m.asset.lower()
+        if path.endswith(STILL_EXT):
+            idx = g.input("-loop", "1", "-framerate", rate, "-t", _f(d), "-i", m.asset)
+        elif path.endswith(".gif"):
+            idx = g.input("-ignore_loop", "0", "-t", _f(d), "-i", m.asset)
+        else:
+            idx = g.input("-ss", _f(frames_to_seconds(m.source_in, fps)), "-t", _f(d), "-i", m.asset)
+        pl = m.placement
+        bw, bh = _even(W * pl.w), _even(H * pl.h)
+        src = g.label("ins")
+        crop = ""
+        if m.crop is not None:  # a VOD replay shows only the gameplay part of the frame
+            c = m.crop
+            crop = f",crop=trunc(iw*{c.w:.6f}/2)*2:trunc(ih*{c.h:.6f}/2)*2:trunc(iw*{c.x:.6f}):trunc(ih*{c.y:.6f})"
+        g.add(f"[{idx}:v]fps={rate},format=rgba{crop},setsar=1[{src}]")
+        lay = g.label("insl")
+        if m.fit == "contain" and m.background == "none":  # a card or sticker: the footage shows around it
+            g.add(f"[{src}]scale={bw}:{bh}:force_original_aspect_ratio=decrease,"
+                  f"pad={bw}:{bh}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,setsar=1[{lay}]")  # fmt: skip
+        elif m.fit == "contain":
+            bg, fg, bgb, fgs = g.label("ibg"), g.label("ifg"), g.label("ibgb"), g.label("ifgs")
+            g.add(f"[{src}]split=2[{bg}][{fg}]")
+            g.add(f"[{bg}]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},gblur=sigma=30,"
+                  f"eq=brightness=-0.15[{bgb}]")  # fmt: skip
+            g.add(f"[{fg}]scale={bw}:{bh}:force_original_aspect_ratio=decrease[{fgs}]")
+            g.add(f"[{bgb}][{fgs}]overlay=x=(W-w)/2:y=(H-h)/2,setsar=1[{lay}]")
+        else:
+            g.add(f"[{src}]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},setsar=1[{lay}]")
+        shifted = g.label("inss")
+        g.add(f"[{lay}]setpts=PTS-STARTPTS+{_f(a)}/TB[{shifted}]")
+        nxt = g.label("insc")
+        b = _f(a + d - Fraction(1, 1000))
+        g.add(
+            f"[{vcur}][{shifted}]overlay=x={_even(W * pl.x)}:y={_even(H * pl.y)}:eof_action=pass:"
+            f"enable='between(t,{_f(a)},{b})'[{nxt}]"
+        )
+        vcur = nxt
+    return vcur
 
 
 def music_mix(g: _Graph, ir: EditIR, amix: list[str]) -> list[str]:

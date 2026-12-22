@@ -222,6 +222,7 @@ def cmd_segments(a: argparse.Namespace, root: Path) -> int:
 
 def cmd_build(a: argparse.Namespace, root: Path) -> int:
     from .build import build
+    from .media_api import make_finder
     from .settings import Settings
 
     engine = Engine(root)
@@ -247,6 +248,7 @@ def cmd_build(a: argparse.Namespace, root: Path) -> int:
         library=Path(a.library) if a.library else Settings(root).folder("library"),
         styles_dir=Settings(root).folder("styles"),
         check=not a.no_check,
+        media=lambda: make_finder(Settings(root), root),
     )
     for r in results:
         print(

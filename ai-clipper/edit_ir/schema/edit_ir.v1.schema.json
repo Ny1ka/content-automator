@@ -525,6 +525,7 @@
     },
     "MediaInsert": {
       "additionalProperties": false,
+      "description": "External media over the footage on V3 (pass 6, external-media plan \u00a73).\n\nA **slot** (`slot=True`) is an essential insert the planner couldn't fill with confidence (\u00a73.6). With\nan `asset` (a self-made text card) that card renders; with no asset nothing renders, and Resolve shows\na disabled placeholder and a marker to fill it by hand.",
       "properties": {
         "alternates": {
           "items": {
@@ -534,7 +535,63 @@
           "type": "array"
         },
         "asset": {
+          "default": "",
           "title": "Asset",
+          "type": "string"
+        },
+        "background": {
+          "default": "blur",
+          "enum": [
+            "blur",
+            "none"
+          ],
+          "title": "Background",
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "credit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Credit"
+        },
+        "crop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Crop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fit": {
+          "default": "cover",
+          "enum": [
+            "cover",
+            "contain"
+          ],
+          "title": "Fit",
           "type": "string"
         },
         "id": {
@@ -546,6 +603,30 @@
           "default": "media",
           "title": "Kind",
           "type": "string"
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
         },
         "placement": {
           "$ref": "#/$defs/Placement",
@@ -574,6 +655,41 @@
         "record": {
           "$ref": "#/$defs/Range"
         },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "referential",
+                "illustrative",
+                "reaction",
+                "callback"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "slot": {
+          "default": false,
+          "title": "Slot",
+          "type": "boolean"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
         "source_in": {
           "default": 0,
           "minimum": 0,
@@ -590,8 +706,7 @@
       "required": [
         "id",
         "record",
-        "provenance",
-        "asset"
+        "provenance"
       ],
       "title": "MediaInsert",
       "type": "object"
@@ -1172,8 +1287,11 @@
       "type": "number"
     },
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "default": "1.1",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },

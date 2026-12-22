@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .timebase import Fps, Span
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"  # 1.1 (Phase 5): optional insert fields (role, confidence, licence, slot)
 
 TrackId = Literal["V1", "V2", "V3", "V4", "V5", "A1", "A2", "A3"]
 
@@ -208,14 +208,42 @@ class Sfx(_Item):
     trigger: str | None = None  # id of the item that caused it (zoom_…, media_…, clip_…)
 
 
+InsertRole = Literal["referential", "illustrative", "reaction", "callback"]
+
+
 class MediaInsert(_Item):
+    """External media over the footage on V3 (pass 6, external-media plan §3).
+
+    A **slot** (`slot=True`) is an essential insert the planner couldn't fill with confidence (§3.6). With
+    an `asset` (a self-made text card) that card renders; with no asset nothing renders, and Resolve shows
+    a disabled placeholder and a marker to fill it by hand.
+    """
+
     kind: Literal["media"] = "media"
     track: Literal["V3"] = "V3"
-    asset: str
-    source_in: int = Field(default=0, ge=0)
+    asset: str = ""
+    source_in: int = Field(default=0, ge=0)  # timeline frames into a video asset
+    crop: Crop | None = None  # the part of the asset to show (a VOD replay shows only the gameplay)
     placement: Placement = Placement()
+    fit: Literal["cover", "contain"] = "cover"
+    # contain only: what fills the rest of the box. blur: a blurred, darkened copy; none: the footage
+    # shows through (cards and stickers with their own transparency).
+    background: Literal["blur", "none"] = "blur"
     query: str | None = None
     alternates: list[str] = Field(default_factory=list)
+    role: InsertRole | None = None
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    source: str | None = None  # library | commons | pexels | link | generated | vod | chat
+    license: str | None = None
+    credit: str | None = None
+    line: str | None = None  # what was said that called for it
+    slot: bool = False
+
+    @model_validator(mode="after")
+    def _asset_or_slot(self) -> MediaInsert:
+        if not self.asset and not self.slot:
+            raise ValueError(f"{self.id}: an insert needs an asset unless it's an open slot")
+        return self
 
 
 class Music(_Item):
@@ -335,7 +363,7 @@ class TimelineSpec(_Model):
 
 
 class EditIR(_Model):
-    schema_version: Literal["1.0"] = SCHEMA_VERSION
+    schema_version: Literal["1.0", "1.1"] = SCHEMA_VERSION
     job: str
     deliverable: str
     version: int = Field(ge=1)

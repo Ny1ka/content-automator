@@ -23,6 +23,23 @@
   (yt-dlp), measured, and listed under Settings › Storage.
 - Fixed: HTTPS calls failed with a certificate error on this Python (python.org builds ship without CA
   certificates). This affected Twitch sign-in too.
+- Inserts in edits (M5.3, ADR 0029). A preset whose references use pictures, memes or text cards now
+  puts them in its shorts, on the lines where the references would.
+  - **What gets inserted:** a named thing's own picture (from your library, or from Commons when it's
+    turned on), memes from your `reactions`/`memes` folders on real reactions, and self-made text cards
+    for "3 hours later".
+  - **When it isn't sure:** it leaves the insert out, and the footage plays as normal.
+    - A picture the line points at ("look at this") becomes a slot to fill instead: a text card with
+      the name, or in Resolve a disabled placeholder with a red marker.
+    - A bare first name never pulls a stranger's picture off Wikipedia.
+  - **Credits:** every render with others' media gets a `.credits.txt` with their credit lines.
+  - **Resolve:** inserts are placed on V3, with the credit, licence and line in a marker.
+  - **Format:** the edit format is now 1.1. Older edits still open.
+- Callbacks from your own stream (M5.4, ADR 0030), in presets whose references use screenshots, cards
+  or clips:
+  - **Chat cards:** when you read out or answer a chat message, the message shows as a chat card. This
+    needs a chat export added to the index.
+  - **Instant replays:** when you scream or gasp at something, the gameplay just before it plays again.
 
 ## Unreleased: phase 4 (style packs)
 

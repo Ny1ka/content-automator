@@ -32,6 +32,7 @@ from edit_ir import (
     EditIR,
     Effect,
     LutParams,
+    MediaInsert,
     Music,
     Placement,
     SaturationParams,
@@ -463,6 +464,12 @@ def compile_resolve(
             f"music: gain {beds[0].gain_db} dB and fades not applied (no audio level API); lower A3 in the mixer"
         )
 
+    # inserts on V3 -------------------------------------------------------------------------------
+    ins = sorted((i for i in ir.items if isinstance(i, MediaInsert)), key=lambda i: i.record.start)
+    if ins:
+        report("V3 inserts", 0.9)
+        count += _place_inserts(pool, tl, ins, bins["Inserts"], work_dir / "inserts", fps, W, H, entries, warnings)
+
     # effects ------------------------------------------------------------------------------------
     video_items = [i for t in (1, 2) for i in tl.items("video", t)]
     for e in (i for i in ir.items if isinstance(i, Effect)):
@@ -480,7 +487,7 @@ def compile_resolve(
                 warnings.append(f"{e.id}: effect {p.type} not compiled to Resolve yet")
         except ResolveCallFailed as err:
             warnings.append(f"{e.id}: {err}")
-    for other in (i for i in ir.items if i.kind in ("media", "graphic")):
+    for other in (i for i in ir.items if i.kind == "graphic"):
         warnings.append(f"{other.id}: {other.kind} items are not compiled to Resolve yet")
     warnings.append(f"loudness: not normalized to {ir.loudness_lufs} LUFS in Resolve (FFmpeg render does it)")
 
@@ -501,6 +508,124 @@ def compile_resolve(
     report("done", 1.0)
     log.info("resolve build", extra=result.to_json())
     return result
+
+
+STILL_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".heic")
+
+
+def encode_still(path: Path, frames: int, fps: Fraction, out: Path, max_w: int, max_h: int) -> tuple[Path, int, int]:
+    """A picture as a ProRes 4444 clip of exactly `frames` frames, no bigger than twice the timeline (a
+    40-megapixel photo would make a huge file). Returns (clip, width, height)."""
+    from PIL import Image
+
+    with Image.open(path) as im:
+        w, h = im.size
+    s = min(1.0, 2 * max_w / w, 2 * max_h / h)
+    w2, h2 = max(2, int(w * s) // 2 * 2), max(2, int(h * s) // 2 * 2)
+    if not out.exists():
+        tmp = out.with_suffix(".tmp.mov")
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", f"{fps.numerator}/{fps.denominator}",
+             "-i", str(path), "-frames:v", str(frames), "-vf", f"scale={w2}:{h2}", "-c:v", "prores_ks",
+             "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "8", str(tmp)],
+            check=True, capture_output=True,
+        )  # fmt: skip
+        tmp.replace(out)
+    return out, w2, h2
+
+
+def _media_size(path: str) -> tuple[int, int]:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0",
+         path], capture_output=True, text=True, check=False,
+    ).stdout.strip()  # fmt: skip
+    try:
+        w, h = (int(x) for x in out.split(",")[:2])
+        return w, h
+    except ValueError:
+        return 0, 0
+
+
+def _place_inserts(
+    pool: Any,
+    tl: Timeline,
+    ins: list[MediaInsert],
+    bin_: Any,
+    work: Path,
+    fps: Fraction,
+    W: int,  # noqa: N803
+    H: int,  # noqa: N803
+    entries: list[MapEntry],
+    warnings: list[str],
+) -> int:
+    """Inserts on V3 with their placement, a marker on each with its source and credit. An open slot
+    with no asset gets a disabled placeholder (it never renders) and a red timeline marker saying what to
+    fill it with. If Resolve won't disable it, the placeholder is removed and only the marker stays."""
+    from media.generate import slot_placeholder
+
+    work.mkdir(parents=True, exist_ok=True)
+    plan: list[tuple[MediaInsert, Path, int, int, bool]] = []  # (insert, clip file, w, h, placeholder)
+    for m in ins:
+        n = m.record.duration
+        if not m.asset:
+            png = slot_placeholder(m.query or "media", m.line or "", W, H, work)
+            mov, w, h = encode_still(png, n, fps, work / f"{png.stem}_{n}f.mov", W, H)
+            plan.append((m, mov, w, h, True))
+        elif m.asset.lower().endswith(STILL_EXT):
+            src = Path(m.asset)
+            mov, w, h = encode_still(src, n, fps, work / f"{m.id}_{src.stem[:40]}_{n}f.mov", W, H)
+            plan.append((m, mov, w, h, False))
+        else:
+            w, h = _media_size(m.asset)
+            plan.append((m, Path(m.asset), w, h, False))
+    media = pool.import_media([str(p) for _, p, _, _, _ in plan], bin_)
+    specs: list[AppendSpec] = []
+    for (m, path, _, _, _), mi in zip(plan, media, strict=True):
+        if path.suffix == ".mov" and path.parent == work:
+            specs.append(AppendSpec(mi, 0, m.record.duration, 3, m.record.start, "video"))
+        else:
+            mfps = Fraction(mi.fps).limit_denominator(1001) if mi.fps else fps
+            a = rescale(m.source_in, fps, mfps)
+            b = a + max(1, rescale(m.record.duration, fps, mfps))
+            if mi.frames > 0 and b > mi.frames:
+                warnings.append(f"{m.id}: the clip is shorter than the insert; it ends early")
+                b = mi.frames
+            specs.append(AppendSpec(mi, a, b, 3, m.record.start, "video"))
+    placed = pool.append(tl, specs)
+    n_placed = 0
+    for (m, path, w, h, placeholder), item in zip(plan, placed, strict=True):
+        n_placed += 1
+        rec = (m.record.start, m.record.end)
+        _check_span(item, rec, m.id, warnings)
+        if w and h:
+            try:
+                item.set_props(layer_props(w, h, W, H, m.crop, m.placement, m.fit))
+            except ResolveCallFailed as err:
+                warnings.append(f"{m.id}: placement not set ({err})")
+        if m.fit == "contain" and m.background == "blur":
+            warnings.append(f"{m.id}: shown contained without the blurred fill the FFmpeg render adds")
+        note = " · ".join(x for x in (m.credit, m.license, m.line and f"“{m.line[:80]}”") if x)
+        try:
+            item.add_marker(0, custom_data=m.id, note=note[:250])
+        except ResolveCallFailed:
+            warnings.append(f"{m.id}: item marker not written")
+        if m.slot:
+            what = f"Fill this slot: {m.query or 'media'}" + (f" (“{(m.line or '')[:60]}”)" if m.line else "")
+            try:
+                tl.add_marker(m.record.start, color="Red", name="Slot to fill", note=what, duration=m.record.duration,
+                              custom_data=f"slot|{m.id}")  # fmt: skip
+            except ResolveCallFailed:
+                warnings.append(f"{m.id}: slot marker not written")
+        if placeholder:
+            try:
+                item.set_enabled(False)
+            except ResolveCallFailed:
+                tl.delete_items([item])
+                warnings.append(f"{m.id}: couldn't disable the slot placeholder, so it was removed (marker kept)")
+                continue
+        role = "slot" if placeholder else "insert"
+        entries.append(MapEntry(m.id, role, "V3", (item.start, item.end), m.asset or str(path)))
+    return n_placed
 
 
 def render_timeline(project: Project, tl: Timeline, out: Path, *, fps: Fraction, width: int, height: int) -> Path:

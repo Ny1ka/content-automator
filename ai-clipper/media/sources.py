@@ -76,6 +76,7 @@ class Commons:
 
     def __init__(self, get_json: GetJson = net.get_json) -> None:
         self._get = get_json
+        self.fame: dict[str, int] = {}
 
     def _api(self, host: str, params: dict[str, str | int]) -> dict[str, Any]:
         for attempt in (0, 1):
@@ -104,12 +105,16 @@ class Commons:
         return out
 
     def entity_files(self, ids: list[str]) -> dict[str, list[tuple[str, str]]]:
-        """For each item, its Commons files from PICTURE_PROPS: [(role, 'File name.jpg'), …]."""
+        """For each item, its Commons files from PICTURE_PROPS: [(role, 'File name.jpg'), …]. Also notes
+        each item's sitelink count (how many Wikipedias cover it) in `self.fame`."""
         if not ids:
             return {}
-        r = self._api("www.wikidata.org", {"action": "wbgetentities", "ids": "|".join(ids), "props": "claims"})
+        r = self._api(
+            "www.wikidata.org", {"action": "wbgetentities", "ids": "|".join(ids), "props": "claims|sitelinks"}
+        )
         out: dict[str, list[tuple[str, str]]] = {}
         for qid, ent in cast(dict[str, dict[str, Any]], r.get("entities", {})).items():
+            self.fame[qid] = len(cast(dict[str, Any], ent.get("sitelinks", {})))
             claims = cast(dict[str, list[dict[str, Any]]], ent.get("claims", {}))
             files: list[tuple[str, str]] = []
             for prop, role in PICTURE_PROPS:
@@ -171,7 +176,8 @@ class Commons:
             infos.sort(key=lambda rem: order.index(got.get(rem.id, "image")))
             for rem in infos:
                 rem.entity = {"id": e["id"], "label": e["label"], "description": e["description"],
-                              "matched": e["matched"], "role": got.get(rem.id, "image")}  # fmt: skip
+                              "matched": e["matched"], "role": got.get(rem.id, "image"),
+                              "sitelinks": str(self.fame.get(e["id"], 0))}  # fmt: skip
                 rem.tags = [e["label"], got.get(rem.id, "image")]
                 out.append(rem)
         return out

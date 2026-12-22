@@ -110,3 +110,36 @@ where it came from and what Claude already verified, so the human test is the la
   footage's own scene changes flagged), and an "Off" preset 20 with captions, zooms and cuts out of range.
   Not verified: whether the scores match your eye, tolerances on real creator references, smooth zooms
   under about 1.1×.
+
+## Phase 5 (CHECKPOINT 5): media library and inserts
+
+- [ ] Media library: put a handful of your own memes, reaction pictures and clips in the Library folder's
+  `memes`, `reactions`, `images` and `clips` folders (names don't matter). Run `engine library scan`, then
+  `engine library search "<what's in one>"` for a few. Is the right file first? Try it with and without
+  the picture-search model (`engine models get clip --yes`).
+- [ ] Online sources: turn on Wikimedia Commons, and Pexels/Freesound with your own free keys. Build a
+  short where you name a famous place or person. Was the right picture used? Open the `.credits.txt` next
+  to the render and check the credit and licence against the file's Commons or Pexels page.
+- [ ] Links as references: add 2–3 YouTube Shorts / TikTok / Instagram links to a preset and run Learn
+  style. They should download (Settings › Storage › Reference downloads), measure and appear in the
+  report like files do.
+- [ ] Inserts in a build: make a preset from one with inserts in its references (or set
+  `inserts.enabled`) and build 3–4 shorts from a VOD where you name things. For each insert ask:
+  - Does it fit the line?
+  - Is it on time?
+  - Would you have put one there?
+
+  Then check the misses:
+  - Every dropped insert should be in the build's report with a reason.
+  - No short should have a black gap where an insert was left out.
+- [ ] Slots to fill: in Resolve, open a build with a "Slot to fill" marker. The placeholder on V3 should
+  be disabled, and the marker's note should name the line. Drop your own picture on it and enable it.
+- [ ] Friends' names: on a stream where you talk about friends by first name, check that no stranger's
+  picture (a town, a footballer with the same first name) appears.
+- [ ] Callbacks: index a stream with its chat export (TwitchDownloader JSON) and build shorts with a
+  preset that uses screenshots and clips.
+  - **Chat cards:** do they show the message you were reading or answering, starting when you start
+    reading it?
+  - **Instant replays:** does a replay after a scream show what you screamed at, framed like the
+    gameplay?
+  - **Never shown:** a link, or a message you didn't read out or answer.

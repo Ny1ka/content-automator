@@ -100,7 +100,10 @@ def build(
     render_with: str = "ffmpeg",
     progress: Callable[[str, float], None] | None = None,
     check: bool = True,
+    media: Callable[[], Any] | None = None,
 ) -> list[BuildResult]:
+    """`media` makes the pass-6 media finder (`engine.media_api.make_finder`), only for presets that use
+    inserts. With `use_ai`, the on-device model also chooses insert lines (INSERT_PLAN)."""
     from compile.ffmpeg import compile_ffmpeg
     from passes.build import build_short
 
@@ -125,6 +128,7 @@ def build(
             meta["label"] = label
     report = progress or _no_progress
     store = VersionStore(edits_root)
+    finder: Any = None
     results: list[BuildResult] = []
     n = len(presets)
     for k, preset in enumerate(presets):
@@ -136,10 +140,23 @@ def build(
             name = f"c{(candidate or rank or 0):02d}_{name}"
         version = (store.versions(job, name) or [0])[-1] + 1
         lab: dict[str, Any] = meta.get("label") or {}
+        insert_router: Any = None
+        if style.inserts.enabled:
+            if finder is None and media is not None:
+                finder = media()
+            if use_ai:
+                if router is None:
+                    from ai.router import Router
 
+                    from .settings import ai_config
+
+                    router = Router(ai_config())
+                insert_router = router
+        notes: dict[str, Any] = {}
         plan = partial(
             build_short, view, style_dir=folder, window=window, job=job, deliverable=name, version=version,
-            hook=lab.get("hook") or None, kind=kind or lab.get("type"), library=library,
+            hook=lab.get("hook") or None, kind=kind or lab.get("type"), library=library, media=finder,
+            router=insert_router, report=notes,
         )  # fmt: skip
         learning = learning_for(folder)
         ir, plan_check = plan_with_retries(plan, style, learning, view, enabled=check and style.check.enabled)
@@ -174,10 +191,39 @@ def build(
                     record_score(styles_dir, style.slug, out_check, str(video))
             path.with_name(f"v{version}.check.json").write_text(json.dumps(checked, indent=1, default=str))
         summary["check"] = checked
+        if style.inserts.enabled:
+            summary["inserts"] = insert_summary(ir, notes.get("inserts") or {}, out if video else None)
         summary.update(meta)
         results.append(BuildResult(name, path, video, window, summary))
         log.info("built", extra={"deliverable": name, "video": str(video)})
     return results
+
+
+def insert_summary(ir: EditIR, notes: dict[str, Any], video: Path | None) -> dict[str, Any]:
+    """What pass 6 did, and the credits file next to the render (external-media plan §3.4)."""
+    from edit_ir import MediaInsert
+
+    ins = [i for i in ir.items if isinstance(i, MediaInsert)]
+    slots = [
+        {"id": m.id, "query": m.query, "line": m.line, "start_s": round(m.record.start / float(ir.timeline.fps), 2)}
+        for m in ins
+        if m.slot
+    ]
+    credits = list(dict.fromkeys(m.credit for m in ins if m.credit and m.license not in (None, "own")))
+    linked = any(m.source == "link" for m in ins)
+    out: dict[str, Any] = {
+        "placed": sum(1 for m in ins if not m.slot), "slots": slots, "credits": credits,
+        "budget": notes.get("budget"), "dropped": notes.get("dropped", []),
+        "source_errors": notes.get("source_errors", []),
+    }  # fmt: skip
+    if video is not None and (credits or linked):
+        f = video.with_suffix(".credits.txt")
+        lines = [f"Media credits for {video.stem}", "", *[f"- {c}" for c in credits]]
+        if linked:
+            lines += ["", "Some media came from links you pasted: you're responsible for the rights to it."]
+        f.write_text("\n".join(lines) + "\n")
+        out["credits_file"] = str(f)
+    return out
 
 
 def plan_with_retries(

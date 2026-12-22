@@ -55,7 +55,7 @@ STAGES: tuple[Stage, ...] = (
     Stage("layout", 2, s.stage_layout, deps=("vision",), optional=True, outputs=("layout.json",)),
     Stage(
         "twitch",
-        1,
+        2,  # 2 (M5.4): also keeps the chat messages, for chat-card callbacks
         s.stage_twitch,
         optional=True,
         params=("twitch_vod", "chat_path", "chat_sig"),

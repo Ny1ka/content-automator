@@ -313,6 +313,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
         from resolve_api.connect import running
 
         from .build import build, plan_target
+        from .media_api import make_finder
 
         p = ctx.job.params
         resolve, render_with = plan_target(str(p.get("target", "auto")), running())
@@ -345,6 +346,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
             render_with=render_with,
             progress=lambda stage, f: ctx.progress(f"build:{stage}", min(0.99, 0.02 + 0.97 * f)),
             check=bool(p.get("check", True)),
+            media=lambda: make_finder(settings, engine.root),
         )
         deliverables: list[dict[str, Any]] = []
         for r in results:

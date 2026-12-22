@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import subprocess
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 
 from edit_ir import Clip, EditIR, Item, parse_fps, rescale, seconds_to_frames
 from index.paths import data_root
@@ -25,6 +26,9 @@ class PassContext:
     hook: str | None = None  # the hook line the clip label picked (pass 2's cold open)
     kind: str | None = None  # clip type (funny, crazy…) or segment activity (gameplay…): music mood
     library: Path | None = None  # the user's media library (pass 8 reads `music/` under it)
+    media: Any = None  # a media.finder.Finder for pass 6 (None: self-made cards only)
+    router: Any = None  # an ai.router.Router for pass 6's line choice (None: the rules fallback)
+    report: dict[str, Any] = field(default_factory=lambda: dict[str, Any]())  # what passes want the build to say
 
     @property
     def vod(self) -> dict[str, object]:

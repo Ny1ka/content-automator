@@ -280,6 +280,8 @@ def test_stage_twitch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert out["chat"] is True and out["clips"] == 0
     assert "isn't connected" in out["warnings"][0]
     assert json.loads((tmp_path / "chat.json").read_text())["messages"] == 3
+    kept = [json.loads(x) for x in (tmp_path / "chat_messages.jsonl").read_text().splitlines()]
+    assert len(kept) == 3 and set(kept[0]) == {"t", "user", "text"}  # for chat-card callbacks (M5.4)
     assert json.loads((tmp_path / "twitch.json").read_text())["vod_id"] == "777"
 
 

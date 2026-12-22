@@ -99,7 +99,7 @@
   "params": {
    "action": "wbgetentities",
    "ids": "Q597|Q37567902|Q207199",
-   "props": "claims",
+   "props": "claims|sitelinks",
    "format": "json"
   },
   "response": {
@@ -12383,6 +12383,1353 @@
         "rank": "normal"
        }
       ]
+     },
+     "sitelinks": {
+      "abstractwiki": {
+       "site": "abstractwiki",
+       "title": "Q597",
+       "badges": []
+      },
+      "acewiki": {
+       "site": "acewiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "adywiki": {
+       "site": "adywiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "afwiki": {
+       "site": "afwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "alswiki": {
+       "site": "alswiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "amwiki": {
+       "site": "amwiki",
+       "title": "\u120a\u12dd\u1266\u1295",
+       "badges": []
+      },
+      "angwiki": {
+       "site": "angwiki",
+       "title": "Olisipo",
+       "badges": []
+      },
+      "anwiki": {
+       "site": "anwiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "arcwiki": {
+       "site": "arcwiki",
+       "title": "\u0720\u072b\u0712\u0718\u0722\u0710",
+       "badges": []
+      },
+      "arwiki": {
+       "site": "arwiki",
+       "title": "\u0644\u0634\u0628\u0648\u0646\u0629",
+       "badges": []
+      },
+      "arywiki": {
+       "site": "arywiki",
+       "title": "\u0644\u0634\u0628\u0648\u0646\u0629",
+       "badges": []
+      },
+      "arzwiki": {
+       "site": "arzwiki",
+       "title": "\u0644\u064a\u0634\u0628\u0648\u0627",
+       "badges": []
+      },
+      "astwiki": {
+       "site": "astwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "avkwiki": {
+       "site": "avkwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "avwiki": {
+       "site": "avwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "aywiki": {
+       "site": "aywiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "azbwiki": {
+       "site": "azbwiki",
+       "title": "\u0644\u06cc\u0633\u0628\u0648\u0646",
+       "badges": []
+      },
+      "azwiki": {
+       "site": "azwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "banwiki": {
+       "site": "banwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "bat_smgwiki": {
+       "site": "bat_smgwiki",
+       "title": "Lisabuona",
+       "badges": []
+      },
+      "bawiki": {
+       "site": "bawiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "bclwiki": {
+       "site": "bclwiki",
+       "title": "Lisboa, Portugal",
+       "badges": []
+      },
+      "be_x_oldwiki": {
+       "site": "be_x_oldwiki",
+       "title": "\u041b\u0456\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "bewiki": {
+       "site": "bewiki",
+       "title": "\u041b\u0456\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "bewwiki": {
+       "site": "bewwiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "bgwiki": {
+       "site": "bgwiki",
+       "title": "\u041b\u0438\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "bnwiki": {
+       "site": "bnwiki",
+       "title": "\u09b2\u09bf\u09b8\u09ac\u09a8",
+       "badges": []
+      },
+      "bnwikivoyage": {
+       "site": "bnwikivoyage",
+       "title": "\u09b2\u09bf\u09b8\u09ac\u09a8",
+       "badges": []
+      },
+      "bowiki": {
+       "site": "bowiki",
+       "title": "\u0f63\u0f72\u0f0b\u0f66\u0f72\u0f0b\u0f56\u0f71\u0f7c\u0f53\u0f0d",
+       "badges": []
+      },
+      "brwiki": {
+       "site": "brwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "bswiki": {
+       "site": "bswiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "bswikinews": {
+       "site": "bswikinews",
+       "title": "Kategorija:Lisabon",
+       "badges": []
+      },
+      "cawiki": {
+       "site": "cawiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "cawikinews": {
+       "site": "cawikinews",
+       "title": "Categoria:Lisboa",
+       "badges": []
+      },
+      "cbk_zamwiki": {
+       "site": "cbk_zamwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "cdowiki": {
+       "site": "cdowiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "cebwiki": {
+       "site": "cebwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "cewiki": {
+       "site": "cewiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "ckbwiki": {
+       "site": "ckbwiki",
+       "title": "\u0644\u06cc\u0633\u0628\u06c6\u0646",
+       "badges": []
+      },
+      "commonswiki": {
+       "site": "commonswiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "cowiki": {
+       "site": "cowiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "crhwiki": {
+       "site": "crhwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "csbwiki": {
+       "site": "csbwiki",
+       "title": "Lizb\u00f3na",
+       "badges": []
+      },
+      "cswiki": {
+       "site": "cswiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "cswikivoyage": {
+       "site": "cswikivoyage",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "cuwiki": {
+       "site": "cuwiki",
+       "title": "\u041b\u0438\u0441\u0430\u0431\u043e\u043d\u044a",
+       "badges": []
+      },
+      "cvwiki": {
+       "site": "cvwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "cywiki": {
+       "site": "cywiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "dawiki": {
+       "site": "dawiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "dewiki": {
+       "site": "dewiki",
+       "title": "Lissabon",
+       "badges": [
+        "Q17437798"
+       ]
+      },
+      "dewikinews": {
+       "site": "dewikinews",
+       "title": "Kategorie:Lissabon",
+       "badges": []
+      },
+      "dewikisource": {
+       "site": "dewikisource",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "dewikivoyage": {
+       "site": "dewikivoyage",
+       "title": "Lissabon",
+       "badges": [
+        "Q17437798"
+       ]
+      },
+      "diqwiki": {
+       "site": "diqwiki",
+       "title": "Lizbon",
+       "badges": []
+      },
+      "dsbwiki": {
+       "site": "dsbwiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "eewiki": {
+       "site": "eewiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "elwiki": {
+       "site": "elwiki",
+       "title": "\u039b\u03b9\u03c3\u03b1\u03b2\u03cc\u03bd\u03b1",
+       "badges": []
+      },
+      "elwikivoyage": {
+       "site": "elwikivoyage",
+       "title": "\u039b\u03b9\u03c3\u03b1\u03b2\u03cc\u03bd\u03b1",
+       "badges": []
+      },
+      "enwiki": {
+       "site": "enwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "enwikinews": {
+       "site": "enwikinews",
+       "title": "Category:Lisbon",
+       "badges": []
+      },
+      "enwikiquote": {
+       "site": "enwikiquote",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "enwikivoyage": {
+       "site": "enwikivoyage",
+       "title": "Lisbon",
+       "badges": [
+        "Q17559452"
+       ]
+      },
+      "eowiki": {
+       "site": "eowiki",
+       "title": "Lisbono",
+       "badges": []
+      },
+      "eowikivoyage": {
+       "site": "eowikivoyage",
+       "title": "Lisbono",
+       "badges": []
+      },
+      "eswiki": {
+       "site": "eswiki",
+       "title": "Lisboa",
+       "badges": [
+        "Q17437796"
+       ]
+      },
+      "eswikiquote": {
+       "site": "eswikiquote",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "eswikivoyage": {
+       "site": "eswikivoyage",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "etwiki": {
+       "site": "etwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "etwikiquote": {
+       "site": "etwikiquote",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "euwiki": {
+       "site": "euwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "extwiki": {
+       "site": "extwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "fawiki": {
+       "site": "fawiki",
+       "title": "\u0644\u06cc\u0633\u0628\u0648\u0646",
+       "badges": []
+      },
+      "fawikiquote": {
+       "site": "fawikiquote",
+       "title": "\u0644\u06cc\u0633\u0628\u0648\u0646",
+       "badges": []
+      },
+      "fawikivoyage": {
+       "site": "fawikivoyage",
+       "title": "\u0644\u06cc\u0633\u0628\u0648\u0646",
+       "badges": []
+      },
+      "ffwiki": {
+       "site": "ffwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "fiu_vrowiki": {
+       "site": "fiu_vrowiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "fiwiki": {
+       "site": "fiwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "fiwikivoyage": {
+       "site": "fiwikivoyage",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "fowiki": {
+       "site": "fowiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "frpwiki": {
+       "site": "frpwiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "frrwiki": {
+       "site": "frrwiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "frwiki": {
+       "site": "frwiki",
+       "title": "Lisbonne",
+       "badges": []
+      },
+      "frwikinews": {
+       "site": "frwikinews",
+       "title": "Cat\u00e9gorie:Lisbonne",
+       "badges": []
+      },
+      "frwikivoyage": {
+       "site": "frwikivoyage",
+       "title": "Lisbonne",
+       "badges": []
+      },
+      "furwiki": {
+       "site": "furwiki",
+       "title": "Lisbone",
+       "badges": []
+      },
+      "fywiki": {
+       "site": "fywiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "gagwiki": {
+       "site": "gagwiki",
+       "title": "Lizbon",
+       "badges": []
+      },
+      "gawiki": {
+       "site": "gawiki",
+       "title": "Liosp\u00f3in",
+       "badges": []
+      },
+      "gdwiki": {
+       "site": "gdwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "glkwiki": {
+       "site": "glkwiki",
+       "title": "\u0644\u064a\u0633\u0628\u0624\u0646",
+       "badges": []
+      },
+      "glwiki": {
+       "site": "glwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "gnwiki": {
+       "site": "gnwiki",
+       "title": "Lisimb\u00e3",
+       "badges": []
+      },
+      "gomwiki": {
+       "site": "gomwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "gotwiki": {
+       "site": "gotwiki",
+       "title": "\ud800\udf3b\ud800\udf39\ud800\udf43\ud800\udf31\ud800\udf49\ud800\udf30",
+       "badges": []
+      },
+      "gvwiki": {
+       "site": "gvwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "hakwiki": {
+       "site": "hakwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "hawiki": {
+       "site": "hawiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "hawwiki": {
+       "site": "hawwiki",
+       "title": "Likepona",
+       "badges": []
+      },
+      "hewiki": {
+       "site": "hewiki",
+       "title": "\u05dc\u05d9\u05e1\u05d1\u05d5\u05df",
+       "badges": []
+      },
+      "hewikiquote": {
+       "site": "hewikiquote",
+       "title": "\u05dc\u05d9\u05e1\u05d1\u05d5\u05df",
+       "badges": []
+      },
+      "hewikivoyage": {
+       "site": "hewikivoyage",
+       "title": "\u05dc\u05d9\u05e1\u05d1\u05d5\u05df",
+       "badges": []
+      },
+      "hifwiki": {
+       "site": "hifwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "hiwiki": {
+       "site": "hiwiki",
+       "title": "\u0932\u093f\u0938\u094d\u092c\u0928",
+       "badges": []
+      },
+      "hrwiki": {
+       "site": "hrwiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "hsbwiki": {
+       "site": "hsbwiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "htwiki": {
+       "site": "htwiki",
+       "title": "Lisb\u00f2n",
+       "badges": []
+      },
+      "huwiki": {
+       "site": "huwiki",
+       "title": "Lisszabon",
+       "badges": []
+      },
+      "hywiki": {
+       "site": "hywiki",
+       "title": "\u053c\u056b\u057d\u0561\u0562\u0578\u0576",
+       "badges": []
+      },
+      "hywwiki": {
+       "site": "hywwiki",
+       "title": "\u053c\u056b\u0566\u057a\u0578\u0576",
+       "badges": []
+      },
+      "iawiki": {
+       "site": "iawiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "idwiki": {
+       "site": "idwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "idwikivoyage": {
+       "site": "idwikivoyage",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "iewiki": {
+       "site": "iewiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "ilowiki": {
+       "site": "ilowiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "iowiki": {
+       "site": "iowiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "iswiki": {
+       "site": "iswiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "itwiki": {
+       "site": "itwiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "itwikinews": {
+       "site": "itwikinews",
+       "title": "Categoria:Lisbona",
+       "badges": []
+      },
+      "itwikiquote": {
+       "site": "itwikiquote",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "itwikivoyage": {
+       "site": "itwikivoyage",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "jamwiki": {
+       "site": "jamwiki",
+       "title": "Lizban",
+       "badges": []
+      },
+      "jawiki": {
+       "site": "jawiki",
+       "title": "\u30ea\u30b9\u30dc\u30f3",
+       "badges": []
+      },
+      "jawikivoyage": {
+       "site": "jawikivoyage",
+       "title": "\u30ea\u30b9\u30dc\u30f3",
+       "badges": []
+      },
+      "jbowiki": {
+       "site": "jbowiki",
+       "title": "lisboa",
+       "badges": []
+      },
+      "jvwiki": {
+       "site": "jvwiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "kabwiki": {
+       "site": "kabwiki",
+       "title": "Lisbun",
+       "badges": []
+      },
+      "kawiki": {
+       "site": "kawiki",
+       "title": "\u10da\u10d8\u10e1\u10d0\u10d1\u10dd\u10dc\u10d8",
+       "badges": []
+      },
+      "kbpwiki": {
+       "site": "kbpwiki",
+       "title": "Lisbooni",
+       "badges": []
+      },
+      "kcgwiki": {
+       "site": "kcgwiki",
+       "title": "Li\u0331si\u0331bwuon",
+       "badges": []
+      },
+      "kgewiki": {
+       "site": "kgewiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "kkwiki": {
+       "site": "kkwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "knwiki": {
+       "site": "knwiki",
+       "title": "\u0cb2\u0cbf\u0cb8\u0ccd\u0cac\u0ca8\u0ccd",
+       "badges": []
+      },
+      "kowiki": {
+       "site": "kowiki",
+       "title": "\ub9ac\uc2a4\ubcf8",
+       "badges": []
+      },
+      "kuwiki": {
+       "site": "kuwiki",
+       "title": "L\u00eezbon",
+       "badges": []
+      },
+      "kvwiki": {
+       "site": "kvwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "kwwiki": {
+       "site": "kwwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "kywiki": {
+       "site": "kywiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "ladwiki": {
+       "site": "ladwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "lawiki": {
+       "site": "lawiki",
+       "title": "Olisipo",
+       "badges": []
+      },
+      "lbwiki": {
+       "site": "lbwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "lfnwiki": {
+       "site": "lfnwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "lijwiki": {
+       "site": "lijwiki",
+       "title": "Lisbonn-a",
+       "badges": []
+      },
+      "liwiki": {
+       "site": "liwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "lmowiki": {
+       "site": "lmowiki",
+       "title": "Lisbuna",
+       "badges": []
+      },
+      "lnwiki": {
+       "site": "lnwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "lowiki": {
+       "site": "lowiki",
+       "title": "\u0ea5\u0eb5\u0e8a\u0eb0\u0e9a\u0ebb\u0e99",
+       "badges": []
+      },
+      "ltwiki": {
+       "site": "ltwiki",
+       "title": "Lisabona",
+       "badges": []
+      },
+      "lvwiki": {
+       "site": "lvwiki",
+       "title": "Lisabona",
+       "badges": []
+      },
+      "magwiki": {
+       "site": "magwiki",
+       "title": "\u0932\u093f\u0938\u094d\u092c\u0928",
+       "badges": []
+      },
+      "mdfwiki": {
+       "site": "mdfwiki",
+       "title": "\u041b\u0438\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "mgwiki": {
+       "site": "mgwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "mhrwiki": {
+       "site": "mhrwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "minwiki": {
+       "site": "minwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "miwiki": {
+       "site": "miwiki",
+       "title": "R\u012bpene",
+       "badges": []
+      },
+      "mkwiki": {
+       "site": "mkwiki",
+       "title": "\u041b\u0438\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "mlwiki": {
+       "site": "mlwiki",
+       "title": "\u0d32\u0d3f\u0d38\u0d4d\u200c\u0d2c\u0d7a",
+       "badges": []
+      },
+      "mnwiki": {
+       "site": "mnwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "mrjwiki": {
+       "site": "mrjwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "mrwiki": {
+       "site": "mrwiki",
+       "title": "\u0932\u093f\u0938\u094d\u092c\u0928",
+       "badges": []
+      },
+      "mswiki": {
+       "site": "mswiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "mtwiki": {
+       "site": "mtwiki",
+       "title": "Li\u017cbona",
+       "badges": []
+      },
+      "mwlwiki": {
+       "site": "mwlwiki",
+       "title": "Lhisboua",
+       "badges": []
+      },
+      "myvwiki": {
+       "site": "myvwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d \u043e\u0448",
+       "badges": []
+      },
+      "mywiki": {
+       "site": "mywiki",
+       "title": "\u101c\u1005\u103a\u1005\u1018\u103d\u1014\u103a\u1038\u1019\u103c\u102d\u102f\u1037",
+       "badges": []
+      },
+      "mznwiki": {
+       "site": "mznwiki",
+       "title": "\u0644\u06cc\u0633\u0628\u0648\u0646",
+       "badges": []
+      },
+      "nds_nlwiki": {
+       "site": "nds_nlwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "ndswiki": {
+       "site": "ndswiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "newiki": {
+       "site": "newiki",
+       "title": "\u0932\u093f\u0938\u094d\u092c\u0928",
+       "badges": []
+      },
+      "newwiki": {
+       "site": "newwiki",
+       "title": "\u0932\u093f\u0938\u094d\u092c\u094b\u0928",
+       "badges": []
+      },
+      "nlwiki": {
+       "site": "nlwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "nlwikinews": {
+       "site": "nlwikinews",
+       "title": "Categorie:Lissabon",
+       "badges": []
+      },
+      "nlwikivoyage": {
+       "site": "nlwikivoyage",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "nnwiki": {
+       "site": "nnwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "novwiki": {
+       "site": "novwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "nowiki": {
+       "site": "nowiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "nrmwiki": {
+       "site": "nrmwiki",
+       "title": "L\u00eebouonne",
+       "badges": []
+      },
+      "ocwiki": {
+       "site": "ocwiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "olowiki": {
+       "site": "olowiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "orwiki": {
+       "site": "orwiki",
+       "title": "\u0b32\u0b3f\u0b38\u0b2c\u0b28",
+       "badges": []
+      },
+      "oswiki": {
+       "site": "oswiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "pagwiki": {
+       "site": "pagwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "pamwiki": {
+       "site": "pamwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "papwiki": {
+       "site": "papwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "pawiki": {
+       "site": "pawiki",
+       "title": "\u0a32\u0a3f\u0a38\u0a2c\u0a28",
+       "badges": []
+      },
+      "pcdwiki": {
+       "site": "pcdwiki",
+       "title": "Lisbonne",
+       "badges": []
+      },
+      "plwiki": {
+       "site": "plwiki",
+       "title": "Lizbona",
+       "badges": []
+      },
+      "plwikivoyage": {
+       "site": "plwikivoyage",
+       "title": "Lizbona",
+       "badges": [
+        "Q17559452"
+       ]
+      },
+      "pmswiki": {
+       "site": "pmswiki",
+       "title": "Lisbon-a",
+       "badges": []
+      },
+      "pnbwiki": {
+       "site": "pnbwiki",
+       "title": "\u0644\u0632\u0628\u0646",
+       "badges": []
+      },
+      "ptwiki": {
+       "site": "ptwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "ptwikinews": {
+       "site": "ptwikinews",
+       "title": "Categoria:Lisboa",
+       "badges": []
+      },
+      "ptwikiquote": {
+       "site": "ptwikiquote",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "ptwikivoyage": {
+       "site": "ptwikivoyage",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "quwiki": {
+       "site": "quwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "rmwiki": {
+       "site": "rmwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "rmywiki": {
+       "site": "rmywiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "rnwiki": {
+       "site": "rnwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "rowiki": {
+       "site": "rowiki",
+       "title": "Lisabona",
+       "badges": []
+      },
+      "rowikivoyage": {
+       "site": "rowikivoyage",
+       "title": "Lisabona",
+       "badges": []
+      },
+      "ruewiki": {
+       "site": "ruewiki",
+       "title": "\u041b\u0438\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "ruwiki": {
+       "site": "ruwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "ruwikinews": {
+       "site": "ruwikinews",
+       "title": "\u041a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u044f:\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "ruwikivoyage": {
+       "site": "ruwikivoyage",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "sahwiki": {
+       "site": "sahwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "sawiki": {
+       "site": "sawiki",
+       "title": "\u0932\u093f\u0938\u094d\u092c\u0928",
+       "badges": []
+      },
+      "scnwiki": {
+       "site": "scnwiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "scowiki": {
+       "site": "scowiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "scwiki": {
+       "site": "scwiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "sdwiki": {
+       "site": "sdwiki",
+       "title": "\u0644\u0632\u0628\u0646",
+       "badges": []
+      },
+      "sewiki": {
+       "site": "sewiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "shwiki": {
+       "site": "shwiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "simplewiki": {
+       "site": "simplewiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "skwiki": {
+       "site": "skwiki",
+       "title": "Lisabon",
+       "badges": []
+      },
+      "slwiki": {
+       "site": "slwiki",
+       "title": "Lizbona",
+       "badges": []
+      },
+      "snwiki": {
+       "site": "snwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "sowiki": {
+       "site": "sowiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "sqwiki": {
+       "site": "sqwiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "srnwiki": {
+       "site": "srnwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "srwiki": {
+       "site": "srwiki",
+       "title": "\u041b\u0438\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "srwikinews": {
+       "site": "srwikinews",
+       "title": "\u041a\u0430\u0442\u0435\u0433\u043e\u0440\u0438\u0458\u0430:\u041b\u0438\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "stqwiki": {
+       "site": "stqwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "stwiki": {
+       "site": "stwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "svwiki": {
+       "site": "svwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "svwikivoyage": {
+       "site": "svwikivoyage",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "swwiki": {
+       "site": "swwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "szlwiki": {
+       "site": "szlwiki",
+       "title": "Lizb\u016fna",
+       "badges": []
+      },
+      "szywiki": {
+       "site": "szywiki",
+       "title": "Li-se-pen",
+       "badges": []
+      },
+      "tawiki": {
+       "site": "tawiki",
+       "title": "\u0bb2\u0bbf\u0bb8\u0bcd\u0baa\u0ba9\u0bcd",
+       "badges": []
+      },
+      "tetwiki": {
+       "site": "tetwiki",
+       "title": "Lizboa",
+       "badges": []
+      },
+      "tewiki": {
+       "site": "tewiki",
+       "title": "\u0c32\u0c3f\u0c38\u0c4d\u0c2c\u0c28\u0c4d",
+       "badges": []
+      },
+      "tgwiki": {
+       "site": "tgwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "thwiki": {
+       "site": "thwiki",
+       "title": "\u0e25\u0e34\u0e2a\u0e1a\u0e2d\u0e19",
+       "badges": []
+      },
+      "tkwiki": {
+       "site": "tkwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "tlwiki": {
+       "site": "tlwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "tlywiki": {
+       "site": "tlywiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "tokwiki": {
+       "site": "tokwiki",
+       "title": "ma tomo Lipowa",
+       "badges": []
+      },
+      "trwiki": {
+       "site": "trwiki",
+       "title": "Lizbon",
+       "badges": []
+      },
+      "trwikivoyage": {
+       "site": "trwikivoyage",
+       "title": "Lizbon",
+       "badges": []
+      },
+      "ttwiki": {
+       "site": "ttwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "tumwiki": {
+       "site": "tumwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "twwiki": {
+       "site": "twwiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "tywiki": {
+       "site": "tywiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "udmwiki": {
+       "site": "udmwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "ugwiki": {
+       "site": "ugwiki",
+       "title": "\u0644\u0649\u0633\u0628\u0648\u0646",
+       "badges": []
+      },
+      "ukwiki": {
+       "site": "ukwiki",
+       "title": "\u041b\u0456\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "ukwikivoyage": {
+       "site": "ukwikivoyage",
+       "title": "\u041b\u0456\u0441\u0430\u0431\u043e\u043d",
+       "badges": []
+      },
+      "urwiki": {
+       "site": "urwiki",
+       "title": "\u0644\u0632\u0628\u0646",
+       "badges": []
+      },
+      "uzwiki": {
+       "site": "uzwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "vecwiki": {
+       "site": "vecwiki",
+       "title": "Lisbona",
+       "badges": []
+      },
+      "vepwiki": {
+       "site": "vepwiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "viwiki": {
+       "site": "viwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "viwikivoyage": {
+       "site": "viwikivoyage",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "vlswiki": {
+       "site": "vlswiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "vowiki": {
+       "site": "vowiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "warwiki": {
+       "site": "warwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "wowiki": {
+       "site": "wowiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "wuuwiki": {
+       "site": "wuuwiki",
+       "title": "\u91cc\u65af\u672c",
+       "badges": []
+      },
+      "xhwiki": {
+       "site": "xhwiki",
+       "title": "ILisbon",
+       "badges": []
+      },
+      "xmfwiki": {
+       "site": "xmfwiki",
+       "title": "\u10da\u10d8\u10e1\u10d0\u10d1\u10dd\u10dc\u10d8",
+       "badges": []
+      },
+      "yiwiki": {
+       "site": "yiwiki",
+       "title": "\u05dc\u05d9\u05e1\u05d1\u05d0\u05df",
+       "badges": []
+      },
+      "yowiki": {
+       "site": "yowiki",
+       "title": "Lisbon",
+       "badges": []
+      },
+      "zeawiki": {
+       "site": "zeawiki",
+       "title": "Lissabon",
+       "badges": []
+      },
+      "zh_classicalwiki": {
+       "site": "zh_classicalwiki",
+       "title": "\u91cc\u65af\u672c",
+       "badges": []
+      },
+      "zh_min_nanwiki": {
+       "site": "zh_min_nanwiki",
+       "title": "Lisboa",
+       "badges": []
+      },
+      "zh_yuewiki": {
+       "site": "zh_yuewiki",
+       "title": "\u91cc\u65af\u672c",
+       "badges": []
+      },
+      "zhwiki": {
+       "site": "zhwiki",
+       "title": "\u91cc\u65af\u672c",
+       "badges": []
+      },
+      "zhwikivoyage": {
+       "site": "zhwikivoyage",
+       "title": "\u91cc\u65af\u672c",
+       "badges": []
+      }
      }
     },
     "Q37567902": {
@@ -12634,7 +13981,8 @@
         "rank": "normal"
        }
       ]
-     }
+     },
+     "sitelinks": {}
     },
     "Q207199": {
      "type": "item",
@@ -14568,6 +15916,293 @@
         "rank": "normal"
        }
       ]
+     },
+     "sitelinks": {
+      "anwiki": {
+       "site": "anwiki",
+       "title": "Districto de Lisbona",
+       "badges": []
+      },
+      "arwiki": {
+       "site": "arwiki",
+       "title": "\u0645\u062d\u0627\u0641\u0638\u0629 \u0644\u0634\u0628\u0648\u0646\u0629",
+       "badges": []
+      },
+      "astwiki": {
+       "site": "astwiki",
+       "title": "Distritu de Lisboa",
+       "badges": []
+      },
+      "bewiki": {
+       "site": "bewiki",
+       "title": "\u041b\u0456\u0441\u0430\u0431\u043e\u043d (\u0430\u043a\u0440\u0443\u0433\u0430)",
+       "badges": []
+      },
+      "bgwiki": {
+       "site": "bgwiki",
+       "title": "\u041b\u0438\u0441\u0430\u0431\u043e\u043d (\u043e\u043a\u0440\u044a\u0433)",
+       "badges": []
+      },
+      "brwiki": {
+       "site": "brwiki",
+       "title": "Distrig Lisbon",
+       "badges": []
+      },
+      "cawiki": {
+       "site": "cawiki",
+       "title": "Districte de Lisboa",
+       "badges": []
+      },
+      "cebwiki": {
+       "site": "cebwiki",
+       "title": "Distrito de Lisboa",
+       "badges": []
+      },
+      "cswiki": {
+       "site": "cswiki",
+       "title": "Distrikt Lisabon",
+       "badges": []
+      },
+      "dawiki": {
+       "site": "dawiki",
+       "title": "Lissabon (distrikt)",
+       "badges": []
+      },
+      "dewiki": {
+       "site": "dewiki",
+       "title": "Distrikt Lissabon",
+       "badges": []
+      },
+      "enwiki": {
+       "site": "enwiki",
+       "title": "Lisbon District",
+       "badges": []
+      },
+      "eowiki": {
+       "site": "eowiki",
+       "title": "Distrikto Lisbono",
+       "badges": []
+      },
+      "eswiki": {
+       "site": "eswiki",
+       "title": "Distrito de Lisboa",
+       "badges": []
+      },
+      "euwiki": {
+       "site": "euwiki",
+       "title": "Lisboa (barrutia)",
+       "badges": []
+      },
+      "fawiki": {
+       "site": "fawiki",
+       "title": "\u0646\u0627\u062d\u06cc\u0647 \u0644\u06cc\u0633\u0628\u0648\u0646",
+       "badges": []
+      },
+      "fiwiki": {
+       "site": "fiwiki",
+       "title": "Lissabonin piiri",
+       "badges": []
+      },
+      "frrwiki": {
+       "site": "frrwiki",
+       "title": "Lisabon (Distrikt)",
+       "badges": []
+      },
+      "frwiki": {
+       "site": "frwiki",
+       "title": "District de Lisbonne",
+       "badges": []
+      },
+      "glwiki": {
+       "site": "glwiki",
+       "title": "Distrito de Lisboa",
+       "badges": []
+      },
+      "hewiki": {
+       "site": "hewiki",
+       "title": "\u05dc\u05d9\u05e1\u05d1\u05d5\u05df (\u05de\u05d7\u05d5\u05d6)",
+       "badges": []
+      },
+      "huwiki": {
+       "site": "huwiki",
+       "title": "Lisszabon (ker\u00fclet)",
+       "badges": []
+      },
+      "idwiki": {
+       "site": "idwiki",
+       "title": "Distrik Lisboa",
+       "badges": []
+      },
+      "itwiki": {
+       "site": "itwiki",
+       "title": "Distretto di Lisbona",
+       "badges": []
+      },
+      "jawiki": {
+       "site": "jawiki",
+       "title": "\u30ea\u30b9\u30dc\u30f3\u770c",
+       "badges": []
+      },
+      "kowiki": {
+       "site": "kowiki",
+       "title": "\ub9ac\uc2a4\ubcf4\uc544\ud604",
+       "badges": []
+      },
+      "ladwiki": {
+       "site": "ladwiki",
+       "title": "Lisboa (distrito)",
+       "badges": []
+      },
+      "lawiki": {
+       "site": "lawiki",
+       "title": "Olisiponensis",
+       "badges": []
+      },
+      "liwiki": {
+       "site": "liwiki",
+       "title": "Lissabon (distrik)",
+       "badges": []
+      },
+      "lmowiki": {
+       "site": "lmowiki",
+       "title": "Distret de Lisbona",
+       "badges": []
+      },
+      "ltwiki": {
+       "site": "ltwiki",
+       "title": "Lisabonos apskritis",
+       "badges": []
+      },
+      "mswiki": {
+       "site": "mswiki",
+       "title": "Daerah Lisboa",
+       "badges": []
+      },
+      "mwlwiki": {
+       "site": "mwlwiki",
+       "title": "\u00c7trito de Lhisboua",
+       "badges": []
+      },
+      "nlwiki": {
+       "site": "nlwiki",
+       "title": "Lissabon (district)",
+       "badges": []
+      },
+      "novwiki": {
+       "site": "novwiki",
+       "title": "Distrikte de Lisboa",
+       "badges": []
+      },
+      "nowiki": {
+       "site": "nowiki",
+       "title": "Lisboa (distrikt)",
+       "badges": []
+      },
+      "plwiki": {
+       "site": "plwiki",
+       "title": "Dystrykt Lizbona",
+       "badges": []
+      },
+      "pnbwiki": {
+       "site": "pnbwiki",
+       "title": "\u0636\u0644\u0639 \u0644\u0632\u0628\u0646",
+       "badges": []
+      },
+      "ptwiki": {
+       "site": "ptwiki",
+       "title": "Distrito de Lisboa",
+       "badges": []
+      },
+      "quwiki": {
+       "site": "quwiki",
+       "title": "Lisboa distritu",
+       "badges": []
+      },
+      "rowiki": {
+       "site": "rowiki",
+       "title": "Districtul Lisabona",
+       "badges": []
+      },
+      "ruwiki": {
+       "site": "ruwiki",
+       "title": "\u041b\u0438\u0441\u0441\u0430\u0431\u043e\u043d (\u043e\u043a\u0440\u0443\u0433)",
+       "badges": []
+      },
+      "scowiki": {
+       "site": "scowiki",
+       "title": "Lisbon Destrict",
+       "badges": []
+      },
+      "shwiki": {
+       "site": "shwiki",
+       "title": "Lisabon (distrikt)",
+       "badges": []
+      },
+      "simplewiki": {
+       "site": "simplewiki",
+       "title": "Lisbon District",
+       "badges": []
+      },
+      "srwiki": {
+       "site": "srwiki",
+       "title": "\u041b\u0438\u0441\u0430\u0431\u043e\u043d (\u043e\u043a\u0440\u0443\u0433)",
+       "badges": []
+      },
+      "svwiki": {
+       "site": "svwiki",
+       "title": "Lissabon (distrikt)",
+       "badges": []
+      },
+      "trwiki": {
+       "site": "trwiki",
+       "title": "Lizbon (il\u00e7e)",
+       "badges": []
+      },
+      "tumwiki": {
+       "site": "tumwiki",
+       "title": "Lisboa District",
+       "badges": []
+      },
+      "ukwiki": {
+       "site": "ukwiki",
+       "title": "\u041b\u0456\u0441\u0430\u0431\u043e\u043d (\u043e\u043a\u0440\u0443\u0433)",
+       "badges": []
+      },
+      "urwiki": {
+       "site": "urwiki",
+       "title": "\u0644\u0632\u0628\u0646 \u0636\u0644\u0639",
+       "badges": []
+      },
+      "vecwiki": {
+       "site": "vecwiki",
+       "title": "Distreto de Lisbona",
+       "badges": []
+      },
+      "viwiki": {
+       "site": "viwiki",
+       "title": "Lisboa (t\u1ec9nh)",
+       "badges": []
+      },
+      "warwiki": {
+       "site": "warwiki",
+       "title": "Lisboa (distrito)",
+       "badges": []
+      },
+      "zh_min_nanwiki": {
+       "site": "zh_min_nanwiki",
+       "title": "Lisboa Ko\u0101n",
+       "badges": []
+      },
+      "zh_yuewiki": {
+       "site": "zh_yuewiki",
+       "title": "\u91cc\u65af\u672c\u5340",
+       "badges": []
+      },
+      "zhwiki": {
+       "site": "zhwiki",
+       "title": "\u91cc\u65af\u672c\u5340",
+       "badges": []
+      }
      }
     }
    },

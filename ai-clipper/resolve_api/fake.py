@@ -151,6 +151,7 @@ class FakeTimelineItem:
     markers: dict[int, dict[str, Any]] = field(default_factory=lambda: dict[int, dict[str, Any]]())
     comps: list[FakeComp] = field(default_factory=lambda: list[FakeComp]())
     color: str = ""
+    enabled: bool = True
 
     def copy(self) -> FakeTimelineItem:
         return FakeTimelineItem(
@@ -209,6 +210,13 @@ class FakeTimelineItem:
     def SetClipColor(self, color: str) -> bool:  # noqa: N802
         self.color = color
         return True
+
+    def SetClipEnabled(self, enabled: bool) -> bool:  # noqa: N802
+        self.enabled = enabled
+        return True
+
+    def GetClipEnabled(self) -> bool:  # noqa: N802
+        return self.enabled
 
     def AddFusionComp(self) -> FakeComp:  # noqa: N802
         comp = FakeComp()

@@ -133,6 +133,10 @@ def targets(pack: StylePack, learning: dict[str, Any] | None) -> dict[str, Targe
     if "zooms_per_min" not in out:
         cap = z.max_per_min if z.enabled else 0.0
         out["zooms_per_min"] = Target(round(cap / 2, 2), 0.0, cap, "preset")  # a cap, not a target
+    ins = pack.inserts
+    if ins.enabled and ins.per_min > 0 and "inserts_per_min" not in out:
+        a, b = _band(METRICS["inserts_per_min"], ins.per_min, ins.per_min, ins.per_min, tol)
+        out["inserts_per_min"] = Target(round(ins.per_min, 4), round(max(0.0, a), 4), round(b, 4), "preset")
     if not c.enabled:
         for name in ("words_per_card", "caption_y", "caption_size"):
             out.pop(name, None)
@@ -429,7 +433,7 @@ def check_plan(ir: EditIR, pack: StylePack, learning: dict[str, Any] | None, vie
     tg.pop("loudness", None)  # the render sets it
     tg.pop("sfx_per_min", None)  # the analyzer hears every effect-like sound, the plan only its own
     dur = ir.duration / float(ir.timeline.fps)
-    res = compare(plan_values(ir), tg, dur, inserts_built=_inserts_built(ir))
+    res = compare(plan_values(ir), tg, dur, inserts_built=_inserts_built(ir, pack))
     v1 = sorted((i for i in ir.items if isinstance(i, Clip) and i.track == "V1"), key=lambda i: i.record.start)
     src = source_cuts(ir, v1, view)[0] / max(1e-6, dur / 60)
     qc = qc_plan(ir, view)
@@ -448,8 +452,14 @@ def check_plan(ir: EditIR, pack: StylePack, learning: dict[str, Any] | None, vie
     }
 
 
-def _inserts_built(ir: EditIR) -> bool:
-    return any(isinstance(i, MediaInsert) for i in ir.items)
+def _inserts_built(ir: EditIR, pack: StylePack | None = None) -> bool:
+    """Whether the insert rate is checked: pass 6 ran (Phase 5), or the IR has inserts anyway."""
+    return (pack is not None and pack.inserts.enabled) or any(isinstance(i, MediaInsert) for i in ir.items)
+
+
+def open_slots(ir: EditIR) -> int:
+    """Slots that render nothing: they count as planned inserts (external-media plan §3.6)."""
+    return sum(1 for i in ir.items if isinstance(i, MediaInsert) and i.slot and not i.asset)
 
 
 def check_output(
@@ -467,7 +477,10 @@ def check_output(
     m = measure_reference(video, work, progress=progress, layout_hint=layout_hint(ir) if ir else None)
     tg = targets(pack, learning)
     duration = float(m["layout"].get("duration_s") or (ir.duration / float(ir.timeline.fps) if ir else 0.0))
-    res = compare(output_values(m, pack), tg, duration, inserts_built=ir is not None and _inserts_built(ir))
+    values = output_values(m, pack)
+    if ir is not None and open_slots(ir) and duration > 0 and "inserts_per_min" in values:
+        values["inserts_per_min"] += open_slots(ir) / (duration / 60)
+    res = compare(values, tg, duration, inserts_built=ir is not None and _inserts_built(ir, pack))
     return {
         "score": score(res),
         "metrics": [asdict(r) for r in res],

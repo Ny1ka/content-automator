@@ -757,6 +757,11 @@ def stage_twitch(ctx: StageContext) -> dict[str, Any]:
 
         msgs = parse_chat(Path(str(chat_path)))
         _write_json(ctx.path("chat.json"), chat_signals(msgs, ctx.vod.duration_s))
+        # the messages themselves, for chat-card callbacks in pass 6 (M5.4); kept on this Mac only
+        rows = (json.dumps({"t": round(m.t, 2), "user": m.user, "text": m.text}, ensure_ascii=False) for m in msgs)
+        tmp = ctx.path("chat_messages.jsonl.tmp")
+        tmp.write_text("\n".join(rows) + ("\n" if msgs else ""))
+        tmp.replace(ctx.path("chat_messages.jsonl"))
         out["chat"] = True
         out["chat_messages"] = len(msgs)
         ctx.progress(0.4, f"{len(msgs)} chat messages")

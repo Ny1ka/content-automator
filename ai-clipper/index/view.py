@@ -74,6 +74,14 @@ class IndexView:
         return cast(list[dict[str, Any]], self.read_json("sounds.json")["events"])
 
     @cached_property
+    def chat_messages(self) -> list[dict[str, Any]]:
+        """{t, user, text} per chat message, in time order; empty without a chat export (M5.4)."""
+        if not self.has("chat_messages.jsonl"):
+            return []
+        lines = (self.dir / "chat_messages.jsonl").read_text().splitlines()
+        return [cast(dict[str, Any], json.loads(ln)) for ln in lines if ln.strip()]
+
+    @cached_property
     def sounds(self) -> npt.NDArray[np.float32] | None:
         """[seconds, kinds] confidences (index.sounds.KIND_ORDER), or None without the sounds stage."""
         if not self.has("sounds.npy"):

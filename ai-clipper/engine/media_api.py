@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -21,11 +22,32 @@ from .worker import JobContext
 if TYPE_CHECKING:
     from media.library import Library
 
+log = logging.getLogger("engine.media")
+
 
 def library(settings: Settings, root: Path) -> Library:
     from media.library import Library
 
     return Library(settings.folder("library"), root=root)
+
+
+def make_finder(settings: Settings, root: Path, *, scan: bool = True) -> Any:
+    """The pass-6 finder for a build: the library (brought up to date first: only new or changed files
+    are read), the sources the user turned on, their keys, and the picture model when installed."""
+    from media.finder import Finder
+    from media.keys import KEYED, Keys
+    from media.library import clip_embedder, vision_rows
+
+    lib = library(settings, root)
+    if scan:
+        try:
+            lib.scan(analyze=vision_rows, embed=clip_embedder(root))
+        except OSError as e:
+            log.warning("library scan failed", extra={"error": str(e)})
+    on = dict(settings.get()["media_sources"])
+    keys = Keys()
+    found = {s: keys.get(s) for s in KEYED if on.get(s)}
+    return Finder(lib, sources=on, keys=found, cache=root / "media_cache")
 
 
 def media_status(engine: Any, settings: Settings, keys: Any = None) -> dict[str, Any]:
