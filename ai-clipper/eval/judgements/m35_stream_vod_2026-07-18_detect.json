@@ -1,0 +1,65 @@
+{
+  "note": "Judged by Claude (M3.5) from the transcript only: would this stand alone as a short for someone who wasn't watching? Not Nyika's judgement; Nyika's review at the final test replaces it.",
+  "clips": {
+    "2430-2461": {
+      "worthy": true,
+      "why": "1v3 trade, big reaction with a clear payoff"
+    },
+    "6208-6238": {
+      "worthy": false,
+      "why": "plant callouts; the 'MVP' payoff needs the picture"
+    },
+    "4487-4524": {
+      "worthy": false,
+      "why": "callouts into an elimination, mild"
+    },
+    "5958-5991": {
+      "worthy": false,
+      "why": "confused callouts, no payoff"
+    },
+    "5656-5686": {
+      "worthy": false,
+      "why": "too short and unclear what happened"
+    },
+    "3415-3446": {
+      "worthy": true,
+      "why": "the guy who made the Mix ability: a named topic, lands from the words"
+    },
+    "2323-2353": {
+      "worthy": false,
+      "why": "shop and loot callouts"
+    },
+    "2571-2602": {
+      "worthy": false,
+      "why": "a friend joining the call; small talk"
+    },
+    "5408-5445": {
+      "worthy": true,
+      "why": "story with a punchline: arrested by his own police force"
+    },
+    "7023-7053": {
+      "worthy": false,
+      "why": "gameplay callouts"
+    },
+    "4300-4342": {
+      "worthy": false,
+      "why": "World Cup chatter with no point"
+    },
+    "3798-3830": {
+      "worthy": true,
+      "why": "custom-banner story; funny but edgy (slurs topic)"
+    },
+    "6368-6403": {
+      "worthy": false,
+      "why": "Discord do-not-disturb aside"
+    },
+    "3654-3690": {
+      "worthy": false,
+      "why": "who a friend is; no payoff"
+    },
+    "1527-1567": {
+      "worthy": false,
+      "why": "callouts"
+    }
+  }
+}

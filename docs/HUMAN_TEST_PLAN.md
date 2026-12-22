@@ -50,6 +50,11 @@ where it came from and what Claude already verified, so the human test is the la
   pasted timestamps, or Find), keep the Long-form preset and Build. Watch the render: are breaks cut,
   is the music level right, does it duck under your voice, and do the loops and fades sound OK?
   In Resolve, check the music sits on A3 and set its level and Fairlight sidechain by hand.
+- [ ] Clip review (CHECKPOINT 3): read `ai-clipper/eval/results/m35_stream_vod_2026-07-18.md` and the
+  judgements in `ai-clipper/eval/judgements/`. Claude judged every returned clip from the transcript;
+  mark where you disagree. Then run Detect clips on a fully indexed VOD of yours (ideally with its chat
+  export) and approve or reject the top 15. Those picks become the labels for tuning Tier 0 and the
+  Twitch weights.
 - [ ] Decide on `design/proposals/PanelHeader-offline-copy.md` ("Resolve not found" shows when
   Resolve is merely closed).
 - *Claude verified:* recorded Helix responses (paging, rate limit, expired token), the device flow,

@@ -1,0 +1,49 @@
+{
+  "note": "Judged by Claude (M3.5) from the transcript only: would this stand alone as a short for someone who wasn't watching? Not Nyika's judgement; Nyika's review at the final test replaces it.",
+  "clips": {
+    "4539-4595": {
+      "worthy": true,
+      "why": "made the stream overlay with Claude Code; informational"
+    },
+    "2141-2193": {
+      "worthy": true,
+      "why": "teammate 'he's one HP' argument; funny"
+    },
+    "3185-3224": {
+      "worthy": true,
+      "why": "Riot Valorant interns treated badly; a named topic"
+    },
+    "3362-3383": {
+      "worthy": true,
+      "why": "Waterloo rant"
+    },
+    "2943-2986": {
+      "worthy": true,
+      "why": "R6 vs Fortnite rant"
+    },
+    "5821-5858": {
+      "worthy": true,
+      "why": "bathtub grenade double meaning"
+    },
+    "1136-1194": {
+      "worthy": true,
+      "why": "Opera vs Chrome; a named topic"
+    },
+    "1719-1750": {
+      "worthy": false,
+      "why": "agreeing to play R6 later; no payoff"
+    },
+    "3806-3830": {
+      "worthy": true,
+      "why": "custom-banner story (same moment as Detect's)"
+    },
+    "6884-6899": {
+      "worthy": true,
+      "why": "short rant about an opponent's loyalty to Kali"
+    },
+    "7645-7665": {
+      "worthy": false,
+      "why": "lost to a disconnect; flat"
+    }
+  }
+}

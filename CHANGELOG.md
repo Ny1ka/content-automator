@@ -2,6 +2,17 @@
 
 ## Unreleased: phase 3 (context and clips)
 
+- Clip-detection eval and fixes (ADR 0020).
+  - `uv run python -m eval.m35_eval` scores Detect Clips, Find and segments against the labels, next to
+    the old cloud Modes A/B. On a transcript-only test it finds as many named topics as Mode B (2 of 4),
+    with lower precision. Segment boundaries are closer than Mode A's.
+  - Find by description now matches word forms ("internships" finds "interns", "OperaGX" finds
+    "opera") and reads each window's full transcript: 3 of 4 named topics at rank 1.
+  - Segment labels no longer get thrown away over one wrong game name, and ordinary Title Case words
+    in titles no longer count as invented names.
+  - Saved AI answers are checked again before they're reused.
+- README rewritten around v2. The v1 pipeline docs moved to `docs/LEGACY_PIPELINE.md`.
+
 - Long-form segments, structure and music (ADR 0019).
   - Find long-form segments four ways: detected activities, Twitch markers, pasted chapter
     timestamps, or a description ("the Door Dash Wrapped part"). CLI: `engine segments <vod> <source>`.
