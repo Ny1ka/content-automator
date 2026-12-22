@@ -13,6 +13,7 @@ mixes the music and normalizes loudness once over the whole edit.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -37,9 +38,13 @@ from edit_ir import (
     rescale,
 )
 
-from .cards import render_card
+from .cards import pop_filter, render_card
 
 CHUNK_CLIPS = 40
+# One-pass loudnorm lands 0.7–0.9 LU loud on 50 s shorts (ADR 0023's eval measured −13.1 for a −14 target),
+# so the finished file is measured and its audio gain trimmed when it's off by more than this.
+LOUDNESS_TOL_LU = 0.3
+TRUE_PEAK_DB = -1.0
 
 
 @dataclass
@@ -206,12 +211,20 @@ def _render_graph(
     cards_dir.mkdir(exist_ok=True)
     for cap in sorted((i for i in ir.items if isinstance(i, Caption)), key=lambda c: c.record.start):
         png, band_h = render_card(cap, W, cards_dir)
-        idx = g.input("-i", str(png))
         a = _f(frames_to_seconds(cap.record.start, fps))
         b = _f(frames_to_seconds(cap.record.end, fps) - Fraction(1, 1000))
         y = _even(cap.style.position_y * H - band_h / 2)
         nxt = g.label("cap")
-        g.add(f"[{vcur}][{idx}:v]overlay=x=0:y={y}:enable='between(t,{a},{b})'[{nxt}]")
+        if cap.style.animation == "pop":
+            # the PNG as a stream of the card's length, popped in, then moved to the card's start
+            dur = _f(frames_to_seconds(cap.record.duration, fps))
+            idx = g.input("-loop", "1", "-framerate", f"{fps.numerator}/{fps.denominator}", "-t", dur, "-i", str(png))
+            card = g.label("pop")
+            g.add(f"[{idx}:v]{pop_filter(W, band_h)},setpts=PTS-STARTPTS+{a}/TB[{card}]")
+            g.add(f"[{vcur}][{card}]overlay=x=0:y={y}:eof_action=pass:enable='between(t,{a},{b})'[{nxt}]")
+        else:
+            idx = g.input("-i", str(png))
+            g.add(f"[{vcur}][{idx}:v]overlay=x=0:y={y}:enable='between(t,{a},{b})'[{nxt}]")
         vcur = nxt
     g.add(f"[{vcur}]format=yuv420p[vout]")
     amix = ["acat"]
@@ -253,8 +266,10 @@ def _render_graph(
         (work_dir / "ffmpeg.log").write_text(proc.stderr)
         raise RuntimeError(f"ffmpeg failed ({proc.returncode}): {proc.stderr.strip()[-800:]}")
     tmp.replace(out)
+    fix = trim_loudness(out, ir.loudness_lufs) if final_audio else 0.0
     dt = time.perf_counter() - t0
-    (work_dir / "render.json").write_text(json.dumps({"render_s": round(dt, 2), "frames": total}))
+    stats = {"render_s": round(dt, 2), "frames": total, "loudness_fix_db": fix}
+    (work_dir / "render.json").write_text(json.dumps(stats))
     return RenderResult(out, float(frames_to_seconds(total, fps)), total, round(dt, 2), cmd)
 
 
@@ -391,9 +406,47 @@ def compile_ffmpeg(
         (work_dir / "ffmpeg_final.log").write_text(proc.stderr)
         raise RuntimeError(f"ffmpeg (final mix) failed ({proc.returncode}): {proc.stderr.strip()[-800:]}")
     tmp.replace(out)
+    fix = trim_loudness(out, ir.loudness_lufs)
     dt = round(time.perf_counter() - t0, 2)
-    (work_dir / "render.json").write_text(json.dumps({"render_s": dt, "frames": total, "parts": len(parts)}))
+    meta = {"render_s": dt, "frames": total, "parts": len(parts), "loudness_fix_db": fix}
+    (work_dir / "render.json").write_text(json.dumps(meta))
     return RenderResult(out, float(frames_to_seconds(total, fps)), total, dt, cmd)
+
+
+def measure_loudness(path: Path) -> tuple[float | None, float | None]:
+    """(integrated LUFS, true peak dBFS) of a file's audio, by FFmpeg's EBU R128 meter."""
+    log = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-i", str(path), "-map", "0:a:0",
+         "-af", "ebur128=peak=true", "-f", "null", "-"],
+        capture_output=True, text=True, check=False,
+    ).stderr  # fmt: skip
+    i = re.findall(r"I:\s*(-?[\d.]+) LUFS", log)
+    tp = re.findall(r"Peak:\s*(-?[\d.]+) dBFS", log)
+    return (float(i[-1]) if i else None), (float(tp[-1]) if tp else None)
+
+
+def trim_loudness(path: Path, target: float) -> float:
+    """Bring a finished file to `target` LUFS with a plain gain change (video copied), never past the
+    true-peak ceiling. Returns the gain applied in dB (0 when it was within LOUDNESS_TOL_LU)."""
+    lufs, peak = measure_loudness(path)
+    if lufs is None:
+        return 0.0
+    gain = target - lufs
+    if gain > 0 and peak is not None:
+        gain = min(gain, TRUE_PEAK_DB - peak)
+    if abs(gain) <= LOUDNESS_TOL_LU or (gain > 0 and gain < 0.05):
+        return 0.0
+    tmp = path.with_suffix(".gain" + path.suffix)
+    proc = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-v", "error", "-i", str(path), "-map", "0", "-c:v", "copy",
+         "-af", f"volume={gain:.2f}dB", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)],
+        capture_output=True, text=True,
+    )  # fmt: skip
+    if proc.returncode != 0:
+        tmp.unlink(missing_ok=True)
+        return 0.0  # keep the render as it was; the style check reports the loudness
+    tmp.replace(path)
+    return round(gain, 2)
 
 
 def probe_output(path: Path) -> dict[str, object]:
@@ -410,4 +463,7 @@ def have_ffmpeg() -> bool:
     return shutil.which("ffmpeg") is not None
 
 
-__all__ = ["RenderResult", "compile_ffmpeg", "have_ffmpeg", "probe_output", "rescale", "zoom_expr"]
+__all__ = [
+    "RenderResult", "compile_ffmpeg", "have_ffmpeg", "measure_loudness", "probe_output", "rescale",
+    "trim_loudness", "zoom_expr",
+]  # fmt: skip

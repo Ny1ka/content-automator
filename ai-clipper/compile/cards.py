@@ -17,6 +17,20 @@ def _rgba(hex_color: str) -> tuple[int, int, int, int]:
     return r, g, b, a
 
 
+POP_S = 0.12  # a "pop" card grows to full size over this long
+POP_FROM = 0.8  # from this share of its size, easing out
+
+
+def pop_filter(width: int, band_h: int) -> str:
+    """FFmpeg filters that make a looped card PNG pop in: scale about its centre, padded back to its band
+    with transparency so its placement doesn't move. Time is the card stream's own (0 at the card's start)."""
+    s = f"if(lt(t,{POP_S}),{POP_FROM}+{1 - POP_FROM:.3f}*sin(PI/2*t/{POP_S}),1)"
+    return (
+        f"format=rgba,scale=w='trunc(iw*({s})/2)*2':h='trunc(ih*({s})/2)*2':eval=frame,"
+        f"pad={width}:{band_h}:'(ow-iw)/2':'(oh-ih)/2':color=black@0:eval=frame"
+    )
+
+
 def render_card(cap: Caption, width: int, out_dir: Path) -> tuple[Path, int]:
     """Render one card. Returns (png path, band height). Text shrinks to fit 90% of the width."""
     st = cap.style

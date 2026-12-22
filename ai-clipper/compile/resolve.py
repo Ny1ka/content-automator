@@ -41,7 +41,7 @@ from edit_ir import (
 )
 from resolve_api import AppendSpec, Project, ResolveCallFailed, ResolveError, Timeline, TimelineItem
 
-from .cards import render_card
+from .cards import pop_filter, render_card
 
 log = logging.getLogger("compile.resolve")
 
@@ -182,6 +182,25 @@ def encode_card(png: Path, frames: int, fps: Fraction, out: Path) -> Path:
     return out
 
 
+def encode_pop_card(png: Path, frames: int, fps: Fraction, out: Path) -> Path:
+    """Like `encode_card`, with the pop-in baked into the clip's first frames (cards.pop_filter)."""
+    if out.exists():
+        return out
+    from PIL import Image
+
+    with Image.open(png) as im:
+        w, h = im.size
+    tmp = out.with_suffix(".tmp.mov")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", f"{fps.numerator}/{fps.denominator}",
+         "-i", str(png), "-vf", pop_filter(w, h), "-frames:v", str(frames), "-c:v", "prores_ks",
+         "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "8", str(tmp)],
+        check=True, capture_output=True,
+    )  # fmt: skip
+    tmp.replace(out)
+    return out
+
+
 CardEncoder = Callable[[Path, int, Fraction, Path], Path]
 
 
@@ -301,8 +320,10 @@ def compile_resolve(
     def make_card(cap: Caption) -> tuple[Path, int]:
         png, band_h = render_card(cap, W, cards_dir)
         n = cap.record.duration
-        mov = cards_dir / f"{png.stem}_{n}f_{fps.numerator}_{fps.denominator}.mov"
-        return encoder(png, n, fps, mov), band_h
+        pop = cap.style.animation == "pop"
+        mov = cards_dir / f"{png.stem}_{n}f_{fps.numerator}_{fps.denominator}{'_pop' if pop else ''}.mov"
+        enc = encode_pop_card if pop and encoder is encode_card else encoder
+        return enc(png, n, fps, mov), band_h
 
     with ThreadPoolExecutor(max_workers=6) as ex:
         cards = list(ex.map(make_card, caps))
@@ -540,6 +561,7 @@ __all__ = [
     "caption_tilt",
     "compile_resolve",
     "encode_card",
+    "encode_pop_card",
     "layer_props",
     "render_timeline",
     "zoom_keys",
