@@ -14,3 +14,5 @@
 .ca-learn__rule { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .ca-learn__arrow { color: var(--ink-faint); }
 .ca-learn__media { color: var(--ink); }
+.ca-check { gap: var(--space-3); }
+.ca-check__rows { gap: var(--space-3); }

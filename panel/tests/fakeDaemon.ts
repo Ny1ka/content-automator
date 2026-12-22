@@ -156,7 +156,27 @@ export function learnedPreset(): PresetDetail {
     style: style('9:16', { zoom: { enabled: true, scale: 1.25, max_per_min: 9, style: 'punch' } }),
     learning: learning(),
     report: '/Users/me/Movies/Content Automator/Styles/funny_short/report.html',
+    last_check: lastCheck(),
   });
+}
+
+export function lastCheck(): NonNullable<PresetDetail['last_check']> {
+  const m = (name: string, label: string, value: number | null, lo: number, hi: number, unit: string, status: 'in' | 'low' | 'high' | 'na', note = '') => ({
+    name, label, value, target: (lo + hi) / 2, lo, hi, unit, status, score: status === 'in' ? 1 : 0.4, source: 'references' as const, note,
+  });
+  return {
+    score: 92,
+    metrics: [
+      m('zooms_per_min', 'Zooms per minute', 9.6, 6, 9, '', 'high'),
+      m('cuts_per_min', 'Cuts per minute', 18.2, 14, 22, '', 'in'),
+      m('zoom_scale', 'Zoom size', 1.25, 1.2, 1.3, '×', 'in'),
+      m('caption_y', 'Caption height', 0.71, 0.65, 0.75, '', 'in'),
+      m('inserts_per_min', 'Media inserts per minute', null, 1.5, 3, '', 'na', 'Inserts come with the media library (Phase 5)'),
+    ],
+    qc: [{ code: 'check_spelling', severity: 'warn', t: null, message: 'Check the spelling of: Zywoo' }],
+    video: '/Users/me/Movies/Content Automator/Renders/job/c01_no_way_funny_short_v1.mp4',
+    checked: '2026-12-21T12:00:00Z',
+  };
 }
 
 export function learning(): NonNullable<PresetDetail['learning']> {
@@ -183,7 +203,7 @@ export function learning(): NonNullable<PresetDetail['learning']> {
 }
 
 function summary(p: PresetDetail) {
-  const { style: _s, style_md: _m, references: _r, folder: _f, learning: _l, report: _p, ...rest } = p;
+  const { style: _s, style_md: _m, references: _r, folder: _f, learning: _l, report: _p, last_check: _c, ...rest } = p;
   return { ...rest, refs: p.references.length };
 }
 
@@ -206,7 +226,7 @@ function makePreset(st: FakeState, name: string, base: string): PresetDetail {
   const src = findPreset(st, base);
   let slug = n.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'preset';
   for (let i = 2; st.presets.some((p) => p.slug === slug); i++) slug = `${slug.replace(/_\d+$/, '')}_${i}`;
-  const made = { ...structuredClone(src), slug, name: n, builtin: false, refs: 0, learned: null, score: null, references: [], learning: null, report: null, folder: `/Users/me/Movies/Content Automator/Styles/${slug}` };
+  const made = { ...structuredClone(src), slug, name: n, builtin: false, refs: 0, learned: null, score: null, references: [], learning: null, report: null, last_check: null, folder: `/Users/me/Movies/Content Automator/Styles/${slug}` };
   st.presets.push(made);
   return made;
 }

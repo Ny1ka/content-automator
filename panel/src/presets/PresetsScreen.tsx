@@ -16,12 +16,12 @@ import {
   SettingsSection,
   Slider,
   type SliderProps,
-  StyleScore,
   TextField,
   Toggle,
 } from '../ui';
 import { MAX_REFS, refLabel, shortDate } from './format';
 import { LearnStyle } from './LearnStyle';
+import { StyleCheck } from './StyleCheck';
 import { refStatus } from './learned';
 import './PresetsScreen.css';
 
@@ -317,7 +317,7 @@ function PresetDetailCard({
         <span className="ca-spacer" />
         {isDefault ? <Badge tone="signal">Default</Badge> : null}
       </div>
-      {p.score != null ? <StyleScore score={p.score} /> : null}
+      {p.last_check ? <StyleCheck check={p.last_check} /> : null}
       {ro ? (
         <Banner tone="neutral" icon="lock" compact action={<DuplicateButton p={p} act={act} onChanged={onChanged} primary />}>
           Built-in presets can’t be changed. Duplicate it to make your own.

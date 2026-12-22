@@ -263,6 +263,37 @@ export interface StyleValues {
   provenance?: Record<string, 'builtin' | 'hand' | 'measured'>;
 }
 
+/** One style-check metric (styles/check.py `Result`). */
+export interface CheckMetric {
+  name: string;
+  label: string;
+  value: number | null;
+  target: number;
+  lo: number;
+  hi: number;
+  unit: string;
+  status: 'in' | 'low' | 'high' | 'na';
+  score: number;
+  source: 'references' | 'preset';
+  note: string;
+}
+
+export interface CheckIssue {
+  code: string;
+  severity: 'fail' | 'warn';
+  t: number | null;
+  message: string;
+}
+
+/** The latest output style check of an edit made with this preset. */
+export interface LastCheck {
+  score: number | null;
+  metrics: CheckMetric[];
+  qc: CheckIssue[];
+  video: string;
+  checked: string;
+}
+
 export interface PresetDetail extends PresetSummary {
   style: StyleValues;
   style_md: string;
@@ -271,6 +302,7 @@ export interface PresetDetail extends PresetSummary {
   learning?: Learning | null;
   /** report.html in the preset folder, once learned */
   report?: string | null;
+  last_check?: LastCheck | null;
 }
 
 export type StylePatch = { [K in keyof StyleValues]?: Partial<NonNullable<StyleValues[K]>> } & { description?: string };

@@ -122,8 +122,28 @@ function doneMeta(job: Job, now: number): string {
     return `${when} · ${n} moment${n === 1 ? '' : 's'} to review`;
   }
   if (job.kind !== 'build') return when;
-  const r = job.result as { target?: string; deliverables?: { timeline: string | null; headless: boolean }[] } | null;
+  const r = job.result as { target?: string; deliverables?: { timeline: string | null; headless: boolean; style?: StyleSummary | null }[] } | null;
   const d = r?.deliverables?.[0];
-  if (d?.timeline) return `${when} · timeline ${d.timeline}${d.headless ? ' (built headless)' : ''}`;
-  return `${when} · rendered with FFmpeg`;
+  const style = styleMeta(d?.style);
+  if (d?.timeline) return `${when} · timeline ${d.timeline}${d.headless ? ' (built headless)' : ''}${style}`;
+  return `${when} · rendered with FFmpeg${style}`;
+}
+
+/** engine/panel_api.py `style_summary`. */
+interface StyleSummary {
+  score: number | null;
+  measured: boolean;
+  off: string[];
+  issues: string[];
+  warnings: string[];
+  retries: number;
+}
+
+/** " · style 87 · zooms per minute low" : the score in words, then what to look at. */
+function styleMeta(s: StyleSummary | null | undefined): string {
+  if (!s || s.score == null) return '';
+  const parts = [`style ${s.score}${s.measured ? '' : ' (plan)'}`];
+  if (s.issues.length) parts.push(`${s.issues.length} problem${s.issues.length === 1 ? '' : 's'} to fix`);
+  else if (s.off.length) parts.push(`${s.off[0]?.toLowerCase()} out of range${s.off.length > 1 ? ` (+${s.off.length - 1})` : ''}`);
+  return ` · ${parts.join(' · ')}`;
 }

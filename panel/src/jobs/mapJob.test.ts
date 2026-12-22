@@ -51,4 +51,12 @@ describe('mapJob', () => {
     expect(m.stage).toBe('Measure references');
     expect(m.stages?.map((s) => s.status)).toEqual(['active', 'pending', 'pending', 'pending', 'pending']);
   });
+
+  it('says the style score of a finished build, and what to look at', () => {
+    const style = { score: 74, measured: true, off: ['Zooms per minute', 'Cuts per minute'], issues: [], warnings: [], retries: 1 };
+    const done = job({ id: 'b', kind: 'build', state: 'done', result: { target: 'ffmpeg', deliverables: [{ timeline: null, headless: false, style }] } });
+    expect(mapJob(done, done.updated_at * 1000).meta).toMatch(/rendered with FFmpeg · style 74 · zooms per minute out of range \(\+1\)$/);
+    const bad = { ...done, result: { deliverables: [{ timeline: null, headless: false, style: { ...style, issues: ['Black for 0.5 s'] } }] } };
+    expect(mapJob(bad, done.updated_at * 1000).meta).toMatch(/style 74 · 1 problem to fix$/);
+  });
 });

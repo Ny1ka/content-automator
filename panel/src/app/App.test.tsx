@@ -342,6 +342,23 @@ describe('presets', () => {
     expect(within(learn).getByRole('button', { name: 'Re-learn' })).toBeEnabled();
   });
 
+  it('shows the last style check: the score with its metrics, failures first, and what to fix', async () => {
+    const st = fakeState();
+    st.presets.splice(1, 0, learnedPreset());
+    await openPresets(st);
+    await userEvent.click(screen.getByRole('button', { name: /Funny short/ }));
+    const check = await screen.findByRole('region', { name: 'Style check' });
+    expect(within(check).getByText('92')).toBeInTheDocument();
+    expect(within(check).getByText(/c01_no_way_funny_short_v1.mp4, Dec 21/)).toBeInTheDocument();
+    const labels = within(check).getAllByText(/per minute|Zoom size|Caption height/).map((e) => e.textContent);
+    expect(labels).toEqual(['Zooms per minute', 'Cuts per minute', 'Zoom size', 'Caption height']);
+    expect(within(check).getByText('High')).toBeInTheDocument();
+    expect(within(check).getByText('71% down')).toBeInTheDocument();
+    expect(within(check).getByText('References 65–75% down')).toBeInTheDocument();
+    expect(within(check).getByText('Inserts come with the media library (Phase 5)')).toBeInTheDocument();
+    expect(within(check).getByText('Check the spelling of: Zywoo')).toBeInTheDocument();
+  });
+
   it('learns a style as a job, follows its stages, and shows the result', async () => {
     const st = fakeState();
     st.presets.splice(1, 0, { ...learnedPreset(), learning: null, report: null, learned: null, references: learnedPreset().references.slice(0, 1) });
