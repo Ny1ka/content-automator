@@ -1,0 +1,325 @@
+"""The polish service (M6.3): read a selection, plan a request, apply it as a new version, revert.
+
+The panel and the CLI both go through this. A plan is kept in memory until it's applied or discarded
+(the PlanPreview's Apply/Discard). Applying saves the next IR version with its change log entry, logs the
+ops to the preset's feedback (M6.6), then patches Resolve (a duplicate of the base version's timeline,
+ADR 0033) or renders with FFmpeg when Resolve isn't the target.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import threading
+import time
+import uuid
+import wave
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from edit_ir import EditIR, Item, Span, VersionStore, frames_to_seconds, seconds_to_frames
+from polish.context import RangeContext, chips, label, words_for
+from polish.ops import FoundMedia, PolishEnv
+from polish.plan import Plan, short_tc
+
+log = logging.getLogger("engine.polish")
+
+PLAN_TTL_S = 30 * 60
+_NAME_V = re.compile(r"^(?P<base>.+)_v(?P<v>\d+)$")
+
+
+@dataclass
+class Selection:
+    job: str
+    deliverable: str
+    version: int
+    span: Span
+    targets: list[str] = field(default_factory=lambda: list[str]())
+
+
+@dataclass
+class _Pending:
+    sel: Selection
+    request: str
+    plan: Plan
+    at: float
+
+
+class PolishService:
+    def __init__(
+        self,
+        edits_root: Path,
+        *,
+        renders_root: Path | None = None,
+        styles_dir: Path | None = None,
+        library_dir: Path | None = None,
+        view_for: Any = None,  # vod hash -> IndexView, for the range's words
+        router: Any = None,
+        media: Any = None,  # () -> Finder, for "swap the meme for X"
+    ) -> None:
+        self.store = VersionStore(edits_root)
+        self.renders_root = renders_root
+        self.styles_dir = styles_dir
+        self.library_dir = library_dir
+        self.view_for = view_for
+        self.router = router
+        self.media = media
+        self._plans: dict[str, _Pending] = {}
+        self._lock = threading.Lock()
+
+    # -- finding deliverables ----------------------------------------------------------------------------------
+    def locate(self, timeline_name: str) -> tuple[str, str, int] | None:
+        """(job, deliverable, version) of a timeline called `<deliverable>_v{n}`, from the edits on disk."""
+        m = _NAME_V.match(timeline_name)
+        if not m:
+            return None
+        base, v = m.group("base"), int(m.group("v"))
+        root = self.store.root
+        if not root.exists():
+            return None
+        for job_dir in sorted(root.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+            d = job_dir / base
+            if (d / f"v{v}.ir.json").exists():
+                return job_dir.name, base, v
+        # a timeline from an older build names its deliverable differently: match the IR's timeline name
+        for path in root.glob(f"*/*/v{v}.ir.json"):
+            try:
+                if json.loads(path.read_text())["timeline"]["name"] == timeline_name:
+                    return path.parent.parent.name, path.parent.name, v
+            except (OSError, ValueError, KeyError):
+                continue
+        return None
+
+    def load(self, sel: Selection) -> EditIR:
+        return self.store.load(sel.job, sel.deliverable, sel.version)
+
+    # -- the range ---------------------------------------------------------------------------------------------
+    def context(self, sel: Selection, ir: EditIR | None = None) -> RangeContext:
+        ir = ir or self.load(sel)
+        words = []
+        if self.view_for is not None:
+            vod = next((s.vod_hash for s in ir.sources.values() if s.vod_hash), None)
+            if vod:
+                try:
+                    words = words_for(ir, self.view_for(vod), sel.span)
+                except (FileNotFoundError, KeyError, OSError) as err:
+                    log.info("no words for polish", extra={"error": str(err)})
+        if not words:  # captions carry the words they show
+            from polish.context import Word
+
+            words = [Word(w.text, w.start, w.end) for c in ir.items if c.kind == "caption" for w in c.words]  # type: ignore[union-attr]
+        return RangeContext(ir, sel.span, list(sel.targets), words, self._zoom_scale(ir), self._sfx_names())
+
+    def describe(self, sel: Selection) -> dict[str, Any]:
+        """Everything the Polish tab shows for a range: chips, lanes, transcript, versions."""
+        ir = self.load(sel)
+        ctx = self.context(sel, ir)
+        fps = ir.timeline.fps
+        pad = seconds_to_frames(2.0, fps)
+        lo, hi = max(0, sel.span.start - pad), min(ir.duration, sel.span.end + pad)
+        return {
+            "job": sel.job,
+            "deliverable": sel.deliverable,
+            "version": sel.version,
+            "timeline": ir.timeline.name,
+            "fps": float(fps),
+            "range": {
+                "in": sel.span.start,
+                "out": sel.span.end,
+                "in_s": _s(sel.span.start, ir),
+                "out_s": _s(sel.span.end, ir),
+                "label": f"{short_tc(sel.span.start, ctx)}–{short_tc(sel.span.end, ctx)}",
+            },  # fmt: skip
+            "view": {"start_s": _s(lo, ir), "end_s": _s(hi, ir)},
+            "chips": chips(ctx),
+            "lanes": lanes(ir, lo, hi),
+            "transcript": " ".join(w.text for w in ctx.words_in()),
+            "versions": self.store.history(sel.job, sel.deliverable),
+        }
+
+    # -- plan, apply, discard ----------------------------------------------------------------------------------
+    def request(self, sel: Selection, text: str) -> dict[str, Any]:
+        from polish.interpret import interpret
+
+        ir = self.load(sel)
+        ctx = self.context(sel, ir)
+        nxt = self.store.next_version(sel.job, sel.deliverable)
+        out = interpret(text, ctx, self.env(ir), router=self.router, version=nxt)
+        result = out.to_json()
+        if isinstance(out, Plan):
+            pid = uuid.uuid4().hex[:12]
+            with self._lock:
+                self._gc()
+                self._plans[pid] = _Pending(sel, text, out, time.monotonic())
+            result["plan_id"] = pid
+            result["range"] = f"{short_tc(sel.span.start, ctx)}–{short_tc(sel.span.end, ctx)}"
+        log.info(
+            "polish request",
+            extra={"deliverable": sel.deliverable, "kind": result["kind"], "source": result.get("source")},
+        )
+        return result
+
+    def discard(self, plan_id: str) -> dict[str, Any]:
+        with self._lock:
+            self._plans.pop(plan_id, None)
+        return {"ok": True}
+
+    def take(self, plan_id: str) -> _Pending:
+        with self._lock:
+            self._gc()
+            pending = self._plans.pop(plan_id, None)
+        if pending is None:
+            raise KeyError("that plan expired or was already applied: ask again")
+        return pending
+
+    def save(self, pending: _Pending) -> tuple[EditIR, EditIR, Path]:
+        """Save the plan's IR as the next version and make it current. Returns (base, new, path)."""
+        sel, plan = pending.sel, pending.plan
+        base = self.load(sel)
+        new = plan.applied.ir
+        nxt = self.store.next_version(sel.job, sel.deliverable)
+        if new.version != nxt:  # another version landed meanwhile: renumber, never overwrite
+            from polish.edit import rebuild
+
+            new = rebuild(
+                new, version=nxt, timeline=rebuild(new.timeline, name=re.sub(r"_v\d+$", f"_v{nxt}", new.timeline.name))
+            )
+        from edit_ir import diff
+
+        note = "; ".join(f"{x.verb} {x.target}" for x in plan.lines)[:120]
+        path = self.store.save(new, {
+            "request": pending.request, "note": note, "base": sel.version, "source": plan.source,
+            "ops": [o.model_dump() for o in plan.ops], "diff": diff(base, new).summary(),
+            "range": [sel.span.start, sel.span.end],
+        })  # fmt: skip
+        self.store.set_current(sel.job, sel.deliverable, new.version)
+        self._feedback(base, plan, pending.request)
+        return base, new, path
+
+    def revert(self, job: str, deliverable: str, version: int) -> dict[str, Any]:
+        self.store.set_current(job, deliverable, version)
+        ir = self.store.load(job, deliverable, version)
+        return {"version": version, "timeline": ir.timeline.name, "versions": self.store.history(job, deliverable)}
+
+    # -- environment for ops -----------------------------------------------------------------------------------
+    def env(self, ir: EditIR) -> PolishEnv:
+        known = [
+            i.id
+            for v in self.store.versions(ir.job, ir.deliverable)
+            for i in self.store.load(ir.job, ir.deliverable, v).items
+        ]
+        fps = float(ir.timeline.fps)
+        return PolishEnv(media=self._find_media, sfx=lambda name: self._find_sfx(name, fps), regenerate=None,
+                         known_ids=known)  # fmt: skip
+
+    def _find_media(self, query: str) -> FoundMedia | None:
+        if self.media is None:
+            return None
+        from media.finder import Want
+
+        finder = self.media()
+        found = finder.find(Want(role="illustrative", query=query, name=query))
+        for f in found[:3]:
+            try:
+                f = finder.materialize(f)
+            except Exception as err:  # noqa: BLE001  # a failed download: try the next one
+                log.info("polish media download failed", extra={"error": str(err)})
+                continue
+            if f.path:
+                rest = tuple(x.path for x in found[1:6] if x.path and x.path != f.path)
+                return FoundMedia(asset=f.path, source=f.source, license=f.license, credit=f.credit, alternates=rest)
+        return None
+
+    def _sfx_dirs(self) -> list[Path]:
+        dirs: list[Path] = []
+        if self.library_dir is not None:
+            dirs.append(self.library_dir / "sfx")
+        return dirs
+
+    def _sfx_names(self) -> list[str]:
+        from passes.context import builtin_sfx_names
+
+        names = [p.stem.replace("_", " ") for d in self._sfx_dirs() if d.exists() for p in sorted(d.iterdir())
+                 if p.suffix.lower() in (".wav", ".mp3", ".m4a", ".aiff")]  # fmt: skip
+        return list(dict.fromkeys([*names, *builtin_sfx_names()]))
+
+    def _find_sfx(self, name: str, fps: float) -> tuple[str, int] | None:
+        want = re.sub(r"[^a-z0-9]", "", name.lower())
+        for d in self._sfx_dirs():
+            if not d.exists():
+                continue
+            for p in sorted(d.iterdir()):
+                if (
+                    p.suffix.lower() in (".wav", ".mp3", ".m4a", ".aiff")
+                    and want
+                    and want in re.sub(r"[^a-z0-9]", "", p.stem.lower())
+                ):
+                    return str(p), _frames(p, fps)
+        from passes.context import builtin_sfx, builtin_sfx_names
+
+        if name.strip().lower() in builtin_sfx_names():
+            p = builtin_sfx(name.strip().lower())
+            return str(p), _frames(p, fps)
+        return None
+
+    def _zoom_scale(self, ir: EditIR) -> float:
+        if self.styles_dir is None or not ir.style:
+            return 1.2
+        try:
+            from styles import load_pack
+
+            pack, _ = load_pack(ir.style, self.styles_dir)
+            return float(pack.zoom.punch_scale if pack.zoom.style == "punch" else pack.zoom.scale)
+        except Exception:  # noqa: BLE001
+            return 1.2
+
+    def _feedback(self, base: EditIR, plan: Plan, request: str) -> None:
+        if self.styles_dir is None or not base.style:
+            return
+        from polish.feedback import record
+
+        try:
+            record(self.styles_dir / base.style, base, plan.ops, request, plan.source)
+        except OSError as err:
+            log.warning("feedback not recorded", extra={"error": str(err)})
+
+    def _gc(self) -> None:
+        now = time.monotonic()
+        for k in [k for k, p in self._plans.items() if now - p.at > PLAN_TTL_S]:
+            del self._plans[k]
+
+
+def lanes(ir: EditIR, lo: int, hi: int) -> list[dict[str, Any]]:
+    """RangeTimeline lanes in track-map order (Video, Facecam, Zoom, Media, Captions, Graphics, SFX, Music)."""
+    order = [("Video", "V1"), ("Facecam", "V2"), ("Zoom", "zoom"), ("Media", "V3"), ("Captions", "V4"),
+             ("Graphics", "V5"), ("SFX", "A2"), ("Music", "A3")]  # fmt: skip
+    out: list[dict[str, Any]] = []
+    for name, key in order:
+        items: list[Item] = []
+        for it in ir.items:
+            if it.record.end <= lo or it.record.start >= hi:
+                continue
+            if (key == "zoom" and it.kind == "zoom") or getattr(it, "track", None) == key:
+                items.append(it)
+        if items:
+            out.append({
+                "name": name,
+                "items": [{"id": i.id, "start": _s(i.record.start, ir), "end": _s(i.record.end, ir), "label": label(i)}
+                          for i in sorted(items, key=lambda i: i.record.start)],
+            })  # fmt: skip
+    return out
+
+
+def _s(frames: int, ir: EditIR) -> float:
+    return round(float(frames_to_seconds(frames, ir.timeline.fps)), 3)
+
+
+def _frames(path: Path, fps: float) -> int:
+    """A sound's length in timeline frames (WAV header; other formats get 1 s)."""
+    try:
+        with wave.open(str(path)) as w:
+            return max(1, round(w.getnframes() / w.getframerate() * fps))
+    except (wave.Error, EOFError, OSError):
+        return round(fps)

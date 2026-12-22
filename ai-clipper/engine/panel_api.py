@@ -743,4 +743,20 @@ def register(
     from .media_api import register_media
 
     register_media(daemon, engine, settings, media_keys)
+    from .polish_api import register_polish
+
+    register_polish(daemon, engine, settings, router=_polish_router(settings))
     return settings
+
+
+def _polish_router(settings: Settings) -> Any:
+    """The Tier 1/2 router polish uses for requests the phrase grammar can't parse (None when AI is off)."""
+    try:
+        from ai.router import Router
+
+        from .settings import ai_config
+
+        cfg = ai_config()
+        return None if cfg.disabled else Router(cfg)
+    except Exception:  # noqa: BLE001
+        return None

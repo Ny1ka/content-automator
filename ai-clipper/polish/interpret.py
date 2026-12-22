@@ -100,10 +100,12 @@ def model_inputs(request: str, ctx: RangeContext) -> dict[str, Any]:
     }
 
 
-def interpret(request: str, ctx: RangeContext, env: PolishEnv | None = None, router: Any = None) -> Outcome:
+def interpret(
+    request: str, ctx: RangeContext, env: PolishEnv | None = None, router: Any = None, *, version: int | None = None
+) -> Outcome:
     intents = parse(request)
     if intents is not None:
-        return build(intents, ctx, env, source="rule")
+        return build(intents, ctx, env, source="rule", version=version)
     if router is None:
         return Say(
             "I couldn't match that to an edit, and no on-device model is set up for the rest. "
@@ -115,15 +117,17 @@ def interpret(request: str, ctx: RangeContext, env: PolishEnv | None = None, rou
             "I couldn't turn that into an edit. Try “no zoom here”, “captions bigger” or “cut the pause”.",
             source="tier0",
         )
-    return from_model(res.value, ctx, env, res.tier)
+    return from_model(res.value, ctx, env, res.tier, version=version)
 
 
-def from_model(intent: Intent, ctx: RangeContext, env: PolishEnv | None, tier: str) -> Outcome:
+def from_model(
+    intent: Intent, ctx: RangeContext, env: PolishEnv | None, tier: str, *, version: int | None = None
+) -> Outcome:
     """A model intent → outcome. A guess that doesn't fit, or fails, becomes a question: a wrong plan
     costs the user more than a question does."""
     if not plausible(intent):
         return Ask(intent.question if intent.action == "ask" and intent.question else ASK_FALLBACK, source=tier)
-    out = build([intent], ctx, env, source=tier)
+    out = build([intent], ctx, env, source=tier, version=version)
     if isinstance(out, Say):
         return Ask(ASK_FALLBACK, source=tier)
     return out

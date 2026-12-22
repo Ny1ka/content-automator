@@ -14,6 +14,13 @@
   - **Plan preview:** every plan says, in plain words, what will change and what moves.
   - **Eval:** 52 + 16 test requests (`eval/results/m67_polish.md`). 100% of the main suite and 15/16 of the
     held-out requests come out right.
+- Polish applies as a new version (M6.3, ADR 0033).
+  - **In Resolve:** the previous timeline is duplicated and only the changed items are swapped (0.65 s on a
+    test edit).
+  - **Without Resolve:** an FFmpeg render (10.5 s for a 40 s short, request to file).
+  - **Undo:** revert to any version. Nothing is deleted, and the next polish builds on the version you
+    reverted to.
+  - **Command:** `engine polish request|versions|revert`.
 - Colour effects can cover part of an edit (black and white over a moment) in both FFmpeg and Resolve.
   FFmpeg renders apply voice gain.
 

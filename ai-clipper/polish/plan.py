@@ -105,7 +105,14 @@ class _NeedSay(Exception):
         self.text = text
 
 
-def build(intents: list[Intent], ctx: RangeContext, env: PolishEnv | None = None, source: str = "rule") -> Outcome:
+def build(
+    intents: list[Intent],
+    ctx: RangeContext,
+    env: PolishEnv | None = None,
+    source: str = "rule",
+    *,
+    version: int | None = None,
+) -> Outcome:
     env = env or PolishEnv()
     ops: list[Op] = []
     try:
@@ -120,7 +127,7 @@ def build(intents: list[Intent], ctx: RangeContext, env: PolishEnv | None = None
     if not ops:
         return Say("There's nothing to change for that in this range.", source)
     try:
-        applied = apply_ops(ctx.ir, ctx.span, ops, env)
+        applied = apply_ops(ctx.ir, ctx.span, ops, env, version=version)
     except OpError as err:
         return Say(_sentence(str(err)), source)
     return Plan(

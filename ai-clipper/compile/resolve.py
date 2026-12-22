@@ -17,7 +17,7 @@ import logging
 import math
 import subprocess
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -262,15 +262,27 @@ def compile_resolve(
     render_to: Path | None = None,
     encoder: CardEncoder = encode_card,
     progress: Callable[[str, float], None] | None = None,
+    into: Timeline | None = None,
+    only: Collection[str] | None = None,
 ) -> ResolveBuildResult:
+    """Compile `ir` to a new timeline named `ir.timeline.name`.
+
+    Patch mode (polish, ADR 0033): with `into`, place items on that existing timeline instead (a
+    duplicate of the previous version), and with `only`, place just the items with those ids. Effects
+    then grade only the pieces placed here, and the map lists only those entries.
+    """
     t0 = time.perf_counter()
+
+    def keep(item: Any) -> bool:
+        return only is None or item.id in only
+
     tl_spec = ir.timeline
     fps, W, H = tl_spec.fps, tl_spec.width, tl_spec.height  # noqa: N806
     warnings: list[str] = []
     report = progress or _no_progress
     pool = project.media_pool
 
-    existing = project.timeline(tl_spec.name)
+    existing = project.timeline(tl_spec.name) if into is None else None
     if existing is not None:
         if not replace:
             raise TimelineExists(f"timeline {tl_spec.name!r} already exists in {project.name!r}")
@@ -285,14 +297,14 @@ def compile_resolve(
     src_media = dict(
         zip(src_ids, pool.import_media([ir.sources[i].path for i in src_ids], bins["Source"]), strict=True)
     )
-    sfx_items = sorted((i for i in ir.items if isinstance(i, Sfx)), key=lambda i: i.record.start)
+    sfx_items = sorted((i for i in ir.items if isinstance(i, Sfx) and keep(i)), key=lambda i: i.record.start)
     sfx_paths = sorted({s.asset for s in sfx_items})
     sfx_media = dict(zip(sfx_paths, pool.import_media(sfx_paths, bins["SFX"]), strict=True)) if sfx_paths else {}
-    beds = sorted((i for i in ir.items if isinstance(i, Music)), key=lambda i: i.record.start)
+    beds = sorted((i for i in ir.items if isinstance(i, Music) and keep(i)), key=lambda i: i.record.start)
     bed_paths = sorted({m.asset for m in beds})
     bed_media = dict(zip(bed_paths, pool.import_media(bed_paths, bins["Music"]), strict=True)) if bed_paths else {}
 
-    caps = sorted((i for i in ir.items if isinstance(i, Caption)), key=lambda c: c.record.start)
+    caps = sorted((i for i in ir.items if isinstance(i, Caption) and keep(i)), key=lambda c: c.record.start)
     cards_dir = work_dir / "cards"
     cards_dir.mkdir(parents=True, exist_ok=True)
     report("captions", 0.1)
@@ -311,14 +323,17 @@ def compile_resolve(
 
     # timeline ------------------------------------------------------------------------------------
     report("timeline", 0.3)
-    tl = pool.create_timeline(tl_spec.name, fps=fps, width=W, height=H)
-    tl.ensure_tracks("video", 5)
-    tl.ensure_tracks("audio", 3)
-    for (kind, idx), name in TRACK_NAMES.items():
-        try:
-            tl.set_track_name(kind, idx, name)  # type: ignore[arg-type]
-        except ResolveCallFailed:
-            warnings.append(f"could not name track {kind} {idx}")
+    if into is not None:
+        tl = into
+    else:
+        tl = pool.create_timeline(tl_spec.name, fps=fps, width=W, height=H)
+        tl.ensure_tracks("video", 5)
+        tl.ensure_tracks("audio", 3)
+        for (kind, idx), name in TRACK_NAMES.items():
+            try:
+                tl.set_track_name(kind, idx, name)  # type: ignore[arg-type]
+            except ResolveCallFailed:
+                warnings.append(f"could not name track {kind} {idx}")
 
     zooms = [i for i in ir.items if isinstance(i, Zoom)]
     fx_edges = sorted(
@@ -329,7 +344,8 @@ def compile_resolve(
             for x in (e.record.start, e.record.end)
         }
     )
-    clips = sorted((i for i in ir.items if isinstance(i, Clip)), key=lambda c: (c.track, c.record.start))
+    all_clips = sorted((i for i in ir.items if isinstance(i, Clip)), key=lambda c: (c.track, c.record.start))
+    clips = [c for c in all_clips if keep(c)]
     entries: list[MapEntry] = []
     count = 0
 
@@ -340,7 +356,7 @@ def compile_resolve(
         media = src_media[clip.source_id]
         ratio = Fraction(src.fps) / Fraction(fps)
         contain_blur = clip.fit == "contain" and clip.background == "blur"
-        if contain_blur and clip.track == "V1" and _v2_busy(clips, clip):
+        if contain_blur and clip.track == "V1" and _v2_busy(all_clips, clip):
             warnings.append(f"{clip.id}: blurred fill skipped (V2 is busy over this range)")
             contain_blur = False
         main_track = 2 if (contain_blur and clip.track == "V1") else int(clip.track[1])
@@ -452,13 +468,16 @@ def compile_resolve(
         )
 
     # inserts on V3 -------------------------------------------------------------------------------
-    ins = sorted((i for i in ir.items if isinstance(i, MediaInsert)), key=lambda i: i.record.start)
+    ins = sorted((i for i in ir.items if isinstance(i, MediaInsert) and keep(i)), key=lambda i: i.record.start)
     if ins:
         report("V3 inserts", 0.9)
         count += _place_inserts(pool, tl, ins, bins["Inserts"], work_dir / "inserts", fps, W, H, entries, warnings)
 
     # effects ------------------------------------------------------------------------------------
     video_items = [i for t in (1, 2) for i in tl.items("video", t)]
+    if into is not None:  # patch: grade only the pieces placed now
+        mine_ids = {m.ir_id for m in entries}
+        video_items = [i for i in video_items if any(cd.split("|")[0] in mine_ids for cd in i.custom_data())]
     for e in (i for i in ir.items if isinstance(i, Effect)):
         p = e.params
         mine = [it for it in video_items if e.record.start <= it.start and it.end <= e.record.end]
@@ -478,7 +497,7 @@ def compile_resolve(
                 warnings.append(f"{e.id}: effect {p.type} not compiled to Resolve yet")
         except ResolveCallFailed as err:
             warnings.append(f"{e.id}: {err}")
-    for other in (i for i in ir.items if i.kind == "graphic"):
+    for other in (i for i in ir.items if i.kind == "graphic" and keep(i)):
         warnings.append(f"{other.id}: {other.kind} items are not compiled to Resolve yet")
     warnings.append(f"loudness: not normalized to {ir.loudness_lufs} LUFS in Resolve (FFmpeg render does it)")
 

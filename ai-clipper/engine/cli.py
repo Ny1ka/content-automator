@@ -506,6 +506,58 @@ def cmd_models(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+def cmd_polish(a: argparse.Namespace, root: Path) -> int:
+    """Polish a built deliverable from the terminal: plan (and with --apply, save and render) a request."""
+    from types import SimpleNamespace
+
+    from .polish import PolishService
+    from .polish_api import _selection, apply_handler, register_polish  # pyright: ignore[reportPrivateUsage]
+    from .settings import Settings
+
+    settings = Settings(root)
+    if a.action == "versions":
+        from edit_ir import VersionStore
+
+        print(json.dumps(VersionStore(root / "edits").history(a.job, a.deliverable), indent=1))
+        return 0
+    if a.action == "revert":
+        svc = PolishService(root / "edits")
+        print(json.dumps(svc.revert(a.job, a.deliverable, int(a.version)), indent=1))
+        return 0
+
+    class _Daemon:
+        def add_method(self, name: str, fn: Any) -> None:
+            pass
+
+    class _Eng:
+        def __init__(self) -> None:
+            self.root = root
+
+        def register(self, kind: str, handler: Any) -> None:
+            pass
+
+        def view(self, vod: str) -> Any:
+            from .api import Engine
+
+            return Engine(root).view(vod)
+
+    from .panel_api import _polish_router  # pyright: ignore[reportPrivateUsage]
+
+    svc = register_polish(_Daemon(), _Eng(), settings, router=None if a.no_ai else _polish_router(settings))
+    p: dict[str, Any] = {"job": a.job, "deliverable": a.deliverable, "version": a.version}
+    p |= {"in_s": a.in_s, "out_s": a.out_s, "targets": a.target or []}
+    out = svc.request(_selection(svc, p), a.text)
+    print(json.dumps({k: v for k, v in out.items() if k != "ops"}, indent=1))
+    if a.apply and out.get("kind") == "plan":
+
+        def progress(stage: str, frac: float, eta_s: float | None = None) -> None:
+            print(f"  {stage} {frac:.0%}", file=sys.stderr)
+
+        ctx = SimpleNamespace(job=SimpleNamespace(params={"plan_id": out["plan_id"]}), progress=progress)
+        print(json.dumps(apply_handler(svc, settings)(ctx), indent=1, default=str))  # pyright: ignore[reportArgumentType]
+    return 0
+
+
 def cmd_caps(a: argparse.Namespace, root: Path) -> int:
     from . import capabilities
 
@@ -638,7 +690,25 @@ def main(argv: list[str] | None = None) -> int:
     mo.add_argument("model", choices=["clip"])
     mo.add_argument("--yes", action="store_true", help="consent to the download")
 
+    po = sub.add_parser("polish", help="polish a deliverable: plan a request on a range (and --apply it)")
+    po.add_argument("action", choices=["request", "versions", "revert"])
+    po.add_argument("--job", required=True)
+    po.add_argument("--deliverable", required=True)
+    po.add_argument("--version", type=int, default=None, help="base version (default: the current one)")
+    po.add_argument("--in", dest="in_s", type=float, default=0.0, help="range start, seconds")
+    po.add_argument("--out", dest="out_s", type=float, default=0.0, help="range end, seconds")
+    po.add_argument("--target", action="append", help="an item id to narrow the request to (repeatable)")
+    po.add_argument("--apply", action="store_true", help="save the plan as the next version and render it")
+    po.add_argument("--no-ai", action="store_true", help="phrase grammar only")
+    po.add_argument("-t", "--text", default="", help='the request, e.g. "no zoom here"')
+
     a = ap.parse_args(argv)
+    if a.cmd == "polish":
+        if a.action == "request" and (not a.text or a.out_s <= a.in_s):
+            ap.error("polish request needs --in, --out and the request text")
+        if a.action == "revert" and not a.version:
+            ap.error("polish revert needs --version")
+        return cmd_polish(a, root)
     if a.cmd == "library":
         return cmd_library(a, root)
     if a.cmd == "models":

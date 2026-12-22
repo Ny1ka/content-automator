@@ -610,8 +610,11 @@ class _Run:
             raise OpError(_explain(err)) from err
 
 
-def apply_ops(ir: EditIR, span: Span, ops: Sequence[Op], env: PolishEnv | None = None) -> Applied:
-    """Apply `ops` inside `span` (record frames of `ir`). Raises OpError; never returns a scope violation."""
+def apply_ops(
+    ir: EditIR, span: Span, ops: Sequence[Op], env: PolishEnv | None = None, *, version: int | None = None
+) -> Applied:
+    """Apply `ops` inside `span` (record frames of `ir`). Raises OpError; never returns a scope violation.
+    The result is `version` (default ir.version + 1; after a revert the engine passes the next free one)."""
     if span.end <= span.start:
         raise OpError("select a range first")
     run = _Run(ir, span, env or PolishEnv())
@@ -619,7 +622,8 @@ def apply_ops(ir: EditIR, span: Span, ops: Sequence[Op], env: PolishEnv | None =
         run.apply(op)
         run._ir()  # pyright: ignore[reportPrivateUsage]  # fail on the op that broke it
     out = run._ir()  # pyright: ignore[reportPrivateUsage]
-    out = rebuild(out, version=ir.version + 1, timeline=rebuild(ir.timeline, name=_next_name(ir)))
+    v = version or ir.version + 1
+    out = rebuild(out, version=v, timeline=rebuild(ir.timeline, name=_versioned(ir.timeline.name, v)))
     check_scope(ir, out, span, run.ripple)
     return Applied(ir=out, span=Span(run.start, max(run.start + 1, run.end)), ripple=run.ripple, notes=run.notes)
 
@@ -651,11 +655,10 @@ def _order(it: Item) -> tuple[int, str]:
     return it.record.start, it.id
 
 
-def _next_name(ir: EditIR) -> str:
+def _versioned(name: str, version: int) -> str:
     import re
 
-    base = re.sub(r"_v\d+$", "", ir.timeline.name)
-    return f"{base}_v{ir.version + 1}"
+    return f"{re.sub(r'_v[0-9]+$', '', name)}_v{version}"
 
 
 def _explain(err: ValueError) -> str:
