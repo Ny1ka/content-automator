@@ -143,3 +143,8 @@ where it came from and what Claude already verified, so the human test is the la
   - **Instant replays:** does a replay after a scream show what you screamed at, framed like the
     gameplay?
   - **Never shown:** a link, or a message you didn't read out or answer.
+- [ ] Simpler panel (design/proposals/SimplerPanel.md): open each tab cold, as a new user would.
+  - Is the main thing to do obvious without scrolling?
+  - Can you still find every setting you'd want? (Fine-tune, What it learned, All N measurements,
+    More settings.)
+  - Note anything you had to hunt for, and anything folded that you change often.
