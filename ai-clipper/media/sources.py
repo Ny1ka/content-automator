@@ -27,7 +27,8 @@ from .library import write_sidecar
 GetJson = Callable[..., dict[str, Any]]
 Download = Callable[..., Path]
 
-WIKI_HOSTS = frozenset({"www.wikidata.org", "commons.wikimedia.org", "upload.wikimedia.org"})
+# thumb.wikimedia.org serves Commons' resized files (imageinfo's thumburl redirects there since 2026).
+WIKI_HOSTS = frozenset({"www.wikidata.org", "commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"})
 PEXELS_HOSTS = frozenset({"api.pexels.com", "images.pexels.com", "videos.pexels.com", "player.vimeo.com"})
 FREESOUND_HOSTS = frozenset({"freesound.org", "cdn.freesound.org"})
 # Wikidata properties that hold an item's own picture, in the order an insert wants them.
