@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from edit_ir import (
+    BwParams,
     Caption,
     Clip,
     Crop,
@@ -123,33 +124,9 @@ def caption_tilt(position_y: float, band_h: int, H: int) -> float:  # noqa: N803
     return round(-(centre - H / 2) * H / band_h, 3)
 
 
-def _smooth(u: float) -> float:
-    u = min(1.0, max(0.0, u))
-    return u * u * (3 - 2 * u)
-
-
 def zoom_scale_at(z: Zoom, frame: int) -> float:
     """Scale at a record frame (absolute), matching `compile.ffmpeg.zoom_expr`; 1.0 outside the zoom."""
-    off = frame - z.record.start
-    if off < 0 or off > z.record.duration:
-        return 1.0
-    if z.keys:
-        ks = z.keys
-        if off <= ks[0].frame:
-            return ks[0].scale
-        for a, b in zip(ks, ks[1:], strict=False):
-            if off <= b.frame:
-                return a.scale + (b.scale - a.scale) * (off - a.frame) / max(1, b.frame - a.frame)
-        return ks[-1].scale
-    if z.style == "punch" or (z.in_frames == 0 and z.out_frames == 0):
-        return z.scale
-    d, i, o = z.record.duration, max(1, z.in_frames), max(1, z.out_frames)
-    k = z.scale - 1
-    if off < i:
-        return 1 + k * _smooth(off / i)
-    if off > d - o:
-        return 1 + k * _smooth((d - off) / o)
-    return z.scale
+    return z.scale_at(frame - z.record.start)
 
 
 def zoom_keys(z: Zoom, start: int, end: int, ratio: Fraction, step: int = 2) -> list[tuple[int, float]]:
@@ -259,11 +236,13 @@ class _Piece:
     zoom: Zoom | None
 
 
-def _pieces(clip: Clip, zooms: Sequence[Zoom]) -> list[_Piece]:
-    """Split a clip's record range at the bounds of the zooms that target its track."""
+def _pieces(clip: Clip, zooms: Sequence[Zoom], edges: Sequence[int] = ()) -> list[_Piece]:
+    """Split a clip's record range at the bounds of the zooms that target its track, and at `edges`
+    (where a range effect starts or ends, so it can be graded on just those items)."""
     a, b = clip.record.start, clip.record.end
     mine = [z for z in zooms if z.target == clip.track and z.record.start < b and a < z.record.end]
-    cuts = sorted({a, b, *(max(a, min(b, x)) for z in mine for x in (z.record.start, z.record.end))})
+    bounds = [x for z in mine for x in (z.record.start, z.record.end)] + list(edges)
+    cuts = sorted({a, b, *(max(a, min(b, x)) for x in bounds)})
     out: list[_Piece] = []
     for s, e in zip(cuts, cuts[1:], strict=False):
         if e <= s:
@@ -342,6 +321,14 @@ def compile_resolve(
             warnings.append(f"could not name track {kind} {idx}")
 
     zooms = [i for i in ir.items if isinstance(i, Zoom)]
+    fx_edges = sorted(
+        {
+            x
+            for e in ir.items
+            if isinstance(e, Effect) and e.target in ("V1", "V2")
+            for x in (e.record.start, e.record.end)
+        }
+    )
     clips = sorted((i for i in ir.items if isinstance(i, Clip)), key=lambda c: (c.track, c.record.start))
     entries: list[MapEntry] = []
     count = 0
@@ -358,7 +345,7 @@ def compile_resolve(
             contain_blur = False
         main_track = 2 if (contain_blur and clip.track == "V1") else int(clip.track[1])
         props = layer_props(src.width, src.height, W, H, clip.crop, clip.placement, clip.fit)
-        for n, piece in enumerate(_pieces(clip, zooms)):
+        for n, piece in enumerate(_pieces(clip, zooms, fx_edges)):
             s_in = clip.source_in + rescale(piece.start - clip.record.start, fps, src.fps)
             s_out = s_in + rescale(piece.end - piece.start, fps, src.fps)
             rec = (piece.start, piece.end)
@@ -474,12 +461,16 @@ def compile_resolve(
     video_items = [i for t in (1, 2) for i in tl.items("video", t)]
     for e in (i for i in ir.items if isinstance(i, Effect)):
         p = e.params
+        mine = [it for it in video_items if e.record.start <= it.start and it.end <= e.record.end]
         try:
             if isinstance(p, SaturationParams):
-                for it in video_items:
+                for it in mine:
                     it.set_cdl(saturation=p.amount)
+            elif isinstance(p, BwParams):
+                for it in mine:
+                    it.set_cdl(saturation=1.0 - p.strength)
             elif isinstance(p, LutParams):
-                for it in video_items:
+                for it in mine:
                     it.set_lut(p.path)
             elif isinstance(p, DuckParams):
                 warnings.append(f"{e.id}: ducking isn't scriptable in Resolve; use Fairlight's sidechain on A3")

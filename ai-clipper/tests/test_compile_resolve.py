@@ -221,3 +221,67 @@ def test_resolve_render_matches_ffmpeg_geometry(tmp_path: Path, synth_vod: Path)
             diff, dx, dy = _best_shift(a, b, region)
             assert abs(dx) <= 3 and abs(dy) <= 3, (frame, region, dx, dy)
             assert diff < 12, (frame, region, diff)
+
+
+def test_polish_bw_range_grades_only_its_pieces(tmp_path: Path, synth_vod: Path) -> None:
+    from compile.ffmpeg import compile_ffmpeg
+    from edit_ir import Span
+    from polish.ops import SetEffect, SetVolume, apply_ops
+
+    ir = _run(make_index(tmp_path, synth_vod))
+    a, b = 30, 90
+    ir2 = apply_ops(
+        ir, Span(a, b), [SetEffect(start=a, end=b, effect="bw"), SetVolume(track="A1", start=a, end=b, db=-6)]
+    ).ir
+    _, app = _fake_project()
+    project = app.open_project(f"{SPIKE_PREFIX}-unit")
+    compile_resolve(ir2, project, work_dir=tmp_path / "w", encoder=_stub_encoder)
+    tl = project.timeline(ir2.timeline.name)
+    assert tl is not None
+    v1 = sorted(tl.items("video", 1), key=lambda i: i.start)
+    graded = [(i.start, i.end) for i in v1 if i.raw.props.get("_cdl", {}).get("Saturation") == "0"]
+    assert graded and graded[0][0] == a and graded[-1][1] == b  # pieces cut at the range edges
+    assert all(a <= s and e <= b for s, e in graded)
+    cmd = compile_ffmpeg(ir2, tmp_path / "o.mp4", work_dir=tmp_path / "f", dry_run=True).command
+    graph = Path(cmd[cmd.index("-/filter_complex") + 1]).read_text()
+    assert "hue=s=0:enable='between(t,0.5," in graph
+    assert "volume=-6dB" in graph
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not HAS_FFMPEG, reason="needs ffmpeg")
+def test_polish_bw_range_renders_grey_only_inside(tmp_path: Path, synth_vod: Path) -> None:
+    from compile.ffmpeg import compile_ffmpeg
+    from edit_ir import Span
+    from polish.ops import SetEffect, apply_ops
+
+    ir = _run(make_index(tmp_path, synth_vod))
+    ir2 = apply_ops(ir, Span(60, 120), [SetEffect(start=60, end=120, effect="bw")]).ir
+    out = compile_ffmpeg(ir2, tmp_path / "o.mp4", work_dir=tmp_path / "f").out
+
+    def spread(t: float) -> float:
+        raw = subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-ss",
+                str(t),
+                "-i",
+                str(out),
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "-",
+            ],
+            capture_output=True,
+            check=True,
+        ).stdout
+        px = np.frombuffer(raw, np.uint8).reshape(-1, 3).astype(int)
+        return float(np.mean(px.max(axis=1) - px.min(axis=1)))
+
+    assert spread(1.5) < 4  # inside [1.0 s, 2.0 s): grey
+    assert spread(3.0) > 20  # outside: colour

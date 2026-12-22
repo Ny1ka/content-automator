@@ -113,6 +113,11 @@ class Clip(_Item):
 Easing = Literal["linear", "ease_in", "ease_out", "ease_in_out"]
 
 
+def _smooth(u: float) -> float:
+    u = min(1.0, max(0.0, u))
+    return u * u * (3 - 2 * u)
+
+
 class ZoomKey(_Model):
     frame: int = Field(ge=0)  # offset from the zoom's record.start
     scale: float = Field(ge=1.0, le=4.0)
@@ -146,6 +151,29 @@ class Zoom(_Item):
         if frames != sorted(set(frames)) or (frames and frames[-1] > self.record.duration):
             raise ValueError(f"{self.id}: zoom keys must be increasing and inside the range")
         return self
+
+    def scale_at(self, offset: int) -> float:
+        """Scale at `offset` frames from record.start (1.0 outside the zoom). Keys interpolate linearly;
+        ramps use smoothstep. Both compilers draw exactly this curve."""
+        if offset < 0 or offset > self.record.duration:
+            return 1.0
+        if self.keys:
+            ks = self.keys
+            if offset <= ks[0].frame:
+                return ks[0].scale
+            for a, b in zip(ks, ks[1:], strict=False):
+                if offset <= b.frame:
+                    return a.scale + (b.scale - a.scale) * (offset - a.frame) / max(1, b.frame - a.frame)
+            return ks[-1].scale
+        if self.style == "punch" or (self.in_frames == 0 and self.out_frames == 0):
+            return self.scale
+        d, i, o = self.record.duration, max(1, self.in_frames), max(1, self.out_frames)
+        k = self.scale - 1
+        if offset < i:
+            return 1 + k * _smooth(offset / i)
+        if offset > d - o:
+            return 1 + k * _smooth((d - offset) / o)
+        return self.scale
 
     def keyframes(self) -> list[ZoomKey]:
         """The zoom as explicit keys (offsets from record.start), whichever way it was written."""

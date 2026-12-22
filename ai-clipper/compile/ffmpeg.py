@@ -22,6 +22,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from edit_ir import (
+    BwParams,
     Caption,
     Clip,
     DuckParams,
@@ -191,20 +192,30 @@ def _render_graph(
         if c.audio and src.has_audio:
             g.add(
                 f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=duration={dur_s},"
-                f"asetpts=PTS-STARTPTS,apad=whole_dur={dur_s}[{aseg}]"
+                f"asetpts=PTS-STARTPTS,apad=whole_dur={dur_s}"
+                + (f",volume={_f(c.gain_db)}dB" if c.gain_db else "")
+                + f"[{aseg}]"
             )
         else:
             g.add(f"anullsrc=r=48000:cl=stereo,atrim=duration={dur_s}[{aseg}]")
         seg_labels += [cur, aseg]
     g.add("".join(f"[{s}]" for s in seg_labels) + f"concat=n={len(v1)}:v=1:a=1[vcat][acat]")
     vcur = "vcat"
+    total = ir.duration
     for e in (i for i in ir.items if isinstance(i, Effect)):
         p = e.params
         nxt = g.label("fx")
+        when = ""
+        if e.record.start > 0 or e.record.end < total:  # a range effect (polish): only between its frames
+            t0 = _f(frames_to_seconds(e.record.start, fps))
+            t1 = _f(frames_to_seconds(e.record.end, fps) - Fraction(1, 1000))
+            when = f":enable='between(t,{t0},{t1})'"
         if isinstance(p, SaturationParams):
-            g.add(f"[{vcur}]eq=saturation={_f(p.amount)}[{nxt}]")
+            g.add(f"[{vcur}]eq=saturation={_f(p.amount)}{when}[{nxt}]")
+        elif isinstance(p, BwParams):
+            g.add(f"[{vcur}]hue=s={_f(1.0 - p.strength)}{when}[{nxt}]")
         elif isinstance(p, LutParams):
-            g.add(f"[{vcur}]lut3d=file='{p.path}'[{nxt}]")
+            g.add(f"[{vcur}]lut3d=file='{p.path}'{when}[{nxt}]")
         else:
             continue
         vcur = nxt

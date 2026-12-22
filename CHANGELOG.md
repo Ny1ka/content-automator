@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: phase 6 (polish)
+
+- Polish ops (M6.1, ADR 0031): the closed set of edits a polish request turns into (remove, set a value,
+  retime, trim, extend, add, swap media, regenerate a pass, colour, volume).
+  - Only the selected range changes. Items that cross its edge are split there.
+  - This is checked on every result. 600 random edits a run in the tests confirm that nothing outside the
+    range moves except by the ripple.
+- Colour effects can cover part of an edit (black and white over a moment) in both FFmpeg and Resolve.
+  FFmpeg renders apply voice gain.
+
 ## Unreleased: phase 5 (media library and inserts)
 
 - Media library (M5.1, ADR 0027). Your media folder (Settings › Folders › Media library) gets `memes`,
