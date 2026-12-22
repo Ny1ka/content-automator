@@ -7,7 +7,11 @@ case, timing against the words, pop-in, colours and the nearest installed font.
 
 Constants (checked on renders with known captions, eval/m42_measure_eval.py):
 - `MATCH_S`, `MATCH_SHARE`: how near in time, and what share of a box's words, must be spoken.
-- `POP_RATIO`: a card whose first sample is this much smaller than its median size popped in.
+- `POP_RATIO`: a card whose first sample is this much smaller than its median size popped in. OCR every
+  fifth frame rarely sees a pop that lasts four frames, so `pop_pixels` measures it from the pixels:
+- `POP_TAIL`, `POP_CARDS`: a card that cuts in changes its band in one frame; one that grows in keeps
+  changing it for the next two frames, each by at least `POP_TAIL` of the first change (and well over
+  the band's own motion). Checked on up to `POP_CARDS` cards.
 - `SIZE_PCT`: the size is this percentile over cards (long cards are shrunk to fit the width).
 - `BRIGHT_Y`, `DARK_Y`, `STROKE_REACH`: fill pixels are brighter than this and lie near stroke pixels
   darker than that; `ACCENT_SAT`, `ACCENT_SHARE`: saturated fill on this share of a line is emphasis.
@@ -37,6 +41,9 @@ from .media import frame_size
 MATCH_S = 2.0
 MATCH_SHARE = 0.6
 POP_RATIO = 0.9
+POP_TAIL = 0.25
+POP_QUIET = 4.0  # the first change is this many times the band's usual frame change
+POP_CARDS = 12
 PX_PER_BOX = 1.1  # fallback only, when no glyphs were readable
 SIZE_PCT = 75  # long cards are shrunk to fit: the upper quartile is the style's size
 BRIGHT_Y = 140.0
@@ -201,6 +208,9 @@ def measure_captions(view: IndexView, width_px: int, height_px: int) -> dict[str
         if popped
         else None
     )
+    by_px = pop_pixels(view.dir / "proxy.mp4", popped)
+    if by_px is not None:
+        pop_share = by_px
     lead = _leads(view, cs)
     top_h = float(np.percentile(line_h, SIZE_PCT))
     look = glyphs(view, cs, height_px)
@@ -260,6 +270,61 @@ def _leads(view: IndexView, cs: Sequence[dict[str, Any]]) -> float | None:
         if cand:
             leads.append(min(cand, key=lambda s: abs(s - c["start"])) - c["start"])
     return round(float(np.median(leads)), 3) if leads else None
+
+
+def pop_pixels(proxy: Path, cs: Sequence[dict[str, Any]]) -> float | None:
+    """Share of cards that grow in, from the frames around each card's start (see `POP_PX`)."""
+    size = frame_size(proxy) if proxy.exists() else None
+    if size is None or not cs:
+        return None
+    w, h = size
+    fps = _fps(proxy)
+    grew: list[bool] = []
+    for c in list(cs)[:: max(1, len(cs) // POP_CARDS)][:POP_CARDS]:
+        boxes = [ln["box"] for s in c["samples"] for ln in s["lines"]]
+        top = min(b[1] for b in boxes)
+        bh = float(np.median([b[3] for b in boxes]))
+        bottom = max(b[1] + b[3] for b in boxes)
+        y0, y1 = max(0, int((top - 0.6 * bh) * h)), min(h, int((bottom + 0.6 * bh) * h) + 1)
+        t0 = max(0.0, float(c["start"]) - 0.3)
+        frames = _band_frames(proxy, t0, 0.8, w, y0, y1)
+        if len(frames) < 12:
+            continue
+        luma = frames @ np.asarray([0.299, 0.587, 0.114], dtype=np.float32)
+        change = np.abs(np.diff(luma, axis=0)).mean(axis=(1, 2))
+        k = int(np.argmax(change[: max(1, int(0.45 * fps))]))  # the change the card appears in
+        if k + 3 > len(change):
+            continue
+        rest = np.delete(change, range(max(0, k - 1), min(len(change), k + 8)))
+        if len(rest) < 3 or change[k] < POP_QUIET * max(float(np.median(rest)), 0.1):
+            continue  # the band moves too much on its own to tell
+        grew.append(bool(min(change[k + 1], change[k + 2]) >= POP_TAIL * change[k]))
+    return round(sum(grew) / len(grew), 2) if len(grew) >= 3 else None
+
+
+def _fps(video: Path) -> float:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+         "-of", "csv=p=0", str(video)],
+        capture_output=True, text=True, check=False,
+    ).stdout.strip()  # fmt: skip
+    num, _, den = out.partition("/")
+    try:
+        return float(num) / float(den or 1)
+    except ValueError:
+        return 30.0
+
+
+def _band_frames(video: Path, t: float, dur: float, w: int, y0: int, y1: int) -> npt.NDArray[np.float32]:
+    y0 -= y0 % 2  # 4:2:0 crops snap to even rows; ask for what FFmpeg will give
+    y1 = y0 + max(2, (y1 - y0) // 2 * 2)
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(video), "-t", f"{dur:.3f}",
+         "-vf", f"crop={w}:{y1 - y0}:0:{y0}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        capture_output=True, check=False,
+    ).stdout  # fmt: skip
+    n = len(raw) // (w * (y1 - y0) * 3)
+    return np.frombuffer(raw[: n * w * (y1 - y0) * 3], dtype=np.uint8).reshape(n, y1 - y0, w, 3).astype(np.float32)
 
 
 def glyphs(view: IndexView, cs: Sequence[dict[str, Any]], height_px: int) -> dict[str, Any]:

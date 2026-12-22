@@ -17,8 +17,12 @@
   - captions: words per card, position, size, font, colours, case
   - loudness, music and colour
 
-  On two shorts with a known edit it finds every zoom at the right scale, reads the right font and size,
-  and gets colours within a few levels. Effects quietly mixed under speech are mostly missed.
+  On two shorts with a known edit it finds every zoom at the right scale, every cut, whether captions
+  pop in, the effect reused at each zoom, the right font and size, and colours within a few levels. A
+  soft whoosh mixed under talking is still missed.
+- Captions with the pop animation now pop in on the render (they were drawn static).
+- Finished renders land on the preset's loudness target (they were about 0.9 LU loud), never past
+  −1 dBTP.
 
 ## Unreleased: phase 3 (context and clips)
 

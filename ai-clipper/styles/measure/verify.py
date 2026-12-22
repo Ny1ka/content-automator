@@ -74,6 +74,33 @@ def frames_at(proxy: Path, idx: Sequence[int]) -> dict[int, F32]:
     return out
 
 
+def band_diffs(proxy: Path, bands: Sequence[Band]) -> npt.NDArray[np.float64]:
+    """Mean absolute gray change per band, frame to frame: row k is frame k+1 against frame k."""
+    dims = frame_size(proxy)
+    if dims is None:
+        return np.zeros((0, len(bands)))
+    w, h = dims
+    rects = [(0.0, b[0], 1.0, b[1]) if len(b) == 2 else tuple(b) for b in bands]
+    sl = [(slice(int(y0 * h), max(int(y0 * h) + 1, int(y1 * h))), slice(int(x0 * w), max(int(x0 * w) + 1, int(x1 * w))))
+          for x0, y0, x1, y1 in rects]  # fmt: skip
+    proc = subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-i", str(proxy), "-f", "rawvideo", "-pix_fmt", "gray", "-"], stdout=subprocess.PIPE
+    )
+    assert proc.stdout is not None
+    rows: list[list[float]] = []
+    prev: F32 | None = None
+    try:
+        while len(buf := proc.stdout.read(w * h)) == w * h:
+            f = np.frombuffer(buf, dtype=np.uint8).reshape(h, w).astype(np.float32)
+            if prev is not None:
+                rows.append([float(np.abs(f[s] - prev[s]).mean()) for s in sl])
+            prev = f
+    finally:
+        proc.stdout.close()
+        proc.wait()
+    return np.asarray(rows, dtype=np.float64).reshape(-1, len(bands))
+
+
 def crop(img: F32, band: Band) -> F32:
     h, w = img.shape
     x0, y0, x1, y1 = (0.0, band[0], 1.0, band[1]) if len(band) == 2 else tuple(band)

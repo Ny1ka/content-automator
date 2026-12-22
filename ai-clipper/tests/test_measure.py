@@ -18,6 +18,7 @@ from styles.measure import cuts as cu
 from styles.measure import layout as lo
 from styles.measure import measure as me
 from styles.measure import motion as mo
+from styles.measure import repeats as rp
 from styles.measure import verify as vf
 from styles.store import PresetStore
 
@@ -315,3 +316,130 @@ def test_helper_and_check_find_a_rendered_zoom(tmp_path: Path) -> None:
     ev = vf.check(out / "proxy.mp4", mo.all_band_events(motion, [], FPS), [(0.0, 1.0)], FPS)
     assert len(ev) == 1
     assert ev[0][1].kind == "in" and ev[0][1].factor == pytest.approx(1.2, abs=0.04)
+
+
+# ------------------------------------------------------------------ limits: pixel jumps, repeats, pop
+
+
+def test_pixel_jump_needs_one_frame_and_a_pause() -> None:
+    d = np.full((90, 2), 0.3)
+    d[44, 1] = 2.0  # one frame of facecam change: a jump cut at frame 45 (1.5 s)
+    d[60:66, 1] = 2.0  # a page turning over several frames is not
+    assert cu.pixel_jumps(d, FPS, [1], [(1.2, 1.45)]) == [1.5]
+    assert cu.pixel_jumps(d, FPS, [1], []) == []  # mid-sentence: a dropped frame, not an edit
+    assert cu.pixel_jumps(d, FPS, [0], [(1.2, 1.45)]) == []  # not the facecam band
+    t, y = _frames(90, {})
+    assert cu.detect_cuts([], t, y, [], FPS, pixel_cuts=[1.5]) == [1.5]
+
+
+def test_a_caption_popping_on_a_cut_is_not_a_fade() -> None:
+    t = np.arange(90) / FPS
+    yavg = np.full(90, 100.0)
+    ydif = np.full(90, 0.2)
+    ydif[45:50] = 2.5  # whole-frame change spread over five frames
+    bands = np.full((90, 2), 0.5)
+    bands[44, 0] = 3.0  # the facecam jumped in one frame...
+    bands[44:49, 1] = 7.0  # ...while the caption band grew over five
+    assert cu.classify(1.5, t, yavg, ydif, FPS) == "fade"
+    assert cu.classify(1.5, t, yavg, ydif, FPS, bands) == "cut"
+    bands[44:49, 0] = 3.0  # every band spread: a dissolve
+    assert cu.classify(1.5, t, yavg, ydif, FPS, bands) == "fade"
+
+
+def _sample_sfx() -> np.ndarray:
+    rng = np.random.default_rng(7)
+    n = int(0.25 * rp.SR)
+    return (rng.normal(0, 0.3, n) * np.exp(-np.arange(n) / (0.05 * rp.SR))).astype(np.float32)
+
+
+def _speechy(seconds: float, seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    n = int(seconds * rp.SR)
+    noise = rng.normal(0, 0.05, n)
+    env = 0.5 + 0.5 * np.sin(2 * np.pi * 3 * np.arange(n) / rp.SR)  # syllable-rate swell
+    return (noise * env).astype(np.float32)
+
+
+def test_a_reused_effect_matches_at_every_event() -> None:
+    x = _speechy(20.0, 1)
+    fx = _sample_sfx()
+    times = [3.0, 9.0, 15.0]
+    for t, off in zip(times, (0.0, 0.033, -0.033), strict=True):  # each zoom start measured a frame off
+        i = int((t + off) * rp.SR)
+        x[i : i + len(fx)] += 0.5 * fx
+    out = rp.repeated(x, times)
+    assert out["share"] == 1.0 and out["checked"] == 3
+    assert all(abs(p[3]) <= rp.MATCH_LAG_S for p in out["pairs"])
+    clean = _speechy(20.0, 2)
+    assert rp.repeated(clean, times)["share"] == 0.0
+    silent = np.zeros(20 * rp.SR, dtype=np.float32)
+    assert rp.repeated(silent, times) == {"checked": 0, "share": 0.0, "times": [], "pairs": []}
+
+
+def test_nearest_asset_names_the_effect_used(tmp_path: Path) -> None:
+    import wave
+
+    fx = _sample_sfx()
+    other = np.sin(2 * np.pi * 900 * np.arange(len(fx)) / rp.SR).astype(np.float32) * 0.3
+    assets: dict[str, Path] = {}
+    for name, sig in (("used", fx), ("other", other)):
+        p = tmp_path / f"{name}.wav"
+        with wave.open(str(p), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rp.SR)
+            w.writeframes((np.clip(sig, -1, 1) * 32767).astype(np.int16).tobytes())
+        assets[name] = p
+    x = _speechy(12.0, 3)
+    for t in (3.0, 8.0):
+        i = int(t * rp.SR)
+        x[i : i + len(fx)] += 0.5 * fx
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("needs ffmpeg to read the assets")
+    near = rp.nearest_asset(x, [3.0, 8.0], assets)
+    assert near is not None and near[0] == "used" and near[1] > 0.3
+
+
+def test_patch_turns_on_the_effect_heard_at_zooms() -> None:
+    m = measurement(triggers={"sfx": 0.67}, audio={"sfx": {"repeated": {"share": 0.67, "asset": "whoosh"}}})
+    patch = me.style_patch(me.aggregate([m]), 1080)
+    assert patch["sfx"] == {"enabled": True, "on_zoom": "whoosh"}
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+@pytest.mark.parametrize("pop", [True, False])
+def test_pop_in_measured_from_pixels(tmp_path: Path, pop: bool) -> None:
+    from PIL import Image, ImageDraw, ImageFont
+
+    from compile.cards import pop_filter
+
+    w, h, band = 360, 640, 120
+    starts = [0.5, 1.5, 2.5, 3.5]
+    font = ImageFont.load_default(size=40)
+    inputs: list[str] = []
+    for i, word in enumerate(("ONE TWO", "THREE", "FOUR FIVE", "SIX SEVEN")):
+        im = Image.new("RGBA", (w, band), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((w // 2, band // 2), word, font=font, anchor="mm", fill="white",
+                                stroke_width=4, stroke_fill="black")  # fmt: skip
+        p = tmp_path / f"c{i}.png"
+        im.save(p)
+        inputs += ["-loop", "1", "-framerate", "30", "-t", "1", "-i", str(p)]
+    chain: list[str] = []
+    last = "0:v"
+    for i, a in enumerate(starts):
+        f = pop_filter(w, band) if pop else "format=rgba"
+        chain.append(f"[{i + 1}:v]{f},setpts=PTS-STARTPTS+{a}/TB[c{i}]")
+        chain.append(f"[{last}][c{i}]overlay=0:{(h - band) // 2}:eof_action=pass[o{i}]")
+        last = f"o{i}"
+    video = tmp_path / "proxy.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=0x406080:s={w}x{h}:r=30:d=5", *inputs,
+         "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+         str(video)],
+        check=True,
+    )  # fmt: skip
+    box = [0.1, (h - band) / 2 / h + 0.05, 0.8, 0.08]
+    cs = [{"start": a + 0.1, "samples": [{"lines": [{"box": box}]}] * 3} for a in starts]
+    share = cap.pop_pixels(video, cs)
+    assert share is not None
+    assert (share >= 0.75) if pop else (share <= 0.25)

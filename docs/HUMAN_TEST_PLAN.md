@@ -71,13 +71,15 @@ where it came from and what Claude already verified, so the human test is the la
 - [ ] Sound events: on a VOD you know well, Detect clips and check the "Laughing ×N" / "Screaming"
   badges against what happens. The precision numbers in `ai-clipper/eval/results/sounds_ranking.md`
   are Claude's judgement from transcripts, not yours.
+- [ ] Caption pop: build a Vertical short and watch a few caption cards appear: they should grow in
+  quickly (about a tenth of a second), in the FFmpeg render and in Resolve.
 - [ ] Measuring references: download 2–3 shorts in a style you'd like to copy (any creator's; links are
   for M4.4, files work now) and run `uv run python -m engine measure <files…>` from `ai-clipper/`.
   Check the summary against what you see: cuts per minute, zooms (smooth or punch, how far), the
   facecam layout, caption words, position, size and font. Note anything wrong.
 - *Claude verified (M4.2):* the analyzers on two engine renders with a known edit
   (`ai-clipper/eval/results/m42_measure.md`): every zoom found, at the right scale (exact for punches,
-  about 2% low for smooth zooms); the jump cut found on one render and missed on the other; fonts,
-  sizes and colours right. Not verified: references from the wild, caption pop-in (the compiler doesn't
-  animate captions yet), effects under speech.
+  about 2% low for smooth zooms); both jump cuts; caption pop-in told apart; the pop effect found at every
+  zoom and named; fonts, sizes and colours right; both renders at −14 LUFS. Not verified: references
+  from the wild, a whoosh mixed under speech (missed).
 

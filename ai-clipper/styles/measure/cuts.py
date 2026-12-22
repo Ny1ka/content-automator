@@ -15,10 +15,13 @@ Constants (checked against renders with known cuts, eval/m42_measure_eval.py):
 - `JUMP_YDIF`, `JUMP_RATIO`, `JUMP_PX`: a jump cut on a still shot is YDIF at least this and this many
   times its neighbourhood, with the facecam (or whole frame) jumping at least this many px (and as many
   times its neighbourhood) in that one frame.
+- `PIXEL_JUMP_*`, `PAUSE_NEAR_S`: a jump cut on a still facecam is a one-frame change in its pixels at
+  least this big, this many times its ±0.5 s median and both neighbours, within this of a voice pause.
 - `STEADY_LOG_Z`, `STEADY_PX`: a band whose frame-to-frame scale and shift stay under these (on the
   540 px wide reference proxy) held still across the frame.
 - `DIP_Y`: average luma (0–255) under this is black. `FADE_FRAMES`: changes spread over this many
-  frames or more are a fade.
+  frames or more are a fade, in every layout band that changed by `FADE_BAND_MIN`: a caption popping
+  in on a cut spreads the change in its own band only.
 """
 
 # pyright: reportUnknownMemberType=false
@@ -37,10 +40,15 @@ MERGE_S = 0.2
 JUMP_YDIF = 0.5
 JUMP_RATIO = 4.0
 JUMP_PX = 1.5
+PIXEL_JUMP_MIN = 1.0  # gray levels of mean change in the facecam band
+PIXEL_JUMP_RATIO = 3.5
+PIXEL_JUMP_ISOLATED = 3.0  # and this many times both neighbouring frames' change
+PAUSE_NEAR_S = 0.15
 STEADY_LOG_Z = 0.01
 STEADY_PX = 3.0
 DIP_Y = 24.0
 FADE_FRAMES = 4
+FADE_BAND_MIN = 1.0  # gray levels
 HOOK_S = 3.0
 PACING_BINS = 5
 
@@ -55,6 +63,7 @@ def detect_cuts(
     fps: float,
     steady_band: int | None = None,
     face_bands: Sequence[int] | None = None,
+    pixel_cuts: Sequence[float] = (),
 ) -> list[float]:
     found = [float(x) for x in shots]
     if len(ydif):
@@ -76,7 +85,7 @@ def detect_cuts(
     if steady_band is not None and motion:
         cuts = [c for c in cuts if not _held(motion, c, steady_band, fps)]
     # jumps are found in the facecam itself, so the facecam-held veto doesn't apply to them
-    for j in jump_cuts(t, ydif, motion, fps, face_bands):
+    for j in [*jump_cuts(t, ydif, motion, fps, face_bands), *pixel_cuts]:
         if all(abs(j - c) > MERGE_S for c in cuts):
             cuts.append(j)
     return sorted(cuts)
@@ -120,6 +129,36 @@ def jump_cuts(
     return out
 
 
+def pixel_jumps(
+    diffs: npt.NDArray[np.float64],
+    fps: float,
+    face_bands: Sequence[int],
+    pauses: Sequence[tuple[float, float]],
+) -> list[float]:
+    """Jump cuts the registration can't see (a small facecam barely moves): the facecam's pixels change in
+    one frame far more than around it, inside or right at a pause in the voice. Cutting dead air is what
+    a jump cut is for; a frame the stream dropped mid-sentence changes the picture the same way but not
+    the voice."""
+    out: list[float] = []
+    k = max(1, round(fps / 2))
+    for b in face_bands:
+        if b >= diffs.shape[1]:
+            continue
+        d = diffs[:, b]
+        for i in range(1, len(d) - 1):
+            around = np.concatenate([d[max(0, i - k) : i - 1], d[i + 2 : i + k + 1]])
+            if len(around) < k or d[i] < PIXEL_JUMP_MIN:
+                continue
+            if d[i] < PIXEL_JUMP_RATIO * max(float(np.median(around)), 0.05):
+                continue
+            if d[i] < PIXEL_JUMP_ISOLATED * max(d[i - 1], d[i + 1]):
+                continue
+            t = (i + 1) / fps
+            if any(a - PAUSE_NEAR_S <= t <= b2 + PAUSE_NEAR_S for a, b2 in pauses):
+                out.append(round(t, 3))
+    return sorted(set(out))
+
+
 def _disp(row: dict[str, Any], band: int) -> float:
     """How far `band` moved this frame, in px; NaN when it didn't register or changed scale."""
     b: list[Any] = row.get("b") or []
@@ -150,7 +189,7 @@ def _held(motion: Sequence[dict[str, Any]], cut: float, band: int, fps: float) -
     return True
 
 
-def classify(cut: float, t: F64, yavg: F64, ydif: F64, fps: float) -> str:
+def classify(cut: float, t: F64, yavg: F64, ydif: F64, fps: float, band_diffs: F64 | None = None) -> str:
     if not len(t):
         return "cut"
     i = int(np.searchsorted(t, cut))
@@ -160,16 +199,33 @@ def classify(cut: float, t: F64, yavg: F64, ydif: F64, fps: float) -> str:
         return "dip"
     window = ydif[a:b]
     high = window > max(2.0, 0.25 * float(window.max()))
-    if int(high.sum()) >= FADE_FRAMES:
-        return "fade"
-    return "cut"
+    if int(high.sum()) < FADE_FRAMES:
+        return "cut"
+    if band_diffs is not None and len(band_diffs):
+        j = round(cut * fps) - 1  # row j is frame j+1 against frame j
+        k = max(2, round(fps * 0.25))
+        rows = band_diffs[max(0, j - k) : j + k + 1]
+        for b in range(rows.shape[1] if rows.ndim == 2 else 0):
+            col: F64 = rows[:, b] - float(np.median(rows[:, b]))  # over the band's own motion
+            peak = float(col.max())
+            if peak >= FADE_BAND_MIN and int((col > 0.5 * peak).sum()) < FADE_FRAMES:
+                return "cut"  # this band changed in one go: the spread elsewhere is something else moving
+    return "fade"
 
 
-def measure_cuts(cuts: Sequence[float], duration_s: float, t: F64, yavg: F64, ydif: F64, fps: float) -> dict[str, Any]:
+def measure_cuts(
+    cuts: Sequence[float],
+    duration_s: float,
+    t: F64,
+    yavg: F64,
+    ydif: F64,
+    fps: float,
+    band_diffs: F64 | None = None,
+) -> dict[str, Any]:
     bounds = [0.0, *cuts, duration_s]
     shots = [b - a for a, b in zip(bounds, bounds[1:], strict=False) if b > a]
     minutes = max(duration_s / 60.0, 1e-6)
-    kinds = [classify(c, t, yavg, ydif, fps) for c in cuts]
+    kinds = [classify(c, t, yavg, ydif, fps, band_diffs) for c in cuts]
     width = duration_s / PACING_BINS if duration_s > 0 else 1.0
     curve = [0.0] * PACING_BINS
     for c in cuts:

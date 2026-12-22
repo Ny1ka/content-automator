@@ -22,11 +22,12 @@ from . import captions as cap
 from . import color as col
 from . import cuts as cu
 from . import motion as mo
+from . import repeats as rp
 from . import verify as vf
 from .layout import bands, face_bands, facecam_band
 from .reference import frames, index_reference, read_motion
 
-MEASURE_VERSION = 1
+MEASURE_VERSION = 2  # 2: pixel jump cuts, pop from pixels, repeated effects
 MIN_GAP_SHARE = 0.5  # the pack's minimum gap between zooms, as a share of the shortest gaps seen
 SFX_ON_ZOOM = 0.3  # share of zooms with a recognized effect within TRIGGER_S that turns effects on
 TRIGGER_S = 0.5  # a zoom "lands on" something within this of its start
@@ -39,6 +40,11 @@ def measure_view(view: IndexView) -> dict[str, Any]:
     fps = 30.0  # the reference proxy's rate
     fr = frames(view)
     motion = read_motion(view)
+    bs = bands(lay)
+    proxy = view.dir / "proxy.mp4"
+    fb = face_bands(lay)
+    diffs = vf.band_diffs(proxy, bs) if proxy.exists() else None
+    pixel = cu.pixel_jumps(diffs, fps, fb, _voice_pauses(view)) if fb and diffs is not None else []
     cuts = cu.detect_cuts(
         [a for a, _ in view.shots[1:]],
         fr["t"],
@@ -46,10 +52,9 @@ def measure_view(view: IndexView) -> dict[str, Any]:
         motion,
         fps,
         steady_band=facecam_band(lay),
-        face_bands=face_bands(lay),
+        face_bands=fb,
+        pixel_cuts=pixel,
     )
-    bs = bands(lay)
-    proxy = view.dir / "proxy.mp4"
     found = vf.check(proxy, mo.all_band_events(motion, cuts, fps), bs, fps)
     zooms = vf.merge([*found, *vf.punches(proxy, motion, bs, fps, cuts)], fps)
     # a zoom's frames change a lot, so a cut detector may flag them: they're not cuts
@@ -57,15 +62,17 @@ def measure_view(view: IndexView) -> dict[str, Any]:
     zoom = mo.summarize([e for _, e in zooms], view.duration)
     zoom["bands"] = [b for b, e in zooms if e.kind == "in"]
     zoom["available"] = bool(motion)
-    pacing = cu.measure_cuts(cuts, view.duration, fr["t"], fr["yavg"], fr["ydif"], fps)
+    pacing = cu.measure_cuts(cuts, view.duration, fr["t"], fr["yavg"], fr["ydif"], fps, diffs)
     sound = au.measure_audio(view, cuts, fps)
+    ins = [e for _, e in zooms if e.kind == "in"]
+    sound["sfx"]["repeated"] = repeated_effects(view, [e.start for e in ins])
     return {
         "version": MEASURE_VERSION,
         "layout": lay,
         "pacing": pacing,
         "pauses": _pauses(view),
         "zoom": zoom,
-        "triggers": triggers(view, [e for _, e in zooms if e.kind == "in"], sound["sfx"]["hits"]),
+        "triggers": triggers(view, ins, sound["sfx"]["hits"], sound["sfx"]["repeated"]),
         "captions": cap.measure_captions(view, int(lay["width"]), int(lay["height"])),
         "audio": sound,
         "color": col.measure_color(fr),
@@ -85,6 +92,12 @@ def measure_reference(video: Path, work: Path, *, progress: Progress | None = No
     return out
 
 
+def _voice_pauses(view: IndexView) -> list[tuple[float, float]]:
+    sil: dict[str, Any] = view.read_json("silences.json") if view.has("silences.json") else {}
+    voice: list[dict[str, Any]] = sil.get("voice") or []
+    return [(float(x["start"]), float(x["end"])) for x in voice]
+
+
 def _pauses(view: IndexView) -> dict[str, Any]:
     """Pauses left in the edit: the voice detector's silences (word gaps from Whisper's timings as a
     fallback; they run long)."""
@@ -100,7 +113,27 @@ def _pauses(view: IndexView) -> dict[str, Any]:
     return {"p90_s": round(gaps[int(0.9 * (len(gaps) - 1))], 2), "max_s": round(gaps[-1], 2)}
 
 
-def triggers(view: IndexView, zoom_ins: Sequence[mo.ZoomEvent], sfx: Sequence[dict[str, Any]]) -> dict[str, Any]:
+def repeated_effects(view: IndexView, times: Sequence[float]) -> dict[str, Any]:
+    """An effect sample reused at the zooms (repeats.py), and which available effect it's closest to."""
+    from passes.context import builtin_sfx, builtin_sfx_names
+
+    if len(times) < 2:
+        return {"share": None}
+    x = rp.load_audio(Path(str(view.manifest["vod"]["path"])))
+    out = rp.repeated(x, times)
+    if out["times"]:
+        near = rp.nearest_asset(x, out["times"], {n: builtin_sfx(n) for n in builtin_sfx_names()})
+        if near:
+            out["asset"], out["asset_score"] = near
+    return out
+
+
+def triggers(
+    view: IndexView,
+    zoom_ins: Sequence[mo.ZoomEvent],
+    sfx: Sequence[dict[str, Any]],
+    repeated: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """What zooms land on: a loud spike, a laugh or scream, a sound effect, or a word right then."""
     if not zoom_ins:
         return {}
@@ -115,7 +148,8 @@ def triggers(view: IndexView, zoom_ins: Sequence[mo.ZoomEvent], sfx: Sequence[di
     return {
         "loud_spike": share(spikes),
         "reaction": share(reacts),
-        "sfx": share(hits),
+        # a recognized effect at the zoom, or a sample repeated across zooms, whichever finds more
+        "sfx": max(share(hits), float((repeated or {}).get("share") or 0.0)),
         "word": share(word_starts),
     }
 
@@ -150,8 +184,8 @@ NUMERIC = (
     "audio.beats.on_beat", "audio.beats.chance",
     "color.brightness", "color.contrast", "color.saturation",
 )  # fmt: skip
-CHOICES = ("layout.aspect", "layout.layout", "captions.font", "captions.fill", "captions.stroke_color",
-           "captions.emphasis_fill", "pacing.transitions.kind")  # fmt: skip
+CHOICES = ("audio.sfx.repeated.asset", "layout.aspect", "layout.layout", "captions.font", "captions.fill",
+           "captions.stroke_color", "captions.emphasis_fill", "pacing.transitions.kind")  # fmt: skip
 
 
 def aggregate(ms: Sequence[dict[str, Any]]) -> dict[str, Any]:
@@ -258,6 +292,8 @@ def style_patch(agg: dict[str, Any], height_px: int) -> dict[str, Any]:
     # positive, zoom-aligned reading changes the pack; anything else leaves the base preset's choice.
     if (med("triggers.sfx") or 0) >= SFX_ON_ZOOM:
         patch["sfx"] = {"enabled": True}
+        if isinstance(asset := agg.get("audio.sfx.repeated.asset"), str):
+            patch["sfx"]["on_zoom"] = asset
     mu: dict[str, Any] = {}
     if (share := med("audio.music.share")) is not None:
         mu["enabled"] = share >= 0.3

@@ -60,6 +60,10 @@ _SFX_RECIPES = {
 }
 
 
+def builtin_sfx_names() -> list[str]:
+    return sorted(_SFX_RECIPES)
+
+
 def builtin_sfx(name: str) -> Path:
     if name not in _SFX_RECIPES:
         raise FileNotFoundError(f"no builtin sfx {name!r}; add assets/sfx/{name}.wav to the pack")
