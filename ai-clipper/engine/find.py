@@ -1,7 +1,8 @@
 """Tier 0 clip finding (§7.4 steps 1-2): score windows from free signals, NMS, top-K candidates.
 
-No model calls. Phase 3 adds chat/viewer-clip signals and the per-candidate model call. Weights are
-starting values, not tuned: Phase 3 M3.5 tunes them against `eval/expected/`.
+No model calls. Phase 3 adds chat/viewer-clip signals and the per-candidate model call. Weights are still
+starting values. The M3.5 eval (ADR 0020) could not tune them: the labelled VOD survives only as a
+transcript (no audio, shots or chat) and has 4 labels, too few to fit 7 weights without overfitting.
 """
 
 # numpy's overloaded stubs report Unknown members under strict mode.
@@ -22,7 +23,7 @@ F64 = npt.NDArray[np.float64]
 
 DEFAULT_WEIGHTS: dict[str, float] = {"loud": 1.0, "spike": 1.5, "cue": 1.0, "speech": 0.4, "cuts": 0.3}
 # Twitch signals (M3.1). All zeros (so no effect on ranking) for VODs without chat or viewer clips.
-# Untuned starting weights; M3.5's eval reports how they move recall.
+# Untuned starting weights: no labelled VOD has chat yet (ADR 0020).
 TWITCH_WEIGHTS: dict[str, float] = {"chat": 1.5, "clips": 2.0}
 REACTIONS = ("laugh", "hype", "shock")
 

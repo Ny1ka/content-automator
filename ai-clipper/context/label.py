@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
 
 from ai.task import Result, estimate_tokens
-from ai.tasks import ACTIVITIES, SEGMENT_LABEL, SegmentLabel
+from ai.tasks import ACTIVITIES, SEGMENT_LABEL, SegmentLabel, sanitize_segment_label
 
 from .segments import tokens
 
@@ -123,7 +123,7 @@ def label_segments(
             res = Result(SEGMENT_LABEL.fallback(inputs), "tier0", "heuristic", fallback_reason="AI off")
         else:
             res = router.run(SEGMENT_LABEL, inputs)
-        lab: SegmentLabel = res.value
+        lab: SegmentLabel = sanitize_segment_label(res.value, inputs)
         game = lab.game.strip() if lab.activity == "gameplay" else ""  # only gameplay has a game
         segs.append(
             {

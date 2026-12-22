@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -48,7 +50,7 @@ def _clip_label_fallback(inputs: Mapping[str, Any]) -> ClipLabel:
 
 CLIP_LABEL = Task(
     name="clip_label",
-    prompt="clip_label_v1",
+    prompt="clip_label_v1",  # v2 (a 1-5 "worth" rating to re-rank a bigger pool) was tried in M3.5 and rejected
     output=ClipLabel,
     fallback=_clip_label_fallback,
     tiers=("tier1", "tier2", "tier3"),
@@ -140,33 +142,77 @@ def _segment_label_fallback(inputs: Mapping[str, Any]) -> SegmentLabel:
 
 
 _CAPWORD = re.compile(r"(?<![.!?]\s)(?<!^)\b([A-Z][a-zA-Z']+)")
-_ALWAYS_OK = frozenset("I YouTube Twitch Discord Chat Streamer Streamers The A An Q&A".lower().split())
+_ALWAYS_OK = frozenset(
+    """I YouTube Twitch Discord Chat Streamer Streamers The A An Q&A And With Of In On At To For Vs
+    Gameplay Game Games Match Matches Round Rounds Ranked Unranked Casual Friends Squad Team Teammates
+    Discussion Talk Talking Chatting Conversation Just Stream Intro Outro Setup Break Starting Ending
+    Reaction Reacting Reactions Review Session Part Highlights Tier List Ranking Q Questions Answers""".lower().split()
+)
 
 
 def _corpus(inputs: Mapping[str, Any]) -> str:
     return " ".join(str(inputs.get(k, "")) for k in ("transcript", "ocr", "keywords", "markers", "previous")).lower()
 
 
+@functools.cache
+def _common_words() -> frozenset[str]:
+    """Lowercase entries of the system word list: ordinary words, not names (macOS ships web2)."""
+    try:
+        return frozenset(w for w in Path("/usr/share/dict/words").read_text().split() if w.islower())
+    except OSError:
+        return frozenset()
+
+
+def game_grounded(game: str, inputs: Mapping[str, Any]) -> bool:
+    """On screen, in a marker or a standout word, every word of the name. Not merely said: streamers talk about
+    other games (eval M3.5: "Rocket League" over Rainbow Six, on "league" from League of Legends talk)."""
+    seen = " ".join(str(inputs.get(k, "")) for k in ("ocr", "markers", "keywords", "previous")).lower()
+    words = [w for w in re.findall(r"[a-z0-9]+", game.lower()) if len(w) > 2]
+    return bool(words) and all(w in seen for w in words)
+
+
+ACTIVITY_TITLE = {
+    "gameplay": "Gameplay",
+    "just_chatting": "Just chatting",
+    "reacting": "Reacting",
+    "creative": "Creative",
+    "irl": "IRL",
+    "setup": "Stream setup",
+    "break": "Break",
+    "other": "Other",
+}
+
+
+def sanitize_segment_label(out: SegmentLabel, inputs: Mapping[str, Any]) -> SegmentLabel:
+    """Drop an ungrounded game instead of throwing the whole label away; a title naming it becomes generic."""
+    game = out.game.strip()
+    if not game or game.lower() in ("none", "n/a", "unknown") or not game_grounded(game, inputs):
+        words = [w for w in re.findall(r"[a-z0-9]+", game.lower()) if len(w) > 2]
+        title = out.title
+        if words and any(w in title.lower() for w in words):
+            title = ACTIVITY_TITLE[out.activity]
+        return out.model_copy(update={"game": "", "title": title})
+    return out
+
+
 def _segment_label_check(out: SegmentLabel, inputs: Mapping[str, Any]) -> list[str]:
-    """Grounding: a game must be named in on-screen text, markers or standout words; names must appear below."""
-    errs: list[str] = []
-    if out.game.strip():
-        seen = " ".join(str(inputs.get(k, "")) for k in ("ocr", "markers", "keywords", "previous")).lower()
-        words = [w for w in re.findall(r"[a-z0-9]+", out.game.lower()) if len(w) > 2]
-        if not words or not any(w in seen for w in words):
-            errs.append('"game" must be named in the on-screen text, markers or standout words; otherwise use ""')
+    """Grounding: capitalised names must appear in the inputs. In the title, ordinary words in Title Case
+    ("Usage", "Performance") are fine; the summary is sentence case, so a capital there means a name.
+    An ungrounded game is not an error: `sanitize_segment_label` drops it."""
     corpus = _corpus(inputs)
-    unknown = sorted(
-        {
+    common = _common_words()
+
+    def unknown(text: str, allow_common: bool) -> set[str]:
+        return {
             w
-            for text in (out.title, out.summary)
             for w in _CAPWORD.findall(text)
-            if w.lower().rstrip("'s") not in corpus and w.lower() not in _ALWAYS_OK
+            if w.lower().rstrip("'s") not in corpus
+            and w.lower() not in _ALWAYS_OK
+            and not (allow_common and w.lower() in common)
         }
-    )
-    if unknown:
-        errs.append(f"these names don't appear in the summary: {', '.join(unknown)}; leave them out")
-    return errs
+
+    names = sorted(unknown(out.title, True) | unknown(out.summary, False))
+    return [f"these names don't appear in the summary: {', '.join(names)}; leave them out"] if names else []
 
 
 SEGMENT_LABEL = Task(

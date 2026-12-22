@@ -12,7 +12,7 @@ from engine.client import DaemonClient, RpcCallError
 from engine.daemon import Daemon
 from engine.panel_api import build_handler, register, validate_build
 from engine.policy import EnginePolicy
-from engine.segments import detected, find, from_markers, from_timestamps, list_segments, parse_clock
+from engine.segments import _related, detected, find, from_markers, from_timestamps, list_segments, parse_clock, stem  # pyright: ignore[reportPrivateUsage]
 from engine.settings import Settings
 from engine.worker import JobContext
 from index.view import IndexView
@@ -25,6 +25,7 @@ DUR = 3600.0
 
 def _view(tmp_path: Path) -> IndexView:
     view = make_index(tmp_path, tmp_path / "vod.mp4", dur=DUR)
+    (view.dir / "transcript.json").unlink()  # Find reads the timeline text when there is no transcript
     ctx = view.dir / "context"
     ctx.mkdir()
     segs = [
@@ -141,3 +142,13 @@ def test_segments_over_rpc_and_longform_build_job(
     assert seen["presets"] == ["longform_16x9"] and seen["window"] == (300.0, 2100.0)
     assert seen["label"] == {"title": "Valorant"} and seen["kind"] == "gameplay"
     assert seen["library"] == tmp_path / "lib"
+
+
+def test_stemming_matches_word_forms_the_streamer_uses() -> None:
+    assert [stem(w) for w in ("internships", "interns", "skins", "abilities", "playing", "boss", "Riot's")] == [
+        "internship", "intern", "skin", "ability", "play", "boss", "riot",
+    ]  # fmt: skip
+    vocab = {"opera", "intern", "internship", "chrome", "gam"}
+    assert _related("operagx", vocab) == {"opera"}
+    assert _related("internship", vocab) == {"intern", "internship"}
+    assert _related("ram", vocab) == set()

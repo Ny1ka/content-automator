@@ -181,7 +181,14 @@ class Router:
             key = cache_key(task, prompt, images, backend.model_id)
             hit = self.cache.get(key)
             if hit is not None:
-                return Result(task.output.model_validate(hit), tier, backend.model_id, cached=True)
+                # re-check: a cached answer the current checks reject (they tightened since) is a miss
+                try:
+                    cached = task.output.model_validate(hit)
+                    if not task.check(cached, inputs):
+                        return Result(cached, tier, backend.model_id, cached=True)
+                except ValidationError:
+                    pass
+                log.info("ai cache entry fails checks", extra={"task": task.name, "tier": tier})
             attempt_prompt = prompt
             for attempt in range(2):  # first try + one repair
                 if budget is not None and not budget.take():

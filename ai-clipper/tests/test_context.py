@@ -130,7 +130,11 @@ class FakeRouter:
         return Result(self.labels.pop(0), "tier1", "fake")
 
 
-def test_label_and_merge_into_activities() -> None:
+def test_label_and_merge_into_activities(monkeypatch: pytest.MonkeyPatch) -> None:
+    import context.label
+
+    # this test is about labelling and merging; game grounding has its own test below
+    monkeypatch.setattr(context.label, "sanitize_segment_label", lambda out, inputs: out)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     view: Any = FakeView()
     tl = build_timeline(view)
     bounds = [(0.0, 300.0), (300.0, 600.0), (600.0, 1100.0), (1100.0, 1200.0)]
@@ -174,8 +178,16 @@ def test_segment_label_grounding_check() -> None:
         activity="gameplay", game="Fortnite", title="Dropping at Tilted Towers", summary="They drop again."
     )
     assert _segment_label_check(ok, inputs) == []
-    bad_game = SegmentLabel(activity="gameplay", game="Valorant", title="A round", summary="")
-    assert "game" in _segment_label_check(bad_game, inputs)[0]
+    from ai.tasks import sanitize_segment_label
+
+    bad_game = SegmentLabel(activity="gameplay", game="Valorant", title="Valorant round", summary="")
+    assert _segment_label_check(bad_game, inputs) == []  # not an error any more: the game is dropped
+    assert sanitize_segment_label(bad_game, inputs).model_dump() == {
+        **bad_game.model_dump(),
+        "game": "",
+        "title": "Gameplay",
+    }
+    assert sanitize_segment_label(ok, inputs) == ok
     names = SegmentLabel(activity="gameplay", game="", title="Tommy wins", summary="Devin and Tommy drop.")
     # sentence-initial capitals are skipped (usually ordinary words), so only the mid-sentence name is caught
     assert "names don't appear in the summary: Tommy;" in _segment_label_check(names, inputs)[0]

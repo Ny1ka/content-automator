@@ -174,3 +174,32 @@ def test_dynamic_enums_constrain_ids_per_call() -> None:
     s = CLIP_LABEL.json_schema(_inputs())
     assert s["properties"]["option"]["enum"] == ["A", "B"]
     assert s["properties"]["hook"]["enum"] == ["H1", "H2"]
+
+
+def test_cached_answer_that_fails_todays_checks_is_a_miss(tmp_path: Path) -> None:
+    from ai.router import cache_key
+
+    t1 = RecordedBackend("tier1", {"Boundary options": GOOD})
+    r = _router(tmp_path, tier1=t1)
+    prompt = CLIP_LABEL.render(_inputs())
+    # an answer cached before a check tightened: option Z isn't offered
+    r.cache.put(cache_key(CLIP_LABEL, prompt, [], t1.model_id), json.loads(BAD_OPTION))
+    res = r.run(CLIP_LABEL, _inputs())
+    assert not res.cached and res.value.option == "A" and len(t1.calls) == 1
+    assert r.run(CLIP_LABEL, _inputs()).cached  # the fresh answer replaced it
+
+
+def test_segment_game_must_be_fully_grounded_and_title_words_are_fine() -> None:
+    from ai.tasks import SEGMENT_LABEL, SegmentLabel, sanitize_segment_label
+
+    inputs = {"ocr": "none", "markers": "none", "keywords": "league, interns, tft", "previous": "none",
+              "transcript": "[0:50:12] we were playing rocket earlier, league is fun, opera uses less ram"}  # fmt: skip
+    bad = SegmentLabel(activity="gameplay", game="Rocket League", title="Playing Rocket League", summary="Playing.")
+    clean = sanitize_segment_label(bad, inputs)  # "rocket" is only said, not shown: the game goes, the label stays
+    assert (clean.activity, clean.game, clean.title) == ("gameplay", "", "Gameplay")
+    shown = {**inputs, "ocr": "ROCKET LEAGUE; KICKOFF"}
+    assert sanitize_segment_label(bad, shown).game == "Rocket League"
+    ok = SegmentLabel(activity="just_chatting", title="Comparing Opera and Chrome RAM Usage", summary="Talk.")
+    assert SEGMENT_LABEL.check(ok, inputs) == []  # Title Case words are ordinary words, not names
+    named = SegmentLabel(activity="just_chatting", title="Talk", summary="They talk to Oregon about it.")
+    assert SEGMENT_LABEL.check(named, inputs)  # a name in the summary that nothing in the inputs has

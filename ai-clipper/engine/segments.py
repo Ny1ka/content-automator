@@ -92,20 +92,69 @@ def detected(view: IndexView) -> list[dict[str, Any]]:
 _WORD = re.compile(r"[a-z][a-z']{2,}")
 
 
+def stem(w: str) -> str:
+    """A light English stemmer: enough that "internships" meets "interns" and "skins" meets "skin"."""
+    w = w.lower().removesuffix("'s").strip("'")
+    for suf, rep, keep in (
+        ("ies", "y", 4),
+        ("sses", "ss", 4),
+        ("ing", "", 5),
+        ("ed", "", 5),
+        ("es", "", 5),
+        ("s", "", 4),
+    ):
+        if w.endswith(suf) and len(w) - len(suf) >= keep - 1 and not w.endswith("ss"):
+            return w[: len(w) - len(suf)] + rep
+    return w
+
+
+def _related(q: str, vocab: set[str]) -> set[str]:
+    """Terms sharing a stem of 4+ letters with the query term: "operagx" -> "opera", "internship" -> "intern"."""
+    if len(q) < 4:
+        return {q} & vocab
+    return {t for t in vocab if len(t) >= 4 and (t.startswith(q) or q.startswith(t))}
+
+
 def find(view: IndexView, text: str, *, limit: int = 3) -> list[dict[str, Any]]:
-    """Rank timeline windows by tf-idf overlap with the description; grow the best hits to their segment."""
+    """Rank timeline windows by tf-idf overlap with the description; grow the best hits to their segment.
+
+    Windows are scored on their full transcript (the timeline keeps only an excerpt) plus on-screen text."""
     from context.segments import STOP
 
     if not view.has("context/timeline.json"):
         raise FileNotFoundError("this VOD has no context timeline yet; index it again to search by description")
-    q = [w for w in _WORD.findall(text.lower()) if w not in STOP]
+    q = [stem(w) for w in _WORD.findall(text.lower()) if w not in STOP]
     if not q:
         raise ValueError("describe the part with a few words, like “talking about Riot internships”")
     rows: list[dict[str, Any]] = view.read_json("context/timeline.json")["windows"]
-    docs = [Counter(_WORD.findall(str(r["text"]).lower() + " " + " ".join(r.get("ocr", [])).lower())) for r in rows]
+    words = view.words if view.has("transcript.json") else []
+    spoken: list[list[str]] = [[] for _ in rows]
+    j = 0
+    for i, r in enumerate(rows):
+        a, b = float(r["start"]), float(r["end"])
+        while j < len(words) and words[j].start < a:
+            j += 1
+        k = j
+        while k < len(words) and words[k].start < b:
+            spoken[i].append(words[k].text)
+            k += 1
+    docs: list[Counter[str]] = []
+    for i, r in enumerate(rows):
+        body = " ".join(spoken[i]) if words else str(r["text"])
+        docs.append(Counter(stem(w) for w in _WORD.findall((body + " " + " ".join(r.get("ocr", []))).lower())))
     df = Counter(w for d in docs for w in set(d))
     n = len(rows)
-    scores = [sum(min(d[w], 3) * math.log((1 + n) / (1 + df[w])) for w in q) for d in docs]
+    vocab = set(df)
+    groups = [_related(t, vocab) for t in q]
+
+    def score(d: Counter[str]) -> float:
+        total = 0.0
+        for g in groups:
+            if g:  # a query term counts once per window, through its best related term
+                total += max(min(d[t], 3) * math.log((1 + n) / (1 + df[t])) for t in g)
+        return total
+
+    scores = [score(d) for d in docs]
     # smooth over neighbours: a topic spans several windows
     smooth = [sum(scores[max(0, i - 2) : i + 3]) for i in range(n)]
     segs: list[dict[str, Any]] = []
@@ -124,7 +173,7 @@ def find(view: IndexView, text: str, *, limit: int = 3) -> list[dict[str, Any]]:
         seg = _seg(len(out), a, b, title[:80], str(host["activity"]) if host else "", "find")
         seg["hit"] = round(t, 2)
         seg["score"] = round(smooth[i], 2)
-        seg["snippet"] = str(rows[i]["text"])[:120]
+        seg["snippet"] = (" ".join(spoken[i]) if words else str(rows[i]["text"]))[:120]
         out.append(seg)
     return out
 
