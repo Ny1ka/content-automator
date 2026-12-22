@@ -287,6 +287,12 @@ def validate_build(p: dict[str, Any], known: Sequence[str] = BUILD_PRESETS) -> d
     return out
 
 
+def default_preset(settings: Settings) -> str:
+    """The user's default preset, or the builtin 9:16 one if it was deleted since."""
+    slug = str(settings.get()["default_preset"])
+    return slug if slug in PresetStore(settings.folder("styles")).slugs() else "shorts_9x16"
+
+
 def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], dict[str, Any]]:
     def run(ctx: JobContext) -> dict[str, Any]:
         from resolve_api.connect import running
@@ -308,7 +314,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
             presets = presets or ([clip["preset"]] if clip.get("preset") else [])
         results = build(
             engine.view(str(p["vod"])),
-            presets=presets or [settings.get()["default_preset"]],
+            presets=presets or [default_preset(settings)],
             window=(float(window[0]), float(window[1])) if window else None,
             candidate=p.get("candidate"),
             label=label,
@@ -407,7 +413,7 @@ def reveal(path: str, allowed: list[Path], opener: Callable[[list[str]], Any] | 
     """Show a render in Finder; only files under the renders folders."""
     p = Path(path).expanduser().resolve()
     if not any(p.is_relative_to(a.expanduser().resolve()) for a in allowed):
-        raise ValueError("can only show files in the Renders folder")
+        raise ValueError("can only show files in the Renders or Presets folders")
     if not p.exists():
         raise FileNotFoundError(f"{p.name} isn't there any more")
     (opener or _open)(["open", "-R", str(p)])
@@ -584,6 +590,11 @@ def register(
     def presets_store() -> PresetStore:
         return PresetStore(settings.folder("styles"))
 
+    def set_settings(p: dict[str, Any]) -> dict[str, Any]:
+        if "default_preset" in p and p["default_preset"] not in presets_store().slugs():
+            raise ValueError("there's no preset with that id")
+        return settings.patch(dict(p))
+
     def presets_export(p: dict[str, Any]) -> dict[str, Any]:
         dest = Path(str(p.get("dest") or settings.folder("styles") / "Exports")).expanduser()
         if not dest.is_absolute():
@@ -598,7 +609,7 @@ def register(
     methods: dict[str, Callable[[dict[str, Any]], Any]] = {
         "resolve.status": lambda p: status.get(),
         "settings.get": lambda p: settings.get(),
-        "settings.set": lambda p: settings.patch(dict(p)),
+        "settings.set": set_settings,
         "ai.status": lambda p: ai_status(engine, settings),
         "ai.installTier2": submit_tier2,
         "storage.get": lambda p: storage(engine.root),
@@ -628,7 +639,9 @@ def register(
         "twitch.connectPoll": tw.poll,
         "twitch.openActivate": tw.open_activate,
         "twitch.disconnect": tw.disconnect,
-        "files.reveal": lambda p: reveal(str(p["path"]), [settings.folder("renders"), engine.root / "renders"], opener),
+        "files.reveal": lambda p: reveal(
+            str(p["path"]), [settings.folder("renders"), engine.root / "renders", settings.folder("styles")], opener
+        ),
     }
     for name, fn in methods.items():
         daemon.add_method(name, fn)

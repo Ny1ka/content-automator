@@ -36,7 +36,9 @@ DEFAULTS: dict[str, Any] = {
 
 PRESETS = ("shorts_9x16", "shorts_1x1")  # styles/builtin: the default preset for shorts
 BUILD_PRESETS = (*PRESETS, "longform_16x9")  # anything a build may use
-ENUMS: dict[str, tuple[str, ...]] = {"resource_mode": RESOURCE_MODES, "default_preset": PRESETS}
+# default_preset may be any preset (M4.1); panel_api checks it exists, and a build falls back to
+# shorts_9x16 if the user deleted it since.
+ENUMS: dict[str, tuple[str, ...]] = {"resource_mode": RESOURCE_MODES}
 
 
 class SettingsError(ValueError):

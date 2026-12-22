@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "slug": "shorts_1x1",
-  "name": "Square 1:1 (hand-written)",
+  "name": "Square short",
   "format": {"aspect": "1:1", "width": 1080, "height": 1080, "fps": 60, "layout": "square_pip",
              "facecam_share": 0.3, "min_len_s": 15, "max_len_s": 60},
   "pacing": {"pause_mode": "tighten", "dead_air_gap": 2.5, "max_dead_air_s": 1.0},

@@ -121,7 +121,7 @@ class TransitionSpec(_M):
     per_min: float = Field(default=0.0, ge=0)  # how often a non-cut transition appears
 
 
-Source = Literal["builtin", "hand", "measured", "project"]
+Source = Literal["builtin", "hand", "measured"]
 
 
 class StylePack(_M):

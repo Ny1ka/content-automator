@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "slug": "shorts_9x16",
-  "name": "Shorts 9:16 (hand-written)",
+  "name": "Vertical short",
   "format": {"aspect": "9:16", "width": 1080, "height": 1920, "fps": 60, "layout": "facecam_top",
              "facecam_share": 0.38, "min_len_s": 15, "max_len_s": 60},
   "pacing": {"pause_mode": "tighten", "dead_air_gap": 2.5, "max_dead_air_s": 1.0},

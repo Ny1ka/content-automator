@@ -53,7 +53,7 @@ def test_create_copies_base_and_loads_for_builds(store: PresetStore) -> None:
     with pytest.raises(PresetError, match="already a preset called"):
         store.create("funny SHORT")
     with pytest.raises(PresetError, match="already a preset called"):
-        store.create("Square 1:1 (hand-written)")  # a builtin's name
+        store.create("square SHORT")  # a builtin's name
     with pytest.raises(PresetError, match="no preset"):
         store.create("X y", base="nope")
     assert not [d for d in store.user_dir.iterdir() if d.name.startswith(".new_")]
@@ -275,3 +275,19 @@ def test_build_uses_a_user_preset(tmp_path: Path) -> None:
     assert (ir.timeline.width, ir.timeline.height) == (1080, 1080)
     assert not [i for i in ir.items if i.kind == "caption"]
     assert [i for i in ir.items if i.kind == "clip"]
+
+
+def test_default_preset_any_existing_preset(tmp_path: Path, daemon: Daemon) -> None:
+    from engine.panel_api import default_preset
+
+    engine = daemon.engine
+    settings = register(daemon, engine, policy=EnginePolicy(Settings(engine.root), apply_background=lambda on: True))
+    settings.patch({"folders": {"styles": str(tmp_path / "Styles")}})
+    with DaemonClient(daemon.port, daemon.token) as c:
+        c.call("presets.create", {"name": "Mine"})
+        assert c.call("settings.set", {"default_preset": "mine"})["default_preset"] == "mine"
+        with pytest.raises(RpcCallError, match="no preset"):
+            c.call("settings.set", {"default_preset": "nope"})
+        assert default_preset(settings) == "mine"
+        c.call("presets.delete", {"slug": "mine"})
+        assert default_preset(settings) == "shorts_9x16"
