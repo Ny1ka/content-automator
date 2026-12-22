@@ -36,8 +36,9 @@ export interface Settings {
   headless: boolean;
   resource_mode: ResourceMode;
   pause_while_live: boolean;
-  default_preset: 'shorts_9x16' | 'shorts_1x1';
-  folders: { vods: string; library: string; renders: string };
+  /** a preset slug: a builtin or one of the user's (M4.1) */
+  default_preset: string;
+  folders: { vods: string; library: string; renders: string; styles: string };
   ai: { tier1: boolean; tier2: boolean };
   media_sources: { commons: boolean; pexels: boolean; freesound: boolean };
   twitch: { client_id: string };
@@ -117,7 +118,7 @@ export interface Candidate {
 
 export type BuildTarget = 'auto' | 'resolve' | 'ffmpeg';
 
-export type BuildPreset = Settings['default_preset'] | 'longform_16x9';
+export type BuildPreset = string;
 
 export interface BuildParams {
   vod: string;
@@ -202,6 +203,51 @@ export interface Segment {
   snippet?: string;
 }
 
+export type Aspect = '9:16' | '1:1' | '16:9' | '4:5';
+
+export interface PresetSummary {
+  slug: string;
+  name: string;
+  description: string;
+  aspect: Aspect;
+  builtin: boolean;
+  refs: number;
+  /** ISO time Learn Style last ran */
+  learned: string | null;
+  /** 0–100 style match of recent output vs the references; null until measured */
+  score: number | null;
+}
+
+export interface PresetRef {
+  id: string;
+  kind: 'link' | 'file';
+  value: string;
+  added: string;
+  analyzed: string | null;
+}
+
+/** The parts of style.json the panel edits; the engine validates every change. */
+export interface StyleValues {
+  format: { aspect: Aspect; width: number; height: number; min_len_s: number; max_len_s: number };
+  pacing: { pause_mode: 'silence' | 'tighten'; max_dead_air_s: number };
+  zoom: { enabled: boolean; scale: number; max_per_min: number; style: 'smooth' | 'punch' };
+  captions: { enabled: boolean; words_per_card: number; position_y: number; uppercase: boolean; animation: 'none' | 'pop' };
+  sfx: { enabled: boolean; gain_db: number };
+  music?: { enabled: boolean; gain_db: number };
+  audio: { loudness_lufs: number };
+  transitions?: { kind: 'cut' | 'fade' | 'dip' | 'whip' | 'zoom'; duration_s: number };
+  provenance?: Record<string, 'builtin' | 'hand' | 'measured'>;
+}
+
+export interface PresetDetail extends PresetSummary {
+  style: StyleValues;
+  style_md: string;
+  references: PresetRef[];
+  folder: string;
+}
+
+export type StylePatch = { [K in keyof StyleValues]?: Partial<NonNullable<StyleValues[K]>> } & { description?: string };
+
 /** method -> [params, result] */
 export interface Methods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
@@ -226,6 +272,17 @@ export interface Methods {
   'clips.review': [{ vod: string; id: string; status: ClipStatus | null }, { reviews: Record<string, ClipStatus> }];
   'clips.preview': [{ vod: string; id: string }, { project: string; timeline: string; in: number; out: number }];
   'segments.list': [{ vod: string; source: SegmentSource; text?: string }, { vod: string | null; vod_hash: string; segments: Segment[] }];
+  'presets.list': [Record<string, never>, { presets: PresetSummary[] }];
+  'presets.get': [{ slug: string }, PresetDetail];
+  'presets.create': [{ name: string; base?: string }, PresetSummary];
+  'presets.duplicate': [{ slug: string; name?: string }, PresetSummary];
+  'presets.rename': [{ slug: string; name: string }, PresetSummary];
+  'presets.update': [{ slug: string; patch: StylePatch }, PresetDetail];
+  'presets.delete': [{ slug: string }, { ok: boolean; trash: string }];
+  'presets.addRef': [{ slug: string; value: string }, PresetDetail];
+  'presets.removeRef': [{ slug: string; id: string }, PresetDetail];
+  'presets.export': [{ slug: string; dest?: string }, { path: string }];
+  'presets.import': [{ path: string }, PresetSummary];
   'twitch.status': [Record<string, never>, TwitchStatus];
   'twitch.connectStart': [{ client_id?: string }, TwitchStart];
   'twitch.connectPoll': [Record<string, never>, { state: 'idle' | 'pending' | 'connected' | 'expired'; login?: string }];

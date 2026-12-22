@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { detectResult, fakeState, job, reply, type FakeState } from '../tests/fakeDaemon';
+import { detectResult, fakeState, job, learnedPreset, reply, type FakeState } from '../tests/fakeDaemon';
 
 const WIDTHS = [360, 560] as const;
 const WS_URL = 'ws://127.0.0.1:59999';
@@ -120,6 +120,25 @@ for (const width of WIDTHS) {
       await noOverflow(page);
     });
 
+    test('presets tab matches its baseline', async ({ page }) => {
+      const st = fakeState();
+      st.presets.splice(1, 0, learnedPreset());
+      st.settings.default_preset = 'funny_short';
+      await withDaemon(page, st);
+      await page.goto('/');
+      await page.getByRole('tab', { name: 'Presets' }).click();
+      await expect(page.getByRole('region', { name: 'Funny short preset' })).toBeVisible();
+      await expect(page.getByText('YouTube · dQw4w9')).toBeVisible();
+      await expect(page).toHaveScreenshot(`presets-${width}.png`, { fullPage: true });
+      await axe(page, 'presets');
+      await noOverflow(page);
+      await page.getByRole('button', { name: 'New preset' }).click();
+      await page.getByRole('button', { name: /^Vertical short/ }).click();
+      await expect(page.getByRole('region', { name: 'Vertical short preset' })).toBeVisible();
+      await axe(page, 'presets builtin + new');
+      await noOverflow(page);
+    });
+
     test('first run matches its baseline', async ({ page }) => {
       await withDaemon(page, firstRun(false));
       await page.goto('/');
@@ -210,7 +229,7 @@ test('first run passes axe at every step', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Download 2.4 GB' })).toBeVisible();
   await axe(page, 'step 3');
   await page.getByRole('button', { name: 'Skip for now' }).click();
-  await expect(page.getByRole('button', { name: 'Use Shorts 9:16' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use Vertical short' })).toBeVisible();
   await axe(page, 'preset');
 });
 

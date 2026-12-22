@@ -87,8 +87,8 @@ describe('panel shell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('button', { name: 'Download 2.4 GB' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
-    await userEvent.click(screen.getByRole('button', { name: /Shorts 1:1/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Use Shorts 1:1' }));
+    await userEvent.click(screen.getByRole('button', { name: /Square short/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use Square short' }));
     expect(st.settings).toMatchObject({ first_run_done: true, default_preset: 'shorts_1x1' });
     expect(await screen.findByRole('tablist')).toBeInTheDocument();
     expect(screen.getByText('Headless')).toBeInTheDocument();
@@ -301,5 +301,83 @@ describe('clips', () => {
     await userEvent.click(pick[1]!);
     expect(await screen.findByText('new.mp4')).toBeInTheDocument();
     expect(st.calls.filter((c) => c.method === 'segments.list').at(-1)?.params).toEqual({ vod: '/m/new.mp4', source: 'detected' });
+  });
+});
+
+describe('presets', () => {
+  async function openPresets(st: FakeState) {
+    mount(st);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Presets' }));
+    return screen.findByRole('list', { name: 'Presets' });
+  }
+
+  it('lists builtins read-only and duplicates one into an editable preset', async () => {
+    const st = fakeState();
+    const list = await openPresets(st);
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    const detail = await screen.findByRole('region', { name: 'Vertical short preset' });
+    expect(within(detail).getByText('Default')).toBeInTheDocument();
+    expect(within(detail).getByText(/Built-in presets can’t be changed/)).toBeInTheDocument();
+    expect(within(detail).getByRole('switch', { name: 'Captions' })).toBeDisabled();
+    await userEvent.click(within(detail).getByRole('button', { name: 'Duplicate' }));
+    const mine = await screen.findByRole('region', { name: 'Vertical short copy preset' });
+    expect(within(mine).getByRole('textbox', { name: 'Name' })).toHaveValue('Vertical short copy');
+    expect(st.presets.find((p) => p.slug === 'vertical_short_copy')?.builtin).toBe(false);
+  });
+
+  it('creates, edits, adds references, renames, makes default and deletes a preset', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const st = fakeState();
+    await openPresets(st);
+    await userEvent.click(screen.getByRole('button', { name: 'New preset' }));
+    const form = screen.getByRole('form', { name: 'New preset' });
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Name' }), 'Funny short');
+    await userEvent.click(within(form).getByRole('radio', { name: '1:1' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Create preset' }));
+    const detail = await screen.findByRole('region', { name: 'Funny short preset' });
+    expect(st.presets.find((p) => p.slug === 'funny_short')?.aspect).toBe('1:1');
+
+    await userEvent.click(within(detail).getByRole('switch', { name: 'All caps' }));
+    await act(async () => { vi.advanceTimersByTime(400); });
+    expect(st.calls.filter((c) => c.method === 'presets.update').at(-1)?.params).toEqual({ slug: 'funny_short', patch: { captions: { uppercase: false } } });
+
+    const ref = within(detail).getByRole('textbox', { name: 'Add a reference' });
+    await userEvent.type(ref, 'ftp://nope{Enter}');
+    expect(await screen.findByText(/Couldn’t add that reference: paste a YouTube/)).toBeInTheDocument();
+    await userEvent.clear(ref);
+    await userEvent.type(ref, 'https://www.youtube.com/watch?v=abc123{Enter}');
+    expect(await within(detail).findByText('YouTube · abc123')).toBeInTheDocument();
+    expect(within(detail).getByText('1 of 10 used')).toBeInTheDocument();
+    await userEvent.click(within(detail).getByRole('button', { name: 'Remove YouTube · abc123' }));
+    expect(await within(detail).findByText('No references yet.')).toBeInTheDocument();
+
+    const name = within(detail).getByRole('textbox', { name: 'Name' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'GeoGuessr square{Enter}');
+    expect(await screen.findByRole('region', { name: 'GeoGuessr square preset' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use for new shorts' }));
+    expect(st.settings.default_preset).toBe('funny_short');
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(screen.getByText('It’s your default, so new shorts go back to Vertical short.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete preset' }));
+    expect(await screen.findByText(/Deleted “GeoGuessr square”/)).toBeInTheDocument();
+    expect(st.presets.some((p) => p.slug === 'funny_short')).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('exports with Show in Finder and imports a .zip', async () => {
+    const st = fakeState();
+    await openPresets(st);
+    await userEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    expect(await screen.findByText('Exported shorts_9x16.zip.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show in Finder' }));
+    expect(st.calls.some((c) => c.method === 'files.reveal' && String(c.params.path).endsWith('Exports/shorts_9x16.zip'))).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    const form = screen.getByRole('form', { name: 'Import a preset' });
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Preset file' }), '/Users/me/Downloads/hype_edit.zip');
+    await userEvent.click(within(form).getByRole('button', { name: 'Import preset' }));
+    expect(await screen.findByText('Imported “Hype edit”.')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Hype edit preset' })).toBeInTheDocument();
   });
 });

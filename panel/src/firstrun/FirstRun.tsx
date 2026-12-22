@@ -198,8 +198,8 @@ function ModelStep({ onNext }: { onNext: () => void }) {
 }
 
 const PRESETS = [
-  { id: 'shorts_9x16', name: 'Shorts 9:16', aspect: '9:16' },
-  { id: 'shorts_1x1', name: 'Shorts 1:1', aspect: '1:1' },
+  { id: 'shorts_9x16', name: 'Vertical short', aspect: '9:16' },
+  { id: 'shorts_1x1', name: 'Square short', aspect: '1:1' },
 ] as const;
 
 function PresetStep({ settings, onSettings }: FirstRunProps) {

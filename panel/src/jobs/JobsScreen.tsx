@@ -5,6 +5,7 @@ import { useDaemon, useRpc } from '../app/daemon';
 import { basename, fmtBytes, fmtClock, plainError } from '../app/format';
 import { fmtMMSS } from '../ui';
 import { Banner, Button, EmptyState, Field, JobRow, SettingRow, TextField, Toggle } from '../ui';
+import { usePresetNames } from '../presets/names';
 import { mapJob, sortJobs } from './mapJob';
 
 export interface JobsScreenProps {
@@ -280,10 +281,9 @@ function NewJob({ folder, onIndex: submit, onCancel }: { folder: string; onIndex
   );
 }
 
-const PRESET_NAME: Record<Settings['default_preset'], string> = { shorts_9x16: 'Shorts 9:16', shorts_1x1: 'Shorts 1:1' };
-
 function BuildPicker({ vod, preset, onBuild }: { vod: string; preset: Settings['default_preset']; onBuild: (rank: number) => void }) {
   const found = useRpc('find.candidates', { vod, k: 5 });
+  const presetName = usePresetNames();
   const resolve = useRpc('resolve.status');
   const where =
     resolve.data?.state === 'connected'
@@ -291,7 +291,7 @@ function BuildPicker({ vod, preset, onBuild }: { vod: string; preset: Settings['
       : 'Resolve isn’t open, so it renders with FFmpeg.';
   return (
     <div className="ca-stack ca-build-picker">
-      <p className="caption ca-muted">{`Best moments first. Uses your ${PRESET_NAME[preset]} preset. ${where}`}</p>
+      <p className="caption ca-muted">{`Best moments first. Uses your “${presetName(preset)}” preset. ${where}`}</p>
       {found.error ? (
         <Banner tone="danger" icon="alert" compact>
           {`Couldn’t find moments: ${plainError(found.error.message)}`}

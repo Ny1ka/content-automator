@@ -3,12 +3,12 @@ import type { ClipStatus, DetectedClip, DetectResult, Job, Settings } from '../a
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, plainError } from '../app/format';
 import { Banner, Button, ClipCard, EmptyState, Progress, SegmentedControl, SettingRow } from '../ui';
+import { usePresetNames } from '../presets/names';
 import { SegmentsView, useIndexedVods } from './SegmentsView';
 import './ClipsScreen.css';
 
 type Filter = 'all' | 'approved' | 'rejected';
 
-const PRESET_LABEL: Record<Settings['default_preset'], string> = { shorts_9x16: 'Shorts 9:16', shorts_1x1: 'Shorts 1:1' };
 
 export function hms(s: number): string {
   const t = Math.max(0, Math.floor(s));
@@ -129,6 +129,7 @@ function NoClips() {
 }
 
 function Review({ result, settings, onShowJobs }: { result: DetectResult; settings: Settings; onShowJobs: () => void }) {
+  const presetName = usePresetNames();
   const { client } = useDaemon();
   const [status, setStatus] = useState<Record<string, ClipStatus | null>>(() => Object.fromEntries(result.clips.map((c) => [c.id, c.status])));
   const [filter, setFilter] = useState<Filter>('all');
@@ -265,7 +266,7 @@ function Review({ result, settings, onShowJobs }: { result: DetectResult; settin
             <ClipCard
               title={c.title}
               type={typeLabel(c.type)}
-              preset={PRESET_LABEL[c.preset ?? settings.default_preset]}
+              preset={presetName(c.preset ?? settings.default_preset)}
               score={c.score.toFixed(2)}
               start={hms(c.start)}
               end={hms(c.end)}

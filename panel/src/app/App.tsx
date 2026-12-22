@@ -5,6 +5,7 @@ import type { SettingsPatch } from '../api/types';
 import { ClipsScreen } from '../clips/ClipsScreen';
 import { FirstRun } from '../firstrun/FirstRun';
 import { JobsScreen } from '../jobs/JobsScreen';
+import { PresetsScreen } from '../presets/PresetsScreen';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { Banner, Button, EmptyState, IconButton, PanelHeader, Tabs, type Connection } from '../ui';
 import { DaemonProvider, useDaemon, useRpc } from './daemon';
@@ -19,7 +20,6 @@ const TABS = [
 ];
 
 const EMPTY: Record<string, { title: string; body: string }> = {
-  presets: { title: 'Two presets built in', body: '9:16 shorts and 1:1 shorts. Learning a style from your favourite videos comes later.' },
   polish: { title: 'Nothing to polish', body: 'Set In and Out points on a built timeline, then describe the change.' },
 };
 
@@ -130,6 +130,7 @@ function Shell() {
         {saveError ? <ErrorBanner text={saveError} /> : null}
         {tab === 'jobs' && s ? <JobsScreen settings={s} onSettings={onSettings} onOpenClips={() => setTab('clips')} /> : null}
         {tab === 'clips' && s ? <ClipsScreen settings={s} onShowJobs={() => setTab('jobs')} /> : null}
+        {tab === 'presets' && s ? <PresetsScreen settings={s} onSettings={onSettings} /> : null}
         {empty ? <EmptyState title={empty.title}>{empty.body}</EmptyState> : null}
       </main>
     </div>

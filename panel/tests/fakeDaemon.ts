@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment } from '../src/api/types';
+import type { AiStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
 
 export interface FakeState {
   settings: Settings;
@@ -12,6 +12,7 @@ export interface FakeState {
   candidates: Candidate[];
   twitch: TwitchStatus;
   detect: DetectResult | null;
+  presets: PresetDetail[];
   calls: { method: string; params: Record<string, unknown> }[];
 }
 
@@ -113,6 +114,77 @@ export function fakeSegments(source: string, text: string): Segment[] {
     .map((s) => ({ ...s, source: 'find', hit: s.start + 140, snippet: 'we’re doing the door dash wrapped, look at this' }));
 }
 
+function style(aspect: Aspect, over: Partial<StyleValues> = {}): StyleValues {
+  const [width, height] = aspect === '9:16' ? [1080, 1920] : aspect === '1:1' ? [1080, 1080] : [1920, 1080];
+  return {
+    format: { aspect, width, height, min_len_s: 15, max_len_s: 60 },
+    pacing: { pause_mode: 'tighten', max_dead_air_s: 1 },
+    zoom: { enabled: true, scale: 1.2, max_per_min: 6, style: 'smooth' },
+    captions: { enabled: true, words_per_card: 3, position_y: 0.7, uppercase: true, animation: 'pop' },
+    sfx: { enabled: true, gain_db: -12 },
+    music: { enabled: false, gain_db: -20 },
+    audio: { loudness_lufs: -14 },
+    transitions: { kind: 'cut', duration_s: 0 },
+    provenance: {},
+    ...over,
+  };
+}
+
+export function preset(slug: string, name: string, aspect: Aspect, over: Partial<PresetDetail> = {}): PresetDetail {
+  return { slug, name, description: '', aspect, builtin: false, refs: 0, learned: null, score: null, style: style(aspect), style_md: '', references: [], folder: `/Users/me/Movies/Content Automator/Styles/${slug}`, ...over };
+}
+
+export function builtinPresets(): PresetDetail[] {
+  return [
+    preset('shorts_9x16', 'Vertical short', '9:16', { builtin: true }),
+    preset('shorts_1x1', 'Square short', '1:1', { builtin: true, style: style('1:1', { zoom: { enabled: true, scale: 1.15, max_per_min: 5, style: 'punch' } }) }),
+    preset('longform_16x9', 'Long-form', '16:9', { builtin: true, style: style('16:9', { captions: { enabled: false, words_per_card: 3, position_y: 0.8, uppercase: false, animation: 'none' }, music: { enabled: true, gain_db: -20 } }) }),
+  ];
+}
+
+/** A learned preset with references and a score, for screenshots. */
+export function learnedPreset(): PresetDetail {
+  return preset('funny_short', 'Funny short', '9:16', {
+    refs: 2,
+    learned: '2026-12-18T20:00:00Z',
+    score: 92,
+    references: [
+      { id: 'r1', kind: 'link', value: 'https://www.youtube.com/watch?v=dQw4w9', added: '2026-12-18T19:00:00Z', analyzed: '2026-12-18T20:00:00Z' },
+      { id: 'r2', kind: 'link', value: 'https://www.tiktok.com/@clips/video/7311', added: '2026-12-18T19:00:00Z', analyzed: '2026-12-18T20:00:00Z' },
+    ],
+    style: style('9:16', { zoom: { enabled: true, scale: 1.25, max_per_min: 9, style: 'punch' } }),
+  });
+}
+
+function summary(p: PresetDetail) {
+  const { style: _s, style_md: _m, references: _r, folder: _f, ...rest } = p;
+  return { ...rest, refs: p.references.length };
+}
+
+function findPreset(st: FakeState, slug: unknown): PresetDetail {
+  const p = st.presets.find((x) => x.slug === slug);
+  if (!p) throw new FakeRpcError(-32602, `PresetError: there's no preset '${String(slug)}'`);
+  return p;
+}
+
+function editable(st: FakeState, slug: unknown): PresetDetail {
+  const p = findPreset(st, slug);
+  if (p.builtin) throw new FakeRpcError(-32602, "PresetError: built-in presets can't be changed; duplicate it first");
+  return p;
+}
+
+function makePreset(st: FakeState, name: string, base: string): PresetDetail {
+  const n = name.trim().replace(/\s+/g, ' ');
+  if (!n) throw new FakeRpcError(-32602, 'PresetError: give the preset a name');
+  if (st.presets.some((p) => p.name.toLowerCase() === n.toLowerCase())) throw new FakeRpcError(-32602, `PresetError: there's already a preset called “${n}”`);
+  const src = findPreset(st, base);
+  let slug = n.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'preset';
+  for (let i = 2; st.presets.some((p) => p.slug === slug); i++) slug = `${slug.replace(/_\d+$/, '')}_${i}`;
+  const made = { ...structuredClone(src), slug, name: n, builtin: false, refs: 0, learned: null, score: null, references: [], folder: `/Users/me/Movies/Content Automator/Styles/${slug}` };
+  st.presets.push(made);
+  return made;
+}
+
 export function fakeState(over: Partial<FakeState> = {}): FakeState {
   return {
     settings: {
@@ -122,7 +194,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
       resource_mode: 'balanced',
       pause_while_live: true,
       default_preset: 'shorts_9x16',
-      folders: { vods: '~/Movies', library: '~/Movies/Content Automator/Library', renders: '~/Movies/Content Automator/Renders' },
+      folders: { vods: '~/Movies', library: '~/Movies/Content Automator/Library', renders: '~/Movies/Content Automator/Renders', styles: '~/Movies/Content Automator/Styles' },
       ai: { tier1: true, tier2: true },
       media_sources: { commons: false, pexels: false, freesound: false },
       twitch: { client_id: '' },
@@ -152,6 +224,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
     ],
     twitch: { client_id_set: false, connected: false, login: null, pending: false },
     detect: null,
+    presets: builtinPresets(),
     calls: [],
     ...over,
   };
@@ -179,6 +252,7 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       const next = structuredClone(st.settings) as unknown as Record<string, unknown>;
       for (const [k, v] of Object.entries(params)) {
         if (!(k in next)) throw new FakeRpcError(-32602, `SettingsError: unknown setting '${k}'`);
+        if (k === 'default_preset' && !st.presets.some((p) => p.slug === v)) throw new FakeRpcError(-32602, "ValueError: there's no preset with that id");
         next[k] = v && typeof v === 'object' ? { ...(next[k] as object), ...v } : v;
       }
       st.settings = next as unknown as Settings;
@@ -236,6 +310,71 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       return { project: 'Stream edits', timeline: 'CA review · RANKING STREAMERS', in: 0, out: 1 };
     case 'segments.list':
       return { vod: st.detect?.vod ?? null, vod_hash: '0fdd7eeef912d0cd', segments: fakeSegments(String(params.source), String(params.text ?? '')) };
+    case 'presets.list':
+      return { presets: st.presets.map(summary) };
+    case 'presets.get':
+      return findPreset(st, params.slug);
+    case 'presets.create':
+      return summary(makePreset(st, String(params.name ?? ''), String(params.base ?? 'shorts_9x16')));
+    case 'presets.duplicate': {
+      const src = findPreset(st, params.slug);
+      let name = params.name ? String(params.name) : `${src.name} copy`;
+      for (let i = 2; !params.name && st.presets.some((p) => p.name === name); i++) name = `${src.name} copy ${i}`;
+      return summary(makePreset(st, name, src.slug));
+    }
+    case 'presets.rename': {
+      const p = editable(st, params.slug);
+      const n = String(params.name).trim();
+      if (n !== p.name && st.presets.some((x) => x.name.toLowerCase() === n.toLowerCase())) throw new FakeRpcError(-32602, `PresetError: there's already a preset called “${n}”`);
+      p.name = n;
+      return summary(p);
+    }
+    case 'presets.update': {
+      const p = editable(st, params.slug);
+      const patch = params.patch as Record<string, Record<string, unknown>>;
+      const z = patch.zoom?.scale;
+      if (typeof z === 'number' && (z <= 1 || z > 2)) throw new FakeRpcError(-32602, 'PresetError: zoom.scale: Input should be less than or equal to 2');
+      const s = p.style as unknown as Record<string, Record<string, unknown>>;
+      for (const [g, vals] of Object.entries(patch)) {
+        if (g === 'description') continue;
+        s[g] = { ...s[g], ...vals };
+        for (const k of Object.keys(vals)) (p.style.provenance ??= {})[`${g}.${k}`] = 'hand';
+      }
+      return p;
+    }
+    case 'presets.delete': {
+      const p = editable(st, params.slug);
+      st.presets = st.presets.filter((x) => x !== p);
+      return { ok: true, trash: `${p.folder.replace(/\/[^/]+$/, '')}/.trash/${p.slug}-20261221-120000` };
+    }
+    case 'presets.addRef': {
+      const p = editable(st, params.slug);
+      const v = String(params.value).trim();
+      if (p.references.length >= 10) throw new FakeRpcError(-32602, 'PresetError: a preset learns from at most 10 references; remove one first');
+      if (!/^https?:\/\/[^/]+\.[^/]+/.test(v) && !v.startsWith('/')) throw new FakeRpcError(-32602, 'PresetError: paste a YouTube, TikTok, Instagram, Twitch or other video link, or a video file');
+      if (p.references.some((r) => r.value === v)) throw new FakeRpcError(-32602, 'PresetError: that reference is already in this preset');
+      let n = 1;
+      while (p.references.some((r) => r.id === `r${n}`)) n++;
+      p.references.push({ id: `r${n}`, kind: v.startsWith('/') ? 'file' : 'link', value: v, added: '2026-12-21T12:00:00Z', analyzed: null });
+      p.refs = p.references.length;
+      return p;
+    }
+    case 'presets.removeRef': {
+      const p = editable(st, params.slug);
+      p.references = p.references.filter((r) => r.id !== params.id);
+      p.refs = p.references.length;
+      return p;
+    }
+    case 'presets.export': {
+      const p = findPreset(st, params.slug);
+      return { path: `/Users/me/Movies/Content Automator/Styles/Exports/${p.slug}.zip` };
+    }
+    case 'presets.import': {
+      const path = String(params.path);
+      if (!path.endsWith('.zip')) throw new FakeRpcError(-32602, "PresetError: that file isn't a preset .zip");
+      const name = path.replace(/^.*\//, '').replace(/\.zip$/, '').replace(/_/g, ' ');
+      return summary(makePreset(st, name.charAt(0).toUpperCase() + name.slice(1), 'shorts_9x16'));
+    }
     case 'twitch.status':
       return st.twitch;
     case 'twitch.connectStart':
