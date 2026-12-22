@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { AiStatus, MediaStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
+import type { PolishOutcome, PolishRangeView, PolishSelection, PolishSuggestion, PolishVersion, AiStatus, MediaStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
 
 export interface FakeState {
   settings: Settings;
@@ -14,6 +14,7 @@ export interface FakeState {
   twitch: TwitchStatus;
   detect: DetectResult | null;
   presets: PresetDetail[];
+  polish: FakePolish;
   calls: { method: string; params: Record<string, unknown> }[];
 }
 
@@ -232,6 +233,78 @@ function makePreset(st: FakeState, name: string, base: string): PresetDetail {
   return made;
 }
 
+export interface FakePolish {
+  selection: PolishSelection;
+  /** canned answers by request text; anything else gets `fallback` */
+  outcomes: Record<string, PolishOutcome>;
+  suggestions: PolishSuggestion[];
+  dismissed: string[];
+  /** apply jobs finish at once with this added to the result */
+  applyExtra: Record<string, unknown>;
+}
+
+function polishVersions(): PolishVersion[] {
+  return [
+    { id: 'v3', version: 3, note: 'Swapped the meme', time: '2026-12-22T22:02:00-0500', current: true, base: 2 },
+    { id: 'v2', version: 2, note: 'Cut the pause', time: '2026-12-22T21:58:00-0500', current: false, base: 1 },
+    { id: 'v1', version: 1, note: 'Built with Vertical short', time: '2026-12-22T21:42:00-0500', current: false, base: null },
+  ];
+}
+
+export function polishRange(over: Partial<PolishRangeView> = {}): PolishRangeView {
+  return {
+    job: 'job_ranking', deliverable: 'funny_short', version: 3, timeline: 'funny_short_v3', preset: 'shorts_9x16', fps: 60,
+    range: { in: 240, out: 1140, in_s: 4, out_s: 19, label: '0:04.00–0:19.00' },
+    view: { start_s: 2, end_s: 21 },
+    chips: [
+      { ids: ['zoom_0014'], kind: 'zoom', label: 'zoom_0014', meta: '1.25×' },
+      { ids: ['media_0003'], kind: 'media', label: 'shocked cat', meta: null },
+      { ids: ['cap_0088', 'cap_0089', 'cap_0090'], kind: 'caption', label: 'cap_0088–cap_0090', meta: '3 cards' },
+      { ids: ['sfx_0021'], kind: 'sfx', label: 'boom', meta: null },
+      { ids: ['music_0001'], kind: 'music', label: 'lofi bed', meta: '-18 dB' },
+    ],
+    lanes: [
+      { name: 'Video', items: [{ id: 'clip_0001', start: 2, end: 11.5, label: 'A-roll' }, { id: 'clip_0002', start: 11.5, end: 21, label: 'A-roll' }] },
+      { name: 'Zoom', items: [{ id: 'zoom_0013', start: 2.2, end: 3.6, label: 'zoom_0013' }, { id: 'zoom_0014', start: 8, end: 11, label: 'zoom_0014' }] },
+      { name: 'Media', items: [{ id: 'media_0003', start: 14, end: 16, label: 'shocked cat' }] },
+      { name: 'Captions', items: [{ id: 'cap_0087', start: 2, end: 3.5, label: 'cap_0087' }, { id: 'cap_0088', start: 5, end: 8, label: 'cap_0088' }, { id: 'cap_0089', start: 8, end: 11, label: 'cap_0089' }, { id: 'cap_0090', start: 11, end: 14, label: 'cap_0090' }] },
+      { name: 'SFX', items: [{ id: 'sfx_0021', start: 13.6, end: 14.6, label: 'boom' }] },
+      { name: 'Music', items: [{ id: 'music_0001', start: 2, end: 21, label: 'lofi bed' }] },
+    ],
+    transcript: 'wait wait that is not a real place no way',
+    versions: polishVersions(),
+    ...over,
+  };
+}
+
+export function fakePolish(over: Partial<FakePolish> = {}): FakePolish {
+  return {
+    selection: { state: 'ok', ...polishRange(), reviews: [], slots: [] },
+    outcomes: {
+      'make it bigger': { kind: 'ask', question: 'Bigger: the captions or the zoom?', options: ['The captions', 'The zoom'], source: 'rule' },
+      'add a vine boom': { kind: 'say', text: 'There’s no “vine boom” in your sound library. Add it to Library › sfx and ask again.', source: 'rule' },
+      'turn the music down': {
+        kind: 'plan', plan_id: '', source: 'rule', say: '', version: 4, range: '0:04.00–0:19.00', warnings: [],
+        ops: [{ op: 'set_volume', item: 'music_0001', gain_db: -24 }],
+        lines: [{ verb: 'Set', target: 'music_0001 volume −18 → −24 dB', detail: 'Only inside the range' }],
+      },
+    },
+    suggestions: [],
+    dismissed: [],
+    applyExtra: {},
+    ...over,
+  };
+}
+
+const POLISH_PLAN: PolishOutcome = {
+  kind: 'plan', plan_id: '', source: 'rule', say: '', version: 4, range: '0:04.00–0:19.00', warnings: [],
+  ops: [{ op: 'remove', item: 'zoom_0014' }, { op: 'set_param', item: 'cap_0088', key: 'size_px', value: 80 }],
+  lines: [
+    { verb: 'Remove', target: 'zoom_0014', detail: '1.25× punch-in at 0:08.00' },
+    { verb: 'Set', target: 'cap_0088–cap_0090 size 64 → 80', detail: 'Same font, colour and position' },
+  ],
+};
+
 export function fakeState(over: Partial<FakeState> = {}): FakeState {
   return {
     settings: {
@@ -277,6 +350,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
     twitch: { client_id_set: false, connected: false, login: null, pending: false },
     detect: null,
     presets: builtinPresets(),
+    polish: fakePolish(),
     calls: [],
     ...over,
   };
@@ -485,6 +559,52 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
     case 'twitch.disconnect':
       st.twitch = { ...st.twitch, connected: false, login: null, pending: false };
       return st.twitch;
+    case 'polish.selection': {
+      const sel = st.polish.selection;
+      if (!params.job) return sel;
+      const base = sel.state === 'ok' ? sel : { state: 'ok' as const, ...polishRange() };
+      const a = Number(params.in ?? base.range.in);
+      const b = Number(params.out ?? base.range.out);
+      const cur = base.versions.find((v) => v.current)?.version ?? base.version;
+      return { ...base, version: Number(params.version ?? cur), range: { in: a, out: b, in_s: a / 60, out_s: b / 60, label: `${(a / 60).toFixed(2)}–${(b / 60).toFixed(2)}` }, reviews: [], slots: [] };
+    }
+    case 'polish.request': {
+      const out = structuredClone(st.polish.outcomes[String(params.text)] ?? POLISH_PLAN);
+      if (out.kind === 'plan') {
+        out.plan_id = `p${seq++}`;
+        const sel = st.polish.selection;
+        if (sel.state === 'ok') out.version = Math.max(...sel.versions.map((v) => v.version)) + 1;
+      }
+      return out;
+    }
+    case 'polish.apply': {
+      const sel = st.polish.selection;
+      if (sel.state !== 'ok') throw new FakeRpcError(-32602, 'KeyError: that plan expired or was already applied: ask again');
+      const v = Math.max(...sel.versions.map((x) => x.version)) + 1;
+      sel.versions = [{ id: `v${v}`, version: v, note: 'Polished', time: '2026-12-22T22:10:00-0500', current: true, base: sel.version }, ...sel.versions.map((x) => ({ ...x, current: false }))];
+      const timeline = `${sel.deliverable}_v${v}`;
+      const j = job({ id: `j${seq++}`, kind: 'polish.apply', params: { plan_id: params.plan_id }, state: 'done', progress: 1,
+        result: { job: sel.job, deliverable: sel.deliverable, version: v, timeline, resolve: { mode: 'patch' }, versions: sel.versions, ...st.polish.applyExtra } });
+      st.jobs.unshift(j);
+      return { ...j, state: 'queued', result: null };
+    }
+    case 'polish.discard':
+      return { ok: true };
+    case 'polish.versions': {
+      const sel = st.polish.selection;
+      return { versions: 'versions' in sel ? sel.versions : [] };
+    }
+    case 'polish.revert': {
+      const sel = st.polish.selection;
+      if (!('versions' in sel)) throw new FakeRpcError(-32602, 'no versions');
+      sel.versions = sel.versions.map((x) => ({ ...x, current: x.version === Number(params.version) }));
+      return { version: Number(params.version), timeline: `${sel.deliverable}_v${String(params.version)}`, versions: sel.versions, resolve: 'switched' };
+    }
+    case 'polish.suggestions':
+      return { preset: String(params.preset), editable: !findPreset(st, params.preset).builtin, suggestions: st.polish.suggestions.filter((x) => !st.polish.dismissed.includes(x.id)) };
+    case 'polish.dismiss':
+      st.polish.dismissed.push(String(params.id));
+      return { ok: true };
     case 'index.submit': {
       const j = job({ id: `j${seq++}`, params: { ...params, vod: String(params.vod) } });
       st.jobs.unshift(j);

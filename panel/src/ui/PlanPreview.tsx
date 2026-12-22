@@ -15,11 +15,13 @@ export interface PlanPreviewProps {
   version: string;
   warning?: string;
   status?: 'pending' | 'applied';
+  /** Apply was pressed and the change is being made: Apply shows progress, Discard is off. */
+  applying?: boolean;
   onApply?: () => void;
   onDiscard?: () => void;
 }
 
-export function PlanPreview({ ops, range, version, warning, status, onApply, onDiscard }: PlanPreviewProps) {
+export function PlanPreview({ ops, range, version, warning, status, applying, onApply, onDiscard }: PlanPreviewProps) {
   const n = ops.length;
   return (
     <section className="ca-card ca-plan" aria-label="Plan preview">
@@ -44,10 +46,10 @@ export function PlanPreview({ ops, range, version, warning, status, onApply, onD
           <>
             <span className="caption ca-faint">Outside the range stays as is</span>
             <span className="ca-spacer" />
-            <Button variant="ghost" size="sm" onClick={onDiscard}>
+            <Button variant="ghost" size="sm" onClick={onDiscard} disabled={applying}>
               Discard
             </Button>
-            <Button variant="primary" size="sm" onClick={onApply}>
+            <Button variant="primary" size="sm" onClick={onApply} loading={applying}>
               {`Apply as ${version}`}
             </Button>
           </>

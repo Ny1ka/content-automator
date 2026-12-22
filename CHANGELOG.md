@@ -21,6 +21,15 @@
   - **Undo:** revert to any version. Nothing is deleted, and the next polish builds on the version you
     reverted to.
   - **Command:** `engine polish request|versions|revert`.
+- The Polish tab in the Resolve panel (M6.4). It follows the ScreenPolish mockup: range, timeline, item
+  chips, conversation, plan preview, composer and versions.
+  - **Asking:** click items to aim a request at them. A question comes with one-click answers. A plan
+    holds the composer until you apply or discard it.
+  - **Review pass:** duration markers with a note can be planned and applied together.
+  - **Slots and versions:** open "Fill this slot" markers from the tab; revert to any version.
+- Preset suggestions (M6.6). After the same correction three times on one preset, the Polish tab offers to
+  change the preset. Nothing changes until you choose Update. A built-in preset asks you to duplicate it
+  first.
 - Hand edits are safe (M6.5, ADR 0034). Before a polish patches a timeline, it checks whether you changed
   it by hand.
   - **Caption, insert, sound or music moved, trimmed or deleted:** those edits are kept as their own

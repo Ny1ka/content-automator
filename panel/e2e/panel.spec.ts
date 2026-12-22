@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { detectResult, fakeState, job, learnedPreset, reply, type FakeState } from '../tests/fakeDaemon';
+import { detectResult, fakeState, job, learnedPreset, polishRange, reply, type FakeState } from '../tests/fakeDaemon';
 
 const WIDTHS = [360, 560] as const;
 const WS_URL = 'ws://127.0.0.1:59999';
@@ -153,6 +153,43 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('region', { name: 'Vertical short preset' })).toBeVisible();
       await axe(page, 'presets builtin + new');
       await noOverflow(page);
+    });
+
+    test('polish tab matches its baseline', async ({ page }) => {
+      const st = fakeState();
+      st.presets.splice(1, 0, learnedPreset());
+      st.polish.selection = {
+        state: 'ok', ...polishRange({ preset: 'funny_short' }),
+        reviews: [{ in: 300, out: 420, note: 'swap the meme' }],
+        slots: [{ in: 1500, out: 1600, note: 'Fill this slot: Lisbon (“this is Lisbon”)', id: 'media_0007' }],
+      };
+      st.polish.suggestions = [{ id: 'zoom.down', text: 'Lower default zoom 1.25→1.15 for Funny short?', patch: { zoom: { scale: 1.15 } }, evidence: 3 }];
+      await withDaemon(page, st);
+      await page.goto('/');
+      await page.getByRole('tab', { name: 'Polish' }).click();
+      await expect(page.getByText('funny_short · v3')).toBeVisible();
+      await page.getByRole('group', { name: 'Items in the range' }).getByRole('button', { name: /^zoom_0014/ }).click();
+      await page.getByRole('textbox', { name: 'Polish request' }).fill('no zoom here, and make the captions bigger');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('region', { name: 'Plan preview' })).toBeVisible();
+      await expect(page).toHaveScreenshot(`polish-${width}.png`, { fullPage: true });
+      await axe(page, 'polish');
+      await noOverflow(page);
+      await page.getByRole('button', { name: 'Apply as v4' }).click();
+      await expect(page.getByText('Applied as v4')).toBeVisible();
+      await axe(page, 'polish applied');
+      await noOverflow(page);
+    });
+
+    test('polish empty state matches its baseline', async ({ page }) => {
+      const st = fakeState();
+      st.polish.selection = { state: 'offline' };
+      await withDaemon(page, st);
+      await page.goto('/');
+      await page.getByRole('tab', { name: 'Polish' }).click();
+      await expect(page.getByText('Nothing to polish')).toBeVisible();
+      await expect(page).toHaveScreenshot(`polish-empty-${width}.png`, { fullPage: true });
+      await axe(page, 'polish empty');
     });
 
     test('first run matches its baseline', async ({ page }) => {

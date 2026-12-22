@@ -319,6 +319,55 @@ export interface MediaStatus {
 }
 export type KeyedSource = keyof MediaStatus['keys'];
 
+/** Polish (Phase 6): a range of a built edit, its items, plans and versions (engine/polish.py). */
+export type PolishChipKind = 'clip' | 'zoom' | 'media' | 'caption' | 'effect' | 'sfx' | 'music';
+export interface PolishChip { ids: string[]; kind: PolishChipKind; label: string; meta: string | null }
+export interface PolishLane { name: string; items: { id: string; start: number; end: number; label: string }[] }
+export interface PolishVersion { id: string; version: number; note: string; time: string; current: boolean; base: number | null }
+export interface PolishRange { in: number; out: number; in_s: number; out_s: number; label: string }
+export interface PolishMarker { in: number; out: number; note: string }
+export interface PolishSlot extends PolishMarker { id: string }
+export interface PolishRangeView {
+  job: string;
+  deliverable: string;
+  version: number;
+  timeline: string;
+  preset: string | null;
+  fps: number;
+  range: PolishRange;
+  view: { start_s: number; end_s: number };
+  chips: PolishChip[];
+  lanes: PolishLane[];
+  transcript: string;
+  versions: PolishVersion[];
+}
+export type PolishSelection =
+  | ({ state: 'ok'; reviews?: PolishMarker[]; slots?: PolishSlot[] } & PolishRangeView)
+  | { state: 'no_range'; job: string; deliverable: string; version: number; timeline: string; preset: string | null; versions: PolishVersion[] }
+  | { state: 'not_ours'; timeline: string }
+  | { state: 'offline' }
+  | { state: 'no_timeline' };
+export interface PolishSelect { job?: string; deliverable?: string; version?: number; in?: number; out?: number; targets?: string[] }
+export interface PolishPlanLine { verb: string; target: string; detail: string }
+export type PolishOutcome =
+  | { kind: 'plan'; plan_id: string; ops: ({ op: string } & Record<string, unknown>)[]; lines: PolishPlanLine[]; warnings: string[]; version: number; source: string; say: string; range: string }
+  | { kind: 'ask'; question: string; options: string[]; source: string }
+  | { kind: 'say'; text: string; source: string };
+/** polish.apply job result */
+export interface PolishApplied {
+  job: string;
+  deliverable: string;
+  version: number;
+  timeline: string;
+  video?: string;
+  warning?: string;
+  reconciled?: number;
+  resolve_error?: string;
+  resolve?: { mode?: string; timeline?: string };
+  versions: PolishVersion[];
+}
+export interface PolishSuggestion { id: string; text: string; patch: StylePatch; evidence: number }
+
 /** method -> [params, result] */
 export interface Methods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
@@ -367,5 +416,13 @@ export interface Methods {
   'media.setKey': [{ source: KeyedSource; key: string }, { keys: MediaStatus['keys'] }];
   'media.clearKey': [{ source: KeyedSource }, { keys: MediaStatus['keys'] }];
   'media.addLink': [{ url: string }, Job];
+  'polish.selection': [PolishSelect, PolishSelection];
+  'polish.request': [Required<Pick<PolishSelect, 'job' | 'deliverable' | 'in' | 'out'>> & Pick<PolishSelect, 'version' | 'targets'> & { text: string }, PolishOutcome];
+  'polish.apply': [{ plan_id: string }, Job];
+  'polish.discard': [{ plan_id: string }, { ok: boolean }];
+  'polish.versions': [{ job: string; deliverable: string }, { versions: PolishVersion[] }];
+  'polish.revert': [{ job: string; deliverable: string; version: number }, { version: number; timeline: string; versions: PolishVersion[]; resolve?: string; resolve_error?: string }];
+  'polish.suggestions': [{ preset: string }, { preset: string; editable: boolean; suggestions: PolishSuggestion[] }];
+  'polish.dismiss': [{ preset: string; id: string }, { ok: boolean }];
 }
 export type Method = keyof Methods;

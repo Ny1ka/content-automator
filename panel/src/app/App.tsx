@@ -5,6 +5,7 @@ import type { SettingsPatch } from '../api/types';
 import { ClipsScreen } from '../clips/ClipsScreen';
 import { FirstRun } from '../firstrun/FirstRun';
 import { JobsScreen } from '../jobs/JobsScreen';
+import { PolishScreen } from '../polish/PolishScreen';
 import { PresetsScreen } from '../presets/PresetsScreen';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { Banner, Button, EmptyState, IconButton, PanelHeader, Tabs, type Connection } from '../ui';
@@ -18,10 +19,6 @@ const TABS = [
   { id: 'presets', label: 'Presets' },
   { id: 'polish', label: 'Polish' },
 ];
-
-const EMPTY: Record<string, { title: string; body: string }> = {
-  polish: { title: 'Nothing to polish', body: 'Set In and Out points on a built timeline, then describe the change.' },
-};
 
 export function App({ client }: { client?: RpcClient }) {
   const c = useMemo(() => client ?? new RpcClient(discoverDaemon), [client]);
@@ -116,7 +113,6 @@ function Shell() {
     );
   }
 
-  const empty = EMPTY[tab];
   return (
     <div className="ca-app">
       {header}
@@ -131,7 +127,7 @@ function Shell() {
         {tab === 'jobs' && s ? <JobsScreen settings={s} onSettings={onSettings} onOpenClips={() => setTab('clips')} /> : null}
         {tab === 'clips' && s ? <ClipsScreen settings={s} onShowJobs={() => setTab('jobs')} /> : null}
         {tab === 'presets' && s ? <PresetsScreen settings={s} onSettings={onSettings} /> : null}
-        {empty ? <EmptyState title={empty.title}>{empty.body}</EmptyState> : null}
+        {tab === 'polish' && s ? <PolishScreen resolveConnected={connection === 'connected'} /> : null}
       </main>
     </div>
   );
