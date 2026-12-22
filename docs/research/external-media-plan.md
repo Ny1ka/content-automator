@@ -50,9 +50,9 @@ Pass 6 gives each chosen line a role, from the style's rules and the line itself
 
 | Role | Example | Sources, in order | If nothing is good enough |
 |---|---|---|---|
-| **Referential** | "Los Polos", "Australia", a named streamer | 1. the user's library (exact tag or name match) 2. the stream itself (OCR: the name on screen) 3. Wikidata → Commons, looked up by the linked entity, opt-in **[ask]** | A **slot**: a labelled placeholder on V3 with the query, the line, and a Resolve marker. Never a look-alike |
-| **Illustrative** | "3 hours later", "it's raining", "a beach" | 1. a generated card (text card, caption-on-image) 2. the user's library (semantic search) 3. Pexels/Pixabay photos and video, opt-in | Use the best match, flagged low-confidence in Polish |
-| **Reaction** | a shocked face, a "bruh" | 1. the user's library (their own reaction folder) 2. generated (an emoji or sticker graphic) | A slot. No GIF API by default |
+| **Referential** | "Los Polos", "Australia", a named streamer | 1. the user's library (exact tag or name match) 2. the stream itself (OCR: the name on screen) 3. Wikidata → Commons, looked up by the linked entity, opt-in **[ask]** | A **slot** (§3.6): the edit plays on without it, a self-made card if the style uses cards, and a marker to fill it. Never a look-alike |
+| **Illustrative** | "3 hours later", "it's raining", "a beach" | 1. a generated card (text card, caption-on-image) 2. the user's library (semantic search) 3. Pexels/Pixabay photos and video, opt-in | Drop it (§3.6). The alternates stay in Polish |
+| **Reaction** | a shocked face, a "bruh" | 1. the user's library (their own reaction folder) 2. generated (an emoji or sticker graphic) | Drop it, or a generated sticker if the style uses them (§3.6). No GIF API by default |
 | **Callback** | "remember when…", the moment being reacted to | the VOD itself: a replay of an earlier range, a freeze-frame, a cropped screen region, a chat-message card (Twitch chat, already indexed) | Skip the insert |
 
 Every chosen insert carries `role`, `confidence`, `source`, `license` and `credit` in the IR (a minor IR
@@ -85,8 +85,8 @@ Each candidate is scored on four things:
 - **Fit to the style:** the media kind its rules want, and the placement's aspect.
 - **Quality:** resolution, and duration for clips.
 
-The **top one is used only above a confidence bar for its role**; otherwise the result is a slot (or a
-flagged pick, for illustrative inserts). The next five are kept as alternates.
+The **top one is used only above a confidence bar for its role**. Below it, §3.6 decides. The next five are
+kept as alternates.
 
 ### 3.4 Rights and credits
 
@@ -104,8 +104,31 @@ Inserts follow the style's rate (M4.3 measures it), not "as many as possible", a
 - **Its trigger:** `says_what_it_shows` is the strongest of the measured triggers.
 - **Its confidence.**
 
-When the budget is tight, low-confidence illustrative inserts go first. Slots are counted in the rate,
-so the edit keeps its rhythm while you fill them.
+When the budget is tight, low-confidence illustrative inserts go first.
+
+### 3.6 When the tool isn't sure: the safe fallback (Nyika asked, 2026-12-21)
+
+An insert is an overlay. The A-roll under it (picture and sound) is cut first and doesn't depend on it,
+so leaving an insert out never leaves a hole: the speaker just stays on screen. That makes "do nothing"
+the safe default. The tool never:
+- puts black, a grey placeholder, or "MEDIA HERE" into anything that renders;
+- uses a look-alike it isn't sure of;
+- shifts cuts, zooms or captions to make room for media it doesn't have.
+
+What it does instead depends on how much the insert matters (§3.5):
+
+| | Confident | Not confident |
+|---|---|---|
+| **Not essential** (a reaction meme, an illustrative shot: style and feel) | Insert it | **Drop it.** The A-roll plays. Its whoosh goes too. If dropping leaves the edit well under the style's insert rate, the planner may use a *self-made* substitute that the references also use (a punch zoom on the reaction, a text card for "3 hours later"). Never one the style doesn't use. The alternates wait in Polish |
+| **Essential** (the line only works with the picture: "this is the guy", "look at this map") | Insert it | **An open slot.** The render shows the A-roll, or a self-made text card naming the thing if the style uses text cards. In Resolve, the slot is a marker plus a *disabled* placeholder item on V3 (it never renders) with the query and the line. The deliverable says "1 slot to fill", and Polish fills it with a drop, a link or an alternate |
+
+- **What counts as essential:** the role is referential or callback, *and* the line points at it ("this",
+  "look", "here's", "that's him") or its trigger is `says_what_it_shows`. Everything else is style.
+- **The style check (M4.5):** dropped inserts lower the measured insert rate. Open slots count as planned,
+  so a short with one slot to fill doesn't fail the check, but the check says the slot is there. If
+  dropping pushes the rate out of tolerance, the retry tries the next-best lines first, then the self-made
+  substitutes, and stops there. It never lowers the confidence bar to hit a number.
+
 
 ## 4. What changes in the plan
 
@@ -119,7 +142,7 @@ so the edit keeps its rhythm while you fill them.
   - **(a)** the role-based plan above
   - **(b)** the MobileCLIP text–image model (about 43–136 MB, on-device)
   - **(c)** Wikidata/Commons lookups as the first opt-in source
-  - **(d)** slots instead of always inserting something
+  - **(d)** the fallback in §3.6: drop non-essential inserts, open slots (never rendered) for essential ones
   - **(e)** GIF APIs stay off
 
 Sources checked on 2026-12-21:
