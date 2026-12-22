@@ -443,3 +443,17 @@ def test_pop_in_measured_from_pixels(tmp_path: Path, pop: bool) -> None:
     share = cap.pop_pixels(video, cs)
     assert share is not None
     assert (share >= 0.75) if pop else (share <= 0.25)
+
+
+def test_many_references_mark_what_the_creator_always_does() -> None:
+    ms = [
+        measurement(zoom={"per_min": 4.0 + 0.1 * k, "punch_scale": 1.25}, pacing={"per_min": [1.0, 6.0, 12.0][k % 3]})
+        for k in range(12)
+    ]
+    for k in (3, 7):  # two clips in another font: still the creator's style
+        ms[k] = measurement(captions={"font": "/System/Library/Fonts/Supplemental/Arial Black.ttf"})
+    agg = me.aggregate(ms)
+    assert agg["references"] == 12
+    assert "zoom.punch_scale" in agg["signature"] and "captions.font" in agg["signature"]
+    assert "pacing.per_min" not in agg["signature"]  # cut rate varies clip to clip
+    assert agg["agreement"]["captions.font"] == round(10 / 12, 3)

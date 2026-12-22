@@ -32,6 +32,11 @@ MEASURE_VERSION = 3  # 2: pixel jump cuts, pop from pixels, repeated effects. 3:
 MIN_GAP_SHARE = 0.5  # the pack's minimum gap between zooms, as a share of the shortest gaps seen
 SFX_ON_ZOOM = 0.3  # share of zooms with a recognized effect within TRIGGER_S that turns effects on
 TRIGGER_S = 0.5  # a zoom "lands on" something within this of its start
+# Across references: a number whose middle half spans at most this share of its median, or a choice this
+# share of references make, is the style's signature; the rest varies from video to video (M4.4 shows
+# which, M4.5 widens tolerances for it).
+SIGNATURE_SPREAD = 0.25
+SIGNATURE_SHARE = 0.6
 INSERTS_ON_PER_MIN = 0.5  # references with at least this many inserts a minute (median) turn inserts on
 
 Progress = Callable[[str, float], None]
@@ -207,16 +212,36 @@ CHOICES = (
 
 
 def aggregate(ms: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    """Medians of numbers and the most common choice across references, with the spread of each number."""
+    """Medians of numbers and the most common choice across references, with the spread of each number.
+
+    Works the same for two similar videos or fifty clips of one creator. `agreement` says, per field, how
+    closely the references agree (the middle half's spread over the median for numbers, the winning
+    share for choices), and `signature` lists the fields they agree on."""
     out: dict[str, Any] = {"references": len(ms)}
+    agree: dict[str, float] = {}
+    signature: list[str] = []
     for path in NUMERIC:
         vals = [v for m in ms if isinstance(v := _get(m, path), int | float) and not isinstance(v, bool)]
         if vals:
-            out[path] = {"median": _med(vals), "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals)}
+            med = _med(vals)
+            out[path] = {"median": med, "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals)}
+            if len(vals) >= 2 and med is not None:
+                q1, q3 = statistics.quantiles(vals, n=4, method="inclusive")[::2]
+                spread = (q3 - q1) / max(abs(med), 1e-6) if med else (0.0 if q3 == q1 else 1.0)
+                agree[path] = round(spread, 3)
+                if spread <= SIGNATURE_SPREAD:
+                    signature.append(path)
     for path in CHOICES:
         vals = [v for m in ms if (v := _get(m, path)) is not None]
         if vals:
             out[path] = max(set(vals), key=vals.count)
+            if len(vals) >= 2:
+                share = vals.count(out[path]) / len(vals)
+                agree[path] = round(share, 3)
+                if share >= SIGNATURE_SHARE:
+                    signature.append(path)
+    out["agreement"] = agree
+    out["signature"] = signature
     out["captions.present"] = sum(1 for m in ms if _get(m, "captions.present")) >= max(1, len(ms) / 2)
     # inserts pool across references: the rules count every insert seen
     pooled: list[dict[str, Any]] = []

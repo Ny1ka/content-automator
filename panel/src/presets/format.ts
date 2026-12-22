@@ -1,7 +1,7 @@
 import type { PresetRef } from '../api/types';
 import { basename } from '../app/format';
 
-export const MAX_REFS = 10;
+export const MAX_REFS = 50; // matches styles/store.py: creator presets learn from many clips
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

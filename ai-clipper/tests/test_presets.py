@@ -17,6 +17,7 @@ from engine.policy import EnginePolicy
 from engine.settings import Settings
 from styles import PresetError, PresetStore, load_pack
 from styles.pack import StylePack, builtin_slugs
+from styles.store import MAX_REFS
 from tests.test_engine_daemon import daemon as daemon  # pyright: ignore[reportUnusedImport]
 
 
@@ -122,9 +123,9 @@ def test_references(store: PresetStore, tmp_path: Path) -> None:
     assert store.add_ref("mine", "https://tiktok.com/@a/video/1")["references"][-1]["id"] == "r1"
     with pytest.raises(PresetError, match="isn't in this preset"):
         store.remove_ref("mine", "r9")
-    for i in range(8):
+    for i in range(MAX_REFS - 2):  # creator presets: many clips of one creator
         store.add_ref("mine", f"https://example.com/{i}")
-    with pytest.raises(PresetError, match="at most 10"):
+    with pytest.raises(PresetError, match=f"at most {MAX_REFS}"):
         store.add_ref("mine", "https://example.com/x")
 
 

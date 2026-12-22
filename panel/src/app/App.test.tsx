@@ -347,7 +347,7 @@ describe('presets', () => {
     await userEvent.clear(ref);
     await userEvent.type(ref, 'https://www.youtube.com/watch?v=abc123{Enter}');
     expect(await within(detail).findByText('YouTube · abc123')).toBeInTheDocument();
-    expect(within(detail).getByText('1 of 10 used')).toBeInTheDocument();
+    expect(within(detail).getByText('1 of 50 used')).toBeInTheDocument();
     await userEvent.click(within(detail).getByRole('button', { name: 'Remove YouTube · abc123' }));
     expect(await within(detail).findByText('No references yet.')).toBeInTheDocument();
 

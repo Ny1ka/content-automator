@@ -24,7 +24,8 @@ from pydantic import ValidationError
 
 from .pack import BUILTIN_DIR, SLUG_RE, STYLE_SCHEMA_VERSION, StylePack, builtin_slugs
 
-MAX_REFS = 10  # §7.3: Learn Style takes 1–10 references
+# §7.3 says 1–10; Nyika (2026-12-21) wants creator presets learned from many of one creator's clips
+MAX_REFS = 50
 MAX_ZIP_BYTES = 512 * 1024 * 1024  # unpacked total; assets are SFX, music beds, LUTs, fonts
 MAX_ZIP_FILES = 2000
 PACK_FILES = ("style.json", "style.md", "refs.json", "feedback.jsonl")
