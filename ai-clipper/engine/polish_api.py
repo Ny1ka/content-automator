@@ -84,8 +84,9 @@ def selection(svc: PolishService, p: dict[str, Any], reader: Any = read_resolve_
         groups.append({"source": "in_out", "in": a, "out": b, "note": ""})
     groups += [{"source": "marker", **m} for m in got.get("markers", [])]
     if not groups:
+        preset = svc.store.load(job, deliv, version).style
         out = {"state": "no_range", "job": job, "deliverable": deliv, "version": version, "timeline": got["timeline"],
-               "versions": svc.store.history(job, deliv)}  # fmt: skip
+               "preset": preset, "versions": svc.store.history(job, deliv)}  # fmt: skip
         return out
     first = groups[0]
     sel = svc.describe(Selection(job, deliv, version, Span(int(first["in"]), int(first["out"]))))
@@ -225,10 +226,24 @@ def revert(svc: PolishService, p: dict[str, Any]) -> dict[str, Any]:
 def suggestions(settings: Settings, p: dict[str, Any]) -> dict[str, Any]:
     from polish.feedback import suggestions as suggest
     from styles import load_pack
+    from styles.pack import BUILTIN_DIR
 
     slug = str(p["preset"])
-    pack, folder = load_pack(slug, settings.folder("styles"))
-    return {"preset": slug, "suggestions": [s.to_json() for s in suggest(Path(folder), pack)]}
+    try:
+        pack, folder = load_pack(slug, settings.folder("styles"))
+    except FileNotFoundError:  # an edit built from a pack that isn't a preset here (moved, deleted, an eval pack)
+        return {"preset": slug, "editable": False, "suggestions": []}
+    builtin = Path(folder).resolve().is_relative_to(Path(BUILTIN_DIR).resolve())
+    found = suggest(feedback_dir(settings, slug), pack)
+    return {"preset": slug, "editable": not builtin, "suggestions": [s.to_json() for s in found]}
+
+
+def feedback_dir(settings: Settings, slug: str) -> Path:
+    """Where a preset's polish feedback lives: its folder in the user's Styles folder, for built-in presets
+    too (`PolishService._feedback` writes there), never the package's builtin folder."""
+    if "/" in slug or slug.startswith("."):
+        raise ValueError(f"not a preset slug: {slug!r}")
+    return settings.folder("styles") / slug
 
 
 def register_polish(daemon: Any, engine: Any, settings: Settings, *, router: Any = None) -> PolishService:
@@ -256,10 +271,10 @@ def register_polish(daemon: Any, engine: Any, settings: Settings, *, router: Any
 
     def dismiss(p: dict[str, Any]) -> dict[str, Any]:
         from polish.feedback import dismiss as do_dismiss
-        from styles import load_pack
 
-        _, folder = load_pack(str(p["preset"]), settings.folder("styles"))
-        do_dismiss(Path(folder), str(p["id"]))
+        folder = feedback_dir(settings, str(p["preset"]))
+        folder.mkdir(parents=True, exist_ok=True)
+        do_dismiss(folder, str(p["id"]))
         return {"ok": True}
 
     methods: dict[str, Callable[[dict[str, Any]], Any]] = {

@@ -124,6 +124,7 @@ class PolishService:
             "deliverable": sel.deliverable,
             "version": sel.version,
             "timeline": ir.timeline.name,
+            "preset": ir.style,
             "fps": float(fps),
             "range": {
                 "in": sel.span.start,

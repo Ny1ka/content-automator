@@ -163,3 +163,33 @@ def test_lanes_follow_the_track_map_and_hide_empty_ones() -> None:
     ir = fixture_ir()
     names = [ln["name"] for ln in lanes(ir, 0, f(20))]
     assert names == ["Video", "Facecam", "Zoom", "Media", "Captions", "SFX", "Music"]
+
+
+def test_built_in_preset_feedback_lives_in_the_user_styles_folder(tmp_path: Path) -> None:
+    """Corrections on a built-in preset are suggested (read from the user's Styles folder, where they're
+    recorded), marked not editable, and a dismissal never writes into the package."""
+    from engine import polish_api
+    from styles.pack import BUILTIN_DIR
+
+    settings = Settings(tmp_path)
+    styles = tmp_path / "styles"
+    settings.patch({"folders": {"styles": str(styles)}})
+    ir = fixture_ir().model_copy(update={"style": "shorts_9x16"})
+    svc = _svc(tmp_path, ir, styles)
+    for a, b in ((2.0, 4.5), (14.5, 17.0), (2.0, 4.5)):
+        cur = svc.store.current(ir.job, ir.deliverable)
+        out = svc.request(Selection(ir.job, ir.deliverable, cur or 1, _sel(ir, a, b).span), "less zoom")
+        svc.save(svc.take(out["plan_id"]))
+    before = sorted(p.name for p in (BUILTIN_DIR / "shorts_9x16").iterdir())
+    got = polish_api.suggestions(settings, {"preset": "shorts_9x16"})
+    assert got["editable"] is False and [s["id"] for s in got["suggestions"]] == ["zoom.down"]
+    dismiss(polish_api.feedback_dir(settings, "shorts_9x16"), "zoom.down")
+    assert polish_api.suggestions(settings, {"preset": "shorts_9x16"})["suggestions"] == []
+    assert sorted(p.name for p in (BUILTIN_DIR / "shorts_9x16").iterdir()) == before
+    with pytest.raises(ValueError):
+        polish_api.feedback_dir(settings, "../etc")
+    assert polish_api.suggestions(settings, {"preset": "gone"}) == {
+        "preset": "gone",
+        "editable": False,
+        "suggestions": [],
+    }
