@@ -709,4 +709,7 @@ def register(
     }
     for name, fn in methods.items():
         daemon.add_method(name, fn)
+    from .media_api import register_media
+
+    register_media(daemon, engine, settings)
     return settings

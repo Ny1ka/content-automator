@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased: phase 5 (media library and inserts)
+
+- Media library (M5.1, ADR 0027). Your media folder (Settings › Folders › Media library) gets `memes`,
+  `reactions`, `images`, `clips`, `sfx` and `music` folders and is indexed on this Mac: names, folders,
+  text in the picture, what Vision sees, and, with the optional picture-search model, what the picture
+  looks like.
+  - **Picture search model:** MobileCLIP S0, 110 MB, one-time download (`engine models get clip --yes`).
+    On 43 test pictures with meaningless file names it found the right one first 95% of the time;
+    without it, 47%.
+  - **Commands:** `engine library scan|status|search "<words>"`.
+  - **Self-made media:** text cards, chat cards and emoji stickers, made on this Mac with no rights to
+    worry about.
+
 ## Unreleased: phase 4 (style packs)
 
 - Detect Clips hears laughs, screams, gasps and cheers (ADR 0022), using Apple's built-in sound classifier:

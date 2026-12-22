@@ -456,6 +456,54 @@ def _need(v: str | None, msg: str) -> str:
     return v
 
 
+def cmd_library(a: argparse.Namespace, root: Path) -> int:
+    from media import clip
+    from media.library import Library, clip_embedder, vision_rows
+    from media.search import search
+
+    from .settings import Settings
+
+    folder = Path(a.folder).expanduser() if a.folder else Settings(root).folder("library")
+    lib = Library(folder, root=root)
+    try:
+        if a.action == "scan":
+            embed = clip_embedder(root)
+            res = lib.scan(analyze=vision_rows, embed=embed, progress=lambda f, m: print(f"  {f:4.0%} {m}"))
+            later = lib.embed_missing(embed) if embed else 0
+            print(json.dumps({**res.to_json(), "embedded_later": later, **lib.status()}, indent=2))
+            if embed is None:
+                print("Picture search is off: `engine models get clip` downloads its model (110 MB).")
+        elif a.action == "status":
+            print(json.dumps({**lib.status(), "clip_installed": clip.installed(root)}, indent=2))
+        else:
+            if not a.query:
+                print("library search needs a query")
+                return 2
+            hits = search(lib, a.query, kinds=a.kind, k=a.k)
+            if a.json:
+                print(json.dumps([h.to_json() for h in hits], indent=2))
+            for h in hits if not a.json else []:
+                print(f"{h.score:5.2f}  {h.asset.path}  [{', '.join(h.why)}]")
+    finally:
+        lib.close()
+    return 0
+
+
+def cmd_models(a: argparse.Namespace, root: Path) -> int:
+    from media import clip
+
+    if clip.installed(root):
+        print(f"MobileCLIP S0 is installed in {clip.model_dir(root)}")
+        return 0
+    if not a.yes:
+        print(f"Downloads MobileCLIP S0 ({clip.TOTAL_BYTES // 1_000_000} MB, Apple's sample-code weights licence) so")
+        print("the media library can find pictures by what's in them. Re-run with --yes to download.")
+        return 1
+    clip.download(lambda f, m: print(f"  {f:4.0%} {m}"), root)
+    print("installed")
+    return 0
+
+
 def cmd_caps(a: argparse.Namespace, root: Path) -> int:
     from . import capabilities
 
@@ -575,7 +623,24 @@ def main(argv: list[str] | None = None) -> int:
     ms.add_argument("--work", help="where reference indexes go (default: references/ in the data folder)")
     ms.add_argument("--json", action="store_true")
 
+    lb = sub.add_parser("library", help="the media library: scan, status, search")
+    lb.add_argument("action", choices=["scan", "status", "search"])
+    lb.add_argument("query", nargs="?")
+    lb.add_argument("--folder", help="library folder (default: Settings › Folders › Media library)")
+    lb.add_argument("--kind", action="append", choices=["image", "video", "audio"])
+    lb.add_argument("-k", type=int, default=8)
+    lb.add_argument("--json", action="store_true")
+
+    mo = sub.add_parser("models", help="optional on-device models: get clip (picture search)")
+    mo.add_argument("action", choices=["get"])
+    mo.add_argument("model", choices=["clip"])
+    mo.add_argument("--yes", action="store_true", help="consent to the download")
+
     a = ap.parse_args(argv)
+    if a.cmd == "library":
+        return cmd_library(a, root)
+    if a.cmd == "models":
+        return cmd_models(a, root)
     if a.cmd == "daemon":
         return cmd_daemon(a, root)
     if a.cmd == "index":

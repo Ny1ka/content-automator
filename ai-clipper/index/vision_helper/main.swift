@@ -7,6 +7,11 @@
 //   "text":[[string,conf,x,y,w,h]...],"labels":[[id,conf]...],"fp":"<base64 float32>"}
 // Boxes are normalized with a TOP-LEFT origin (Vision's bottom-left origin is flipped here).
 // Frames with index < --skip-until are decoded but not analyzed (resume support).
+//
+//   ca-vision --images [--accurate 1] < paths.txt
+//
+// Image mode (the media library): one image path per stdin line; each gets faces, OCR and labels
+// (no feature print), emitted as {"i":line,"path":...,...}. An unreadable image emits {"i","path","error"}.
 
 import AVFoundation
 import CoreImage
@@ -70,6 +75,10 @@ func emit(_ obj: [String: Any]) {
 }
 
 func analyze(_ buffer: CVPixelBuffer, index i: Int, time t: Double, opts o: Options) {
+    analyze(VNImageRequestHandler(cvPixelBuffer: buffer, options: [:]), index: i, time: t, opts: o, extra: [:])
+}
+
+func analyze(_ handler: VNImageRequestHandler, index i: Int, time t: Double, opts o: Options, extra: [String: Any]) {
     var reqs: [VNRequest] = []
     let faces = VNDetectFaceRectanglesRequest()
     let text = VNRecognizeTextRequest()
@@ -82,12 +91,11 @@ func analyze(_ buffer: CVPixelBuffer, index i: Int, time t: Double, opts o: Opti
     if every(o.printEvery, i) { reqs.append(fp) }
     if every(o.classifyEvery, i) { reqs.append(cls) }
     if reqs.isEmpty { return }
-    let handler = VNImageRequestHandler(cvPixelBuffer: buffer, options: [:])
     do { try handler.perform(reqs) } catch {
-        emit(["i": i, "t": t, "error": "\(error)"])
+        emit(["i": i, "t": t, "error": "\(error)"].merging(extra) { a, _ in a })
         return
     }
-    var obj: [String: Any] = ["i": i, "t": (t * 1000).rounded() / 1000]
+    var obj: [String: Any] = ["i": i, "t": (t * 1000).rounded() / 1000].merging(extra) { a, _ in a }
     if every(o.facesEvery, i) {
         obj["faces"] = (faces.results ?? []).map { box($0.boundingBox) + [Double($0.confidence)] }
     }
@@ -132,6 +140,28 @@ func copyBuffer(_ src: CVPixelBuffer) -> CVPixelBuffer? {
     let sb = CVPixelBufferGetBytesPerRow(src), db = CVPixelBufferGetBytesPerRow(out)
     for row in 0..<h { memcpy(d + row * db, s + row * sb, min(sb, db)) }
     return out
+}
+
+if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "--images" {
+    // Image mode: faces, OCR (accurate unless --accurate 0) and labels on each listed image.
+    var o = Options()
+    o.facesEvery = 1; o.ocrEvery = 1; o.printEvery = 0; o.classifyEvery = 1; o.accurate = 1
+    let rest = Array(CommandLine.arguments.dropFirst(2))
+    if rest.count == 2 && rest[0] == "--accurate" { o.accurate = Int(rest[1]) ?? 1 }
+    var n = 0
+    while let line = readLine() {
+        let path = line.trimmingCharacters(in: .whitespaces)
+        if path.isEmpty { continue }
+        let i = n
+        n += 1
+        let url = URL(fileURLWithPath: path)
+        guard FileManager.default.isReadableFile(atPath: path) else {
+            emit(["i": i, "path": path, "error": "unreadable"])
+            continue
+        }
+        analyze(VNImageRequestHandler(url: url, options: [:]), index: i, time: 0, opts: o, extra: ["path": path])
+    }
+    exit(0)
 }
 
 let opts = parseArgs()

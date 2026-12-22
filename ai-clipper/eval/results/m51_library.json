@@ -1,0 +1,36 @@
+{
+  "pictures": 43,
+  "scan": {
+    "files": 86,
+    "added": 86,
+    "updated": 0,
+    "removed": 0,
+    "embedded": 86,
+    "seconds": 9.1,
+    "wall_s": 9.1,
+    "per_file_ms": 106
+  },
+  "search_ms_median": 1.1,
+  "top1": {
+    "text_named": 1.0,
+    "clip_anon": 0.977,
+    "labels_anon": 0.465,
+    "combined_anon": 0.953
+  },
+  "top3": {
+    "text_named": 1.0,
+    "clip_anon": 0.977,
+    "labels_anon": 0.488,
+    "combined_anon": 0.953
+  },
+  "cos_right": {
+    "min": 0.164,
+    "median": 0.282,
+    "max": 0.332
+  },
+  "cos_best_wrong": {
+    "min": 0.138,
+    "median": 0.18,
+    "max": 0.277
+  }
+}
