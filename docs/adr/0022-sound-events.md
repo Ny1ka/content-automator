@@ -45,3 +45,15 @@ deferred (a YAMNet-class ONNX model, a new download).
   thresholds are starting values that this eval kept, not fitted ones.
 - Laughs in a video the streamer reacts to count too. The classifier can't tell who laughed.
 - Nothing here is tuned on Nyika's past edits (ADR 0021).
+
+## Segment-label stability (the M3.5 open limit), re-checked
+
+ADR 0020 said Tier 1 segment labels vary run to run. Re-measured on the ranking VOD: 3 fresh runs with an
+empty AI cache, 18 segments each.
+- **Chained labels** (the prompt names the previous segment's label, as shipped): all 18 segments identical
+  in all 3 runs. 3 activities, 18/18 by Tier 1. 46–55 s per run.
+- **Independent labels** (the previous line from measured words only): also identical across runs, but 2
+  segments fell back to Tier 0 ("other"), which split the stream into 7 activities.
+
+So the variation ADR 0020 saw came from the inputs changing between code versions, not from the model
+sampling differently. Chaining stays, and voting isn't needed. The limit is closed.
