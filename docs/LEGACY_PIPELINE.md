@@ -1,4 +1,8 @@
-# AI Clipper
+# The v1 pipeline (AI Clipper)
+
+> This was the project README before v2. The v1 layers below still run and still matter: v2 builds on
+> them (`transcription/`, `cutting/keep_ranges.py` is pass 1 of every edit, `analysis/` is the opt-in
+> cloud tier). For the current project, see the [main README](../README.md).
 
 Turn a raw stream/VOD into a trimmed YouTube edit and a batch of short vertical
 clips — automatically. AI Clipper transcribes the video, uses an LLM (Claude
@@ -6,7 +10,7 @@ or Gemini) to decide what's worth keeping, mechanically trims dead air with
 silence + word-gap detection, and renders the result with either plain
 **ffmpeg** or **DaVinci Resolve**.
 
-> The project lives in [`ai-clipper/`](ai-clipper/). All commands below are
+> The project lives in [`ai-clipper/`](../ai-clipper/). All commands below are
 > run from inside that directory.
 
 ## What it does
