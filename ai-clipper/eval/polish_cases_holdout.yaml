@@ -1,0 +1,82 @@
+# Held-out polish cases (M6.7): written before the grammar was tuned on polish_cases.yaml and never
+# used to tune it. Same format and fixture. Their accuracy is the honest number for new phrasings.
+
+- id: h_zoom_subtler
+  request: can the zoom be a little subtler
+  range: [2.0, 4.5]
+  expect: [{op: set_param, item: zoom_0001, key: scale, value_lt: 1.25, value_gt: 1.0}]
+
+- id: h_zoom_away
+  request: take the zoom out
+  range: [14.5, 17.0]
+  expect: [{op: remove, item: zoom_0002}]
+
+- id: h_punch_in_word
+  request: punch in on "insane"
+  range: [9.5, 10.6]
+  expect: [{op: add, kind: zoom, start_s: 9.97}]
+
+- id: h_caption_bigger_much
+  request: way bigger captions
+  range: [0.0, 2.7]
+  expect: [{op: set_param, item_prefix: cap_, key: size_px, value_gt: 100, many: true}]
+
+- id: h_caption_green
+  request: green subtitles
+  range: [11.0, 13.2]
+  expect: [{op: set_param, item_prefix: cap_, key: fill, value: "#34C759", many: true}]
+
+- id: h_caption_lower
+  request: captions lower please
+  range: [6.3, 9.1]
+  expect: [{op: set_param, item_prefix: cap_, key: position_y, value_gt: 0.7, many: true}]
+
+- id: h_meme_other
+  request: use a different reaction image
+  range: [6.0, 9.0]
+  expect: [{op: replace_media, item: media_0001}]
+
+- id: h_meme_dog
+  request: show a confused dog instead
+  range: [6.0, 9.0]
+  expect: [{op: replace_media, item: media_0001, query: confused dog}]
+
+- id: h_pause_remove
+  request: remove the silence
+  range: [3.0, 5.0]
+  expect: [{op: trim, start_s: 3.67, end_s: 4.33}]
+
+- id: h_end_later
+  request: end this a little later
+  range: [11.5, 12.5]
+  expect: [{op: extend, item: clip_0002, side: tail}]
+
+- id: h_bruh
+  request: throw in a bruh sound on 'wall'
+  range: [8.0, 9.5]
+  expect: [{op: add, kind: sfx, start_s: 8.62}]
+
+- id: h_greyscale
+  request: greyscale this moment
+  range: [6.0, 10.0]
+  expect: [{op: set_effect, effect: bw}]
+
+- id: h_music_down
+  request: turn the music down a lot
+  range: [0.0, 5.0]
+  expect: [{op: set_volume, track: A3, db_sign: "-"}]
+
+- id: h_no_music
+  request: no music in this part
+  range: [6.0, 9.0]
+  expect: [{op: remove, item: music_0001}]
+
+- id: h_sfx_earlier
+  request: the boom should hit a bit earlier
+  range: [9.5, 11.0]
+  expect: [{op: retime, item: sfx_0002}]
+
+- id: h_vague_better
+  request: make this part better
+  range: [6.0, 10.0]
+  expect_kind: ask

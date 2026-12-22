@@ -7,6 +7,13 @@
   - Only the selected range changes. Items that cross its edge are split there.
   - This is checked on every result. 600 random edits a run in the tests confirm that nothing outside the
     range moves except by the ripple.
+- Polish requests (M6.2, ADR 0032): common asks ("no zoom here", "captions bigger and yellow", "cut the
+  pause", "music quieter", "add a vine boom on 'what'") are understood with no AI.
+  - **Everything else:** one on-device model call.
+  - **Unclear asks:** a vague or ambiguous request gets one question back instead of a guess.
+  - **Plan preview:** every plan says, in plain words, what will change and what moves.
+  - **Eval:** 52 + 16 test requests (`eval/results/m67_polish.md`). 100% of the main suite and 15/16 of the
+    held-out requests come out right.
 - Colour effects can cover part of an edit (black and white over a moment) in both FFmpeg and Resolve.
   FFmpeg renders apply voice gain.
 

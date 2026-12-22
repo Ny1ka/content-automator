@@ -1,0 +1,274 @@
+# Polish eval suite (M6.7, master prompt §9): (request, range, expected ops) on eval/polish_fixture.py.
+#
+# Expectations say what a careful editor would do, written before looking at what the grammar outputs.
+# A pattern matches op fields: op, item, item_prefix, key, value (numbers ±2%), value_lt / value_gt,
+# kind, side, track, effect, mute, pass_name, query (substring), db_sign (+/-), start_s / end_s (±0.05 s).
+# `many: true` matches one or more ops; every op must match a pattern. `expect_kind: ask|say` instead
+# of ops means the right answer is a question or "nothing to do".
+#
+# Fixture: zoom_0001 2.6-4.0 s (1.25x smooth, whoosh sfx_0001 on it), zoom_0002 15.0-16.5 s (1.4x punch),
+# sfx_0002 vine boom at 9.97 s, media_0001 shocked cat 6.4-8.4 s (2 alternates), media_0002 open slot
+# "Neymar" 14.8-16.4 s, music 0-20 s at -18 dB, V1 cuts at 6 s and 12 s, pauses 3.6-4.4 s and 14.3-14.8 s.
+
+- id: remove_zoom
+  request: no zoom here
+  range: [2.0, 4.5]
+  expect: [{op: remove, item: zoom_0001}]
+
+- id: remove_zoom_kill
+  request: kill the zoom
+  range: [14.5, 17.0]
+  expect: [{op: remove, item: zoom_0002}]
+
+- id: remove_zoom_too_much_paraphrase
+  request: get rid of that zoom-in, it's distracting
+  range: [2.0, 4.5]
+  expect: [{op: remove, item: zoom_0001}]
+
+- id: less_zoom
+  request: less zoom
+  range: [14.5, 17.0]
+  expect: [{op: set_param, item: zoom_0002, key: scale, value_lt: 1.4, value_gt: 1.0}]
+
+- id: zoom_too_much
+  request: the zoom is too much
+  range: [2.0, 4.5]
+  expect: [{op: set_param, item: zoom_0001, key: scale, value_lt: 1.25, value_gt: 1.0}]
+
+- id: more_zoom
+  request: zoom in more
+  range: [2.0, 4.5]
+  expect: [{op: set_param, item: zoom_0001, key: scale, value_gt: 1.25}]
+
+- id: zoom_exact
+  request: zoom to 1.5x
+  range: [14.5, 17.0]
+  expect: [{op: set_param, item: zoom_0002, key: scale, value: 1.5}]
+
+- id: zoom_smooth
+  request: make the zoom smooth instead of snapping
+  range: [14.5, 17.0]
+  expect: [{op: set_param, item: zoom_0002, key: style, value: smooth}]
+
+- id: add_zoom_word
+  request: zoom in on 'wall'
+  range: [8.0, 9.5]
+  expect: [{op: add, kind: zoom, start_s: 8.62}]
+
+- id: add_zoom_here
+  request: add a zoom here
+  range: [10.0, 11.0]
+  expect: [{op: add, kind: zoom, start_s: 10.0, end_s: 11.0}]
+
+- id: captions_bigger_yellow
+  request: captions bigger and yellow
+  range: [4.4, 6.1]
+  expect:
+    - {op: set_param, item_prefix: cap_, key: size_px, value_gt: 80, many: true}
+    - {op: set_param, item_prefix: cap_, key: fill, value: "#FFD400", many: true}
+
+- id: captions_smaller
+  request: smaller subtitles
+  range: [11.0, 13.2]
+  expect: [{op: set_param, item_prefix: cap_, key: size_px, value_lt: 80, many: true}]
+
+- id: captions_red
+  request: make the text red
+  range: [0.0, 2.7]
+  expect: [{op: set_param, item_prefix: cap_, key: fill, value: "#FF3B30", many: true}]
+
+- id: captions_highlight
+  request: highlighted words in pink
+  range: [9.0, 10.6]
+  expect: [{op: set_param, item_prefix: cap_, key: emphasis_fill, value: "#FF2D55", many: true}]
+
+- id: captions_upper
+  request: all caps captions
+  range: [0.0, 2.7]
+  expect: [{op: set_param, item_prefix: cap_, key: uppercase, value: true, many: true}]
+
+- id: captions_higher
+  request: move the captions up a bit
+  range: [6.3, 9.1]
+  expect: [{op: set_param, item_prefix: cap_, key: position_y, value_lt: 0.7, many: true}]
+
+- id: remove_captions
+  request: no captions here
+  range: [11.0, 13.2]
+  expect: [{op: remove, item_prefix: cap_, many: true}]
+
+- id: captions_hard_to_read
+  request: I can barely read the subtitles
+  range: [4.4, 6.1]
+  expect: [{op: set_param, item_prefix: cap_, key: size_px, value_gt: 80, many: true}]
+
+- id: swap_meme_funnier
+  request: swap the meme for something funnier
+  range: [6.0, 9.0]
+  expect: [{op: replace_media, item: media_0001}]
+
+- id: swap_meme_query
+  request: replace the image with a picture of an owl
+  range: [6.0, 9.0]
+  expect: [{op: replace_media, item: media_0001, query: owl}]
+
+- id: fill_slot
+  request: fill this slot with a picture of neymar
+  range: [14.5, 17.0]
+  expect: [{op: replace_media, item: media_0002, query: neymar}]
+
+- id: remove_meme
+  request: lose the meme
+  range: [6.0, 9.0]
+  expect: [{op: remove, item: media_0001}]
+
+- id: remove_meme_paraphrase
+  request: get the cat picture out of here
+  range: [6.0, 9.0]
+  expect: [{op: remove, item: media_0001}]
+
+- id: show_whole_picture
+  request: show the whole picture, don't crop it
+  range: [6.0, 9.0]
+  expect: [{op: set_param, item: media_0001, key: fit, value: contain}]
+
+- id: add_picture
+  request: add a picture of a brick wall on 'wall'
+  range: [8.0, 9.5]
+  expect: [{op: add, kind: media, start_s: 8.62, query: brick wall}]
+
+- id: cut_pause
+  request: cut the pause before the punchline
+  range: [3.0, 5.0]
+  expect: [{op: trim, start_s: 3.67, end_s: 4.33}]
+
+- id: kill_dead_air
+  request: kill the dead air
+  range: [13.5, 15.5]
+  expect: [{op: trim, start_s: 14.37, end_s: 14.73}]
+
+- id: tighten_all
+  request: tighten this up
+  range: [0.0, 6.0]
+  expect: [{op: trim, many: true}]
+
+- id: cut_this
+  request: cut this
+  range: [10.5, 11.0]
+  expect: [{op: trim, start_s: 10.5, end_s: 11.0}]
+
+- id: cut_section_paraphrase
+  request: this part is boring, take it out
+  range: [10.5, 11.0]
+  expect: [{op: trim, start_s: 10.5, end_s: 11.0}]
+
+- id: extend_start
+  request: start a bit earlier
+  range: [5.5, 6.5]
+  expect: [{op: extend, item: clip_0002, side: head}]
+
+- id: extend_end
+  request: don't cut it off so early
+  range: [11.5, 12.5]
+  expect: [{op: extend, item: clip_0002, side: tail}]
+
+- id: extend_end_breathe
+  request: let it breathe a second longer after this
+  range: [11.5, 12.5]
+  expect: [{op: extend, item: clip_0002, side: tail}]
+
+- id: add_vine_boom
+  request: add a vine boom on 'what'
+  range: [2.0, 4.0]
+  expect: [{op: add, kind: sfx, start_s: 2.7}]
+
+- id: add_ding_word
+  request: put a ding on "better"
+  range: [12.0, 13.5]
+  expect: [{op: add, kind: sfx, start_s: 12.72}]
+
+- id: remove_sfx
+  request: no sound effects here
+  range: [9.5, 11.0]
+  expect: [{op: remove, item: sfx_0002}]
+
+- id: sfx_quieter
+  request: the boom is too loud
+  range: [9.5, 11.0]
+  expect: [{op: set_volume, track: A2, db_sign: "-"}]
+
+- id: whoosh_later
+  request: move the whoosh a bit later
+  range: [2.0, 4.5]
+  expect: [{op: retime, item: sfx_0001}]
+
+- id: bw
+  request: make this black and white
+  range: [6.0, 10.0]
+  expect: [{op: set_effect, effect: bw, start_s: 6.0, end_s: 10.0}]
+
+- id: bw_dramatic
+  request: give it a dramatic b&w look
+  range: [6.0, 10.0]
+  expect: [{op: set_effect, effect: bw, start_s: 6.0, end_s: 10.0}]
+
+- id: back_to_color
+  request: back to color here
+  range: [6.0, 10.0]
+  expect: [{op: set_effect, effect: none}]
+
+- id: music_quieter
+  request: music quieter
+  range: [0.0, 5.0]
+  expect: [{op: set_volume, track: A3, db_sign: "-"}]
+
+- id: music_off_paraphrase
+  request: can we not have music during this bit
+  range: [6.0, 9.0]
+  expect: [{op: remove, item: music_0001}]
+
+- id: mute_music
+  request: mute the music
+  range: [6.0, 9.0]
+  expect: [{op: set_volume, track: A3, mute: true}]
+
+- id: voice_louder
+  request: I can't hear myself, turn my voice up
+  range: [4.0, 6.0]
+  expect: [{op: set_volume, track: A1, db_sign: "+"}]
+
+- id: too_loud_bare
+  request: this is too loud
+  range: [9.0, 11.0]
+  expect: [{op: set_volume, track: A1, db_sign: "-"}]
+
+- id: regenerate_captions
+  request: redo the captions here
+  range: [4.4, 6.1]
+  expect: [{op: regenerate, pass_name: captions}]
+
+- id: ambiguous_bigger
+  request: make it bigger
+  range: [2.0, 4.5]
+  expect_kind: ask
+
+- id: ambiguous_swap_none
+  request: swap the meme
+  range: [10.0, 12.0]
+  expect_kind: say
+
+- id: nothing_zoom_here
+  request: less zoom
+  range: [10.0, 12.0]
+  expect_kind: say
+
+- id: vague_dramatic
+  request: make this feel more dramatic
+  range: [6.0, 10.0]
+  expect_kind: ask
+
+- id: targets_chip
+  request: delete it
+  range: [6.0, 10.0]
+  targets: [media_0001]
+  expect: [{op: remove, item: media_0001}]
