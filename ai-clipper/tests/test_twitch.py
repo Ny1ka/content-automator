@@ -288,6 +288,8 @@ class FakeView:
         self.files = files
         self.duration = duration
         self.audio_events: list[Any] = []
+        self.sounds = None
+        self.sound_events: list[Any] = []
 
     def has(self, name: str) -> bool:
         return name in self.files

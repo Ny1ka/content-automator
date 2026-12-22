@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: phase 4 (style packs)
+
+- Detect Clips hears laughs, screams, gasps and cheers (ADR 0022), using Apple's built-in sound classifier:
+  on this Mac, no download. A new `sounds` index step takes under a minute for a 2-hour VOD. On the
+  ranking VOD, 10 of the top 15 moments were judged good, up from 4. Clips show "Laughing ×4" and similar.
+- Presets (M4.1): make your own from a built-in one, edit its values, add up to 10 reference videos,
+  rename, duplicate, delete (to a trash folder), and share as a `.zip`. Any preset can be the default
+  for new shorts. CLI: `engine presets …`. Built-ins are now named Vertical short, Square short and
+  Long-form.
+
 ## Unreleased: phase 3 (context and clips)
 
 - Clip-detection eval and fixes (ADR 0020).

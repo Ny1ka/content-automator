@@ -26,6 +26,13 @@ DEFAULT_WEIGHTS: dict[str, float] = {"loud": 1.0, "spike": 1.5, "cue": 1.0, "spe
 # Untuned starting weights: no labelled VOD has chat yet (ADR 0020).
 TWITCH_WEIGHTS: dict[str, float] = {"chat": 1.5, "clips": 2.0}
 REACTIONS = ("laugh", "hype", "shock")
+# Sound events (ADR 0022). All zeros for indexes without the sounds stage. Starting weights; ADR 0022 has
+# the eval on the ranking VOD that kept them.
+SOUND_WEIGHTS: dict[str, float] = {"laugh": 2.0, "scream": 1.5, "gasp": 0.8, "cheer": 1.0}
+
+
+def all_weights() -> dict[str, float]:
+    return {**DEFAULT_WEIGHTS, **TWITCH_WEIGHTS, **SOUND_WEIGHTS}
 
 
 @dataclass(frozen=True)
@@ -51,7 +58,7 @@ def _z(x: F64) -> F64:
 
 def per_second_signals(view: IndexView) -> tuple[dict[str, F64], dict[int, list[str]]]:
     n = max(1, int(np.ceil(view.duration)))
-    sig: dict[str, F64] = {k: np.zeros(n) for k in (*DEFAULT_WEIGHTS, *TWITCH_WEIGHTS)}
+    sig: dict[str, F64] = {k: np.zeros(n) for k in all_weights()}
     cue_hits: dict[int, list[str]] = {}
     if view.has("loudness_m.npy"):
         lm = view.loudness.astype(np.float64)
@@ -83,7 +90,19 @@ def per_second_signals(view: IndexView) -> tuple[dict[str, F64], dict[int, list[
         for a, _ in view.shots[1:]:
             sig["cuts"][min(n - 1, int(a))] += 1.0
     _twitch_signals(view, sig, n)
+    _sound_signals(view, sig, n)
     return sig, cue_hits
+
+
+def _sound_signals(view: IndexView, sig: dict[str, F64], n: int) -> None:
+    series = view.sounds
+    if series is None:
+        return
+    from index.sounds import signal
+
+    for kind in SOUND_WEIGHTS:
+        s = signal(series, kind)[:n]
+        sig[kind][: len(s)] = s
 
 
 def _twitch_signals(view: IndexView, sig: dict[str, F64], n: int) -> None:
@@ -119,7 +138,7 @@ def find_candidates(
     max_len: float = 60.0,
     weights: dict[str, float] | None = None,
 ) -> list[Candidate]:
-    w = {**DEFAULT_WEIGHTS, **TWITCH_WEIGHTS, **(weights or {})}
+    w = {**all_weights(), **(weights or {})}
     sig, cue_hits = per_second_signals(view)
     n = len(next(iter(sig.values())))
     total = np.zeros(n)

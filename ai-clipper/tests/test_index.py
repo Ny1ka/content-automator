@@ -234,10 +234,11 @@ def test_index_synthetic_vod_end_to_end(tmp_path: Path) -> None:
                               "duration": 8.0, "model_size": "tiny"}))  # fmt: skip
     info, out, recs = index_vod(vod, params={"transcript_path": str(tr)}, root=tmp_path / "index")
     assert {k: r.status for k, r in recs.items()} == dict.fromkeys(
-        ["proxy", "audio", "transcript", "silences", "loudness", "shots", "vision", "layout"], "done"
+        ["proxy", "audio", "transcript", "silences", "loudness", "sounds", "shots", "vision", "layout"], "done"
     ) | {"twitch": "skipped", "context": "done"}
     view = IndexView(out)
     assert view.words[0].text == "hi"
+    assert view.sounds is not None and view.sounds.shape[1] == 4  # the real Apple classifier ran
     assert len(view.loudness) == pytest.approx(80, abs=2)
     assert any(e["start"] == pytest.approx(3.0, abs=0.2) for e in view.audio_events)
     emb = view.embeddings

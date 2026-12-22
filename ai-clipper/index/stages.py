@@ -2,9 +2,9 @@
 # pyright: reportUnknownMemberType=false
 """Index stages (master prompt §7.1). Each writes into `index/<vod_hash>/` and returns a summary.
 
-Implemented with FFmpeg, numpy and Apple Vision only: no new models, no network. Stages that
-need a model the user has not approved yet (YAMNet-class audio classifier, CLIP-class text-image
-embeddings) are listed in `DEFERRED` with the reason. The Twitch stage (M3.1) is the only one that may
+Implemented with FFmpeg, numpy, Apple Vision and Apple SoundAnalysis (built-in classifier, ADR 0022): no
+downloaded models, no network. Stages that need a model the user has not approved yet (CLIP-class
+text-image embeddings) are listed in `DEFERRED` with the reason. The Twitch stage (M3.1) is the only one that may
 use the network, and only when the user connected their own Twitch account and gave a VOD id.
 """
 
@@ -32,7 +32,6 @@ from .vod import keyframe_interval
 F32 = npt.NDArray[np.float32]
 
 DEFERRED: dict[str, str] = {
-    "audio_classifier": "YAMNet-class ONNX model (laughter/screams/applause): new model, needs Nyika's OK",
     "text_image_embeddings": "CLIP/SigLIP-class model for text search: new model, needs Nyika's OK",
 }
 
@@ -421,7 +420,7 @@ def stage_loudness(ctx: StageContext) -> dict[str, Any]:
     onsets = onset_times(wav)
     _write_json(
         ctx.path("audio_events.json"),
-        {"hz": 10, "events": events, "onsets": onsets, "deferred": {"audio_classifier": DEFERRED["audio_classifier"]}},
+        {"hz": 10, "events": events, "onsets": onsets},
     )
     integrated = re.search(r"I:\s*(-?[\d.]+) LUFS\s*\n\s*Threshold", log)
     return {
@@ -476,21 +475,69 @@ def stage_shots(ctx: StageContext) -> dict[str, Any]:
 # ------------------------------------------------------------------ vision (Apple Vision helper)
 
 VISION_SRC = Path(__file__).parent / "vision_helper" / "main.swift"
+SOUND_SRC = Path(__file__).parent / "sound_helper" / "main.swift"
 
 
-def vision_helper() -> Path:
-    """Compile the Swift helper once per source version (needs swiftc from Xcode/CLT)."""
-    src = VISION_SRC.read_bytes()
-    exe = bin_dir() / f"ca-vision-{hashlib.sha256(src).hexdigest()[:10]}"
+def swift_helper(src_path: Path, name: str, what: str) -> Path:
+    """Compile a Swift helper once per source version (needs swiftc from Xcode/CLT)."""
+    src = src_path.read_bytes()
+    exe = bin_dir() / f"{name}-{hashlib.sha256(src).hexdigest()[:10]}"
     if exe.exists():
         return exe
     swiftc = shutil.which("swiftc")
     if swiftc is None:
-        raise StageSkipped("swiftc not found: install Xcode command line tools for OCR/faces/embeddings")
+        raise StageSkipped(f"swiftc not found: install Xcode command line tools for {what}")
     tmp = exe.with_suffix(".tmp")
-    subprocess.run([swiftc, "-O", "-o", str(tmp), str(VISION_SRC)], check=True, capture_output=True, text=True)
+    subprocess.run([swiftc, "-O", "-o", str(tmp), str(src_path)], check=True, capture_output=True, text=True)
     tmp.replace(exe)
     return exe
+
+
+def vision_helper() -> Path:
+    return swift_helper(VISION_SRC, "ca-vision", "OCR/faces/embeddings")
+
+
+def sound_helper() -> Path:
+    return swift_helper(SOUND_SRC, "ca-sound", "laugh/scream detection")
+
+
+# ------------------------------------------------------------------ sounds (Apple SoundAnalysis, ADR 0022)
+
+
+def stage_sounds(ctx: StageContext) -> dict[str, Any]:
+    from . import sounds as snd
+
+    exe = sound_helper()
+    wav = ctx.path("audio.wav")
+    cmd = [str(exe), str(wav), "--window", str(snd.HELPER_WINDOW_S), "--overlap", str(snd.HELPER_OVERLAP)]
+    cmd += ["--min", str(snd.HELPER_MIN)]
+    rows: list[dict[str, Any]] = []
+    dur = max(1.0, ctx.vod.duration_s)
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+        assert proc.stdout is not None
+        for n, line in enumerate(proc.stdout, start=1):
+            r = json.loads(line)
+            rows.append(r)
+            if n % 600 == 0:
+                ctx.progress(min(0.99, float(r["t"]) / dur), "sounds")
+        err = proc.stderr.read() if proc.stderr else ""
+        if proc.wait() != 0:
+            raise RuntimeError(f"ca-sound failed: {err.strip()[-500:]}")
+    series = snd.per_second(rows, dur)
+    np.save(ctx.path("sounds.npy"), series.astype(np.float16))
+    evs = snd.events(rows)
+    _write_json(
+        ctx.path("sounds.json"),
+        {
+            "classifier": snd.CLASSIFIER,
+            "hz": 1,
+            "kinds": list(snd.KIND_ORDER),
+            "thresholds": snd.THRESHOLD,
+            "events": evs,
+        },
+    )
+    counts = {k: sum(1 for e in evs if e["type"] == k) for k in snd.KIND_ORDER}
+    return {"windows": len(rows), **counts}
 
 
 def _contiguous_prefix(indices: set[int]) -> int:

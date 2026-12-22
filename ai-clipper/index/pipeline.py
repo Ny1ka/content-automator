@@ -38,6 +38,7 @@ STAGES: tuple[Stage, ...] = (
     ),
     Stage("silences", 1, s.stage_silences, outputs=("silences.json",)),
     Stage("loudness", 2, s.stage_loudness, deps=("audio",), outputs=("loudness_m.npy", "audio_events.json")),
+    Stage("sounds", 1, s.stage_sounds, deps=("audio",), optional=True, outputs=("sounds.json", "sounds.npy")),
     Stage("shots", 1, s.stage_shots, deps=("proxy",), params=("scdet_threshold",), outputs=("shots.json",)),
     Stage(
         "vision",
@@ -62,7 +63,7 @@ STAGES: tuple[Stage, ...] = (
         1,
         s.stage_context,
         deps=("transcript", "loudness"),
-        after=("vision", "layout", "twitch", "shots"),
+        after=("vision", "layout", "twitch", "shots", "sounds"),
         optional=True,
         params=("context_window_s", "ai_tiers"),
         outputs=("context/timeline.json", "context/segments.json"),

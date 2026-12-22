@@ -21,7 +21,7 @@ import numpy as np
 
 from index.view import IndexView
 
-from .find import DEFAULT_WEIGHTS, TWITCH_WEIGHTS, Candidate, find_candidates, per_second_signals
+from .find import Candidate, all_weights, find_candidates, per_second_signals
 
 # Clip type → style pack. None means the user's default preset; Phase 4's packs fill this in per type.
 PRESET_BY_TYPE: dict[str, str | None] = {
@@ -74,12 +74,16 @@ def evidence(
             if window[0] - 30 <= float(m["t"]) <= window[1]:
                 out.append({"icon": "flag", "label": f"Marker: {str(m.get('text') or 'marker')[:24]}"})
                 break
+    heard = _sound_badges(view, window)
+    out += heard
     events = view.audio_events
     spikes = sum(1 for e in events if window[0] <= float(e["start"]) < window[1])
     if spikes and view.duration > 0:
         usual = len(events) / view.duration
         here = spikes / max(1.0, window[1] - window[0])
-        if spikes == 1 and (usual == 0 or here / usual >= 1.5):
+        if heard:
+            pass  # a laugh or scream already says why it's loud
+        elif spikes == 1 and (usual == 0 or here / usual >= 1.5):
             out.append({"icon": "sfx", "label": "Loud reaction"})
         elif usual > 0 and here / usual >= 1.5:
             out.append({"icon": "sfx", "label": f"Loud reactions ×{here / usual:.1f}"})
@@ -94,13 +98,35 @@ def evidence(
     return out[:4]
 
 
+SOUND_BADGE = {
+    "laugh": ("laugh", "Laughing"),
+    "scream": ("sfx", "Screaming"),
+    "cheer": ("sfx", "Cheering"),
+    "gasp": ("sfx", "Gasp"),
+}
+
+
+def _sound_badges(view: IndexView, window: tuple[float, float]) -> list[dict[str, str]]:
+    """Laughs, screams, cheers and gasps heard in the window (ADR 0022), strongest kinds first."""
+    found: dict[str, list[dict[str, Any]]] = {}
+    for e in view.sound_events:
+        if window[0] <= float(e["start"]) < window[1]:
+            found.setdefault(str(e["type"]), []).append(e)
+    out: list[dict[str, str]] = []
+    for kind in sorted(found, key=lambda k: -max(float(e["peak"]) for e in found[k])):
+        icon, label = SOUND_BADGE.get(kind, ("sfx", kind.title()))
+        n = len(found[kind])
+        out.append({"icon": icon, "label": f"{label} ×{n}" if n > 1 else label})
+    return out[:2]
+
+
 def peak_second(sig: dict[str, Any], window: tuple[float, float]) -> float:
     a, b = int(window[0]), max(int(window[0]) + 1, int(np.ceil(window[1])))
-    w = {**DEFAULT_WEIGHTS, **TWITCH_WEIGHTS}
+    w = all_weights()
     total = sum(
         w.get(k, 0.0) * np.asarray(v, dtype=np.float64)[a:b]
         for k, v in sig.items()
-        if k in ("loud", "spike", "chat", "clips")
+        if k in ("loud", "spike", "chat", "clips", "laugh", "scream")
     )
     if isinstance(total, np.ndarray) and len(total) and float(total.max()) > 0:
         return float(a + int(total.argmax()))
@@ -211,6 +237,8 @@ def sources(view: IndexView) -> list[str]:
     out = ["loudness", "speech"]
     if view.audio_events:
         out.insert(0, "loud reactions")
+    if view.has("sounds.json"):
+        out.insert(0, "laughs and screams")
     if view.has("chat.json"):
         out.insert(0, "chat")
     if view.has("twitch.json") and view.read_json("twitch.json").get("clips"):

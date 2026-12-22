@@ -67,6 +67,20 @@ class IndexView:
         return cast(list[dict[str, Any]], self.read_json("audio_events.json")["events"])
 
     @cached_property
+    def sound_events(self) -> list[dict[str, Any]]:
+        """Laugh/scream/gasp/cheer events (ADR 0022); empty for indexes made before the sounds stage."""
+        if not self.has("sounds.json"):
+            return []
+        return cast(list[dict[str, Any]], self.read_json("sounds.json")["events"])
+
+    @cached_property
+    def sounds(self) -> npt.NDArray[np.float32] | None:
+        """[seconds, kinds] confidences (index.sounds.KIND_ORDER), or None without the sounds stage."""
+        if not self.has("sounds.npy"):
+            return None
+        return cast(npt.NDArray[np.float32], np.load(self.dir / "sounds.npy").astype(np.float32))
+
+    @cached_property
     def onsets(self) -> list[float]:
         return cast(list[float], self.read_json("audio_events.json")["onsets"])
 
