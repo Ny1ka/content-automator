@@ -343,6 +343,12 @@ class FakeTimeline:
     def GetMarkerByCustomData(self, custom_data: str) -> dict[int, dict[str, Any]]:  # noqa: N802
         return {k: dict(v) for k, v in self.markers.items() if v["customData"] == custom_data}
 
+    def DeleteMarkerByCustomData(self, custom_data: str) -> bool:  # noqa: N802
+        hit = [k for k, v in self.markers.items() if v["customData"] == custom_data]
+        for k in hit:
+            del self.markers[k]
+        return bool(hit)
+
     def DuplicateTimeline(self, name: str) -> FakeTimeline | None:  # noqa: N802
         """Copies items with new unique ids; item markers (customData) survive (ADR 0003)."""
         if any(t.name == name for t in self.project.timelines):

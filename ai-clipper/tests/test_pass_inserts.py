@@ -284,6 +284,30 @@ def test_resolve_places_inserts_and_disables_slot_placeholders(tmp_path: Path, s
         assert not any("not compiled to Resolve" in w for w in res.warnings)
 
 
+def test_polish_removing_a_slot_takes_its_marker(tmp_path: Path, synth_vod: Path) -> None:
+    """M6.5: a removed (or filled) slot's "Fill this slot" marker goes with it on the patched timeline."""
+    import json
+
+    from compile.patch import patch_resolve
+    from polish.ops import Remove, apply_ops
+
+    view = make_index(tmp_path, synth_vod)
+    ir = _ir_with_insert(tmp_path, view, "", slot=True)
+    _, app = _fake_project()
+    project = app.open_project(f"{SPIKE_PREFIX}-unit")
+    mp = tmp_path / "v1.map.json"
+    compile_resolve(ir, project, work_dir=tmp_path / "w", map_path=mp, encoder=lambda png, n, fps, out: out)  # pyright: ignore[reportUnknownLambdaType,reportUnknownArgumentType]
+    slot = ir.by_id("media_1")
+    new = apply_ops(ir, slot.record.span, [Remove(item="media_1")]).ir
+    patch_resolve(project, ir, new, work_dir=tmp_path / "w", old_map=json.loads(mp.read_text()),
+                  map_path=tmp_path / "v2.map.json", encoder=lambda png, n, fps, out: out)  # fmt: skip  # pyright: ignore[reportUnknownLambdaType,reportUnknownArgumentType]
+    old_tl, new_tl = project.timeline(ir.timeline.name), project.timeline(new.timeline.name)
+    assert old_tl is not None and new_tl is not None
+    assert any(m["customData"] == "slot|media_1" for m in old_tl.raw.markers.values())  # v1 keeps it
+    assert not any(m["customData"].startswith("slot|") for m in new_tl.raw.markers.values())
+    assert not new_tl.items("video", 3)
+
+
 def test_jobs_row_brief() -> None:
     from engine.panel_api import insert_brief
 

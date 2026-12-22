@@ -366,6 +366,10 @@ class Timeline:
     ) -> None:
         call(self.raw, "AddMarker", frame, color, name, note, duration, custom_data)
 
+    def delete_marker(self, custom_data: str) -> bool:
+        """Delete the timeline markers carrying `custom_data`. False when there were none (not an error)."""
+        return bool(call(self.raw, "DeleteMarkerByCustomData", custom_data, accept=anything))
+
     def duplicate(self, name: str) -> Timeline:
         return Timeline(call(self.raw, "DuplicateTimeline", name))
 

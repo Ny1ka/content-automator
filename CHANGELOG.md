@@ -21,6 +21,12 @@
   - **Undo:** revert to any version. Nothing is deleted, and the next polish builds on the version you
     reverted to.
   - **Command:** `engine polish request|versions|revert`.
+- Hand edits are safe (M6.5, ADR 0034). Before a polish patches a timeline, it checks whether you changed
+  it by hand.
+  - **Caption, insert, sound or music moved, trimmed or deleted:** those edits are kept as their own
+    version, and the polish goes on top.
+  - **Footage changed or something added:** the polish goes to a fresh timeline, and yours stays as it is.
+  - **Slot markers:** a removed or filled slot takes its "Fill this slot" marker with it.
 - Colour effects can cover part of an edit (black and white over a moment) in both FFmpeg and Resolve.
   FFmpeg renders apply voice gain.
 

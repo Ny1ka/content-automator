@@ -174,11 +174,14 @@ class PolishService:
             raise KeyError("that plan expired or was already applied: ask again")
         return pending
 
-    def save(self, pending: _Pending) -> tuple[EditIR, EditIR, Path]:
-        """Save the plan's IR as the next version and make it current. Returns (base, new, path)."""
+    def save(
+        self, pending: _Pending, *, ir: EditIR | None = None, base: EditIR | None = None
+    ) -> tuple[EditIR, EditIR, Path]:
+        """Save the plan's IR (or `ir`, the plan re-applied on a read-back version `base`) as the next
+        version and make it current. Returns (base, new, path)."""
         sel, plan = pending.sel, pending.plan
-        base = self.load(sel)
-        new = plan.applied.ir
+        base = base or self.load(sel)
+        new = ir or plan.applied.ir
         nxt = self.store.next_version(sel.job, sel.deliverable)
         if new.version != nxt:  # another version landed meanwhile: renumber, never overwrite
             from polish.edit import rebuild
@@ -190,13 +193,22 @@ class PolishService:
 
         note = "; ".join(f"{x.verb} {x.target}" for x in plan.lines)[:120]
         path = self.store.save(new, {
-            "request": pending.request, "note": note, "base": sel.version, "source": plan.source,
+            "request": pending.request, "note": note, "base": base.version, "source": plan.source,
             "ops": [o.model_dump() for o in plan.ops], "diff": diff(base, new).summary(),
             "range": [sel.span.start, sel.span.end],
         })  # fmt: skip
         self.store.set_current(sel.job, sel.deliverable, new.version)
         self._feedback(base, plan, pending.request)
         return base, new, path
+
+    def save_reconciled(self, base: EditIR, reconciled: EditIR, summary: str) -> Path:
+        """The user's hand edits read back from Resolve, as their own version (M6.5)."""
+        from edit_ir import diff
+
+        return self.store.save(reconciled, {
+            "request": "reconcile", "note": f"Read back your edits in Resolve: {summary}"[:120], "base": base.version,
+            "diff": diff(base, reconciled).summary(),
+        })  # fmt: skip
 
     def revert(self, job: str, deliverable: str, version: int) -> dict[str, Any]:
         self.store.set_current(job, deliverable, version)

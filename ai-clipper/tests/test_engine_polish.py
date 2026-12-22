@@ -87,11 +87,13 @@ def test_selection_from_resolve_in_out_and_markers(tmp_path: Path) -> None:
 
     def reader() -> dict[str, Any]:
         return {"state": "ok", "timeline": "short_ranking_v1", "in_out": (f(2.0), f(4.5)),
-                "markers": [{"in": f(6.0), "out": f(9.0), "note": "swap the meme"}]}  # fmt: skip
+                "markers": [{"in": f(6.0), "out": f(9.0), "note": "swap the meme"}],
+                "slots": [{"in": f(14.8), "out": f(16.4), "note": "Fill: Neymar", "id": "media_0002"}]}  # fmt: skip
 
     got = selection(svc, {}, reader)
     assert got["state"] == "ok" and got["range"]["in"] == f(2.0)
     assert got["reviews"] == [{"in": f(6.0), "out": f(9.0), "note": "swap the meme"}]
+    assert [s["id"] for s in got["slots"]] == ["media_0002"]  # slots are offered apart from review asks
 
     def other() -> dict[str, Any]:
         return {"state": "ok", "timeline": "Timeline 1", "in_out": None, "markers": []}

@@ -105,6 +105,10 @@ def patch_resolve(
     doomed = _find(dup, gone, old_map or {})
     if doomed:
         dup.delete_items(doomed)
+    for i in gone:  # a filled or removed slot takes its "Fill this slot" marker with it
+        it = next((x for x in old.items if x.id == i), None)
+        if it is not None and getattr(it, "slot", False):
+            dup.delete_marker(f"slot|{i}")
     res: ResolveBuildResult = compile_resolve(new, project, work_dir=work_dir, encoder=encoder, into=dup, only=come)
     if map_path is not None:
         d = diff(old, new)

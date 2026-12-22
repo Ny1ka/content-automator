@@ -38,17 +38,18 @@ def read_resolve_selection() -> dict[str, Any]:
     tl = proj.current_timeline() if proj else None
     if tl is None:
         return {"state": "no_timeline"}
-    markers = [
-        {
-            "in": int(f),
-            "out": int(f) + int(m.get("duration", 1)),
-            "note": str(m.get("note") or m.get("name") or "").strip(),
-        }
-        for f, m in sorted(tl.markers().items())
-        if int(m.get("duration", 1)) > 1 and str(m.get("note") or m.get("name") or "").strip()
-    ]
+    markers: list[dict[str, Any]] = []
+    slots: list[dict[str, Any]] = []
+    for f, m in sorted(tl.markers().items()):
+        note = str(m.get("note") or m.get("name") or "").strip()
+        span = {"in": int(f), "out": int(f) + max(1, int(m.get("duration", 1))), "note": note}
+        custom = str(m.get("customData") or "")
+        if custom.startswith("slot|"):  # our "Fill this slot" markers: offered as slots, not as review asks
+            slots.append({**span, "id": custom.split("|", 1)[1]})
+        elif int(m.get("duration", 1)) > 1 and note:
+            markers.append(span)
     return {"state": "ok", "project": proj.name if proj else None, "timeline": tl.name, "in_out": tl.mark_in_out(),
-            "markers": markers}  # fmt: skip
+            "markers": markers, "slots": slots}  # fmt: skip
 
 
 def _selection(svc: PolishService, p: dict[str, Any]) -> Selection:
@@ -92,7 +93,7 @@ def selection(svc: PolishService, p: dict[str, Any], reader: Any = read_resolve_
     for g in groups[1:] if first["source"] == "in_out" else groups:
         if g["source"] == "marker":
             reviews.append({"in": g["in"], "out": g["out"], "note": g["note"]})
-    return {"state": "ok", **sel, "reviews": reviews}
+    return {"state": "ok", **sel, "reviews": reviews, "slots": got.get("slots", [])}
 
 
 def apply_handler(svc: PolishService, settings: Settings) -> Any:
@@ -100,58 +101,108 @@ def apply_handler(svc: PolishService, settings: Settings) -> Any:
         from resolve_api.connect import running
 
         pending = svc.take(str(ctx.job.params["plan_id"]))
-        ctx.progress("polish:save", 0.05)
-        base, new, path = svc.save(pending)
-        out: dict[str, Any] = {"version": new.version, "timeline": new.timeline.name, "ir": str(path),
-                               "job": new.job, "deliverable": new.deliverable}  # fmt: skip
         renders = settings.folder("renders")
-        work = renders / new.job / ".work" / new.timeline.name
-        resolve_done = False
+        sel = pending.sel
+        work = renders / sel.job / ".work" / f"{sel.deliverable}_polish"
+        out: dict[str, Any] = {}
         if running():
-            ctx.progress("polish:resolve", 0.2)
+            ctx.progress("polish:resolve", 0.1)
             try:
-                out["resolve"] = _patch_in_resolve(base, new, path, work)
-                resolve_done = out["resolve"] is not None
-            except Exception as err:  # noqa: BLE001  # the version is saved; say what failed
-                log.warning("polish patch failed", extra={"error": str(err)})
-                out["resolve_error"] = str(err)
-        if not resolve_done:
+                got = apply_in_resolve(svc, pending, work)
+                if got is not None:
+                    out = got
+            except Exception as err:  # noqa: BLE001  # say what failed; the plan is saved below
+                log.warning("polish in Resolve failed", extra={"error": str(err)})
+                out = {"resolve_error": str(err)}
+        if "version" not in out:
+            _, new, path = svc.save(pending)
             from compile.ffmpeg import compile_ffmpeg
 
             ctx.progress("polish:render", 0.4)
             video = renders / new.job / f"{new.timeline.name}.mp4"
-            rr = compile_ffmpeg(new, video, work_dir=work)
-            out["video"] = str(rr.out)
-            out["render_s"] = rr.render_s
+            rr = compile_ffmpeg(new, video, work_dir=work / new.timeline.name)
+            out |= {"version": new.version, "timeline": new.timeline.name, "ir": str(path), "video": str(rr.out),
+                    "render_s": rr.render_s}  # fmt: skip
         ctx.progress("polish:done", 1.0)
-        out["versions"] = svc.store.history(new.job, new.deliverable)
+        out |= {"job": sel.job, "deliverable": sel.deliverable, "versions": svc.store.history(sel.job, sel.deliverable)}
         return out
 
     return run
 
 
-def _patch_in_resolve(base: Any, new: Any, path: Path, work: Path) -> dict[str, Any] | None:
-    """Patch the user's current project when the base version's timeline is in it."""
+def apply_in_resolve(svc: PolishService, pending: Any, work: Path, *, project: Any = None) -> dict[str, Any] | None:
+    """Apply in the user's current project when the base version's timeline is in it (None otherwise).
+
+    Drift first (M6.5): no hand edits → patch; trivial ones (a caption, insert or sound trimmed, moved or
+    deleted) → read them back as a version and re-apply the plan on it, then patch; anything else → the
+    polish goes to a fresh timeline and the hand-edited one is kept."""
+    from compile.drift import detect, observed_map, reconcile
     from compile.patch import patch_resolve
+    from compile.resolve import compile_resolve
+    from polish.ops import OpError, apply_ops
     from resolve_api import ResolveApp, try_connect
 
-    raw = try_connect()
-    if raw is None:
+    app: Any = None
+    if project is None:
+        raw = try_connect()
+        if raw is None:
+            return None
+        app = ResolveApp(raw)
+        proj = app.current_project()
+    else:
+        proj = project
+    base = svc.load(pending.sel)
+    tl = proj.timeline(base.timeline.name) if proj else None
+    if proj is None or tl is None:
         return None
-    app = ResolveApp(raw)
-    proj = app.current_project()
-    if proj is None or proj.timeline(base.timeline.name) is None:
-        return None
-    old_map_path = path.with_name(f"v{base.version}.map.json")
+    map_dir = svc.store.root / base.job / base.deliverable
+    old_map_path = map_dir / f"v{base.version}.map.json"
     old_map: dict[str, Any] = json.loads(old_map_path.read_text()) if old_map_path.exists() else {}
-    res = patch_resolve(
-        proj, base, new, work_dir=work, old_map=old_map, map_path=path.with_name(f"v{new.version}.map.json")
-    )
-    tl = proj.timeline(new.timeline.name)
-    if tl is not None:
-        proj.set_current(tl)
-    app.save_project()
-    return res.to_json()
+    drift = detect(tl, base, old_map) if old_map else None
+    out: dict[str, Any] = {"drift": drift.to_json() if drift else None}
+    rec = None
+    if drift is not None and drift.trivial:
+        try:
+            rec = reconcile(base, drift, version=svc.store.next_version(base.job, base.deliverable),
+                            timeline_name=base.timeline.name)  # fmt: skip
+        except ValueError:  # the hand edits don't read back into a valid edit (an overlap): keep them, go fresh
+            rec = None
+    if drift is not None and rec is not None:
+        rv = rec.version
+        svc.save_reconciled(base, rec, drift.summary())
+        (map_dir / f"v{rv}.map.json").write_text(json.dumps(observed_map(tl, rec, old_map, drift), indent=1))
+        try:
+            nxt = svc.store.next_version(base.job, base.deliverable)
+            again = apply_ops(rec, pending.sel.span, pending.plan.ops, svc.env(rec), version=nxt).ir
+        except OpError as err:
+            raise RuntimeError(f"your hand edits clash with this change ({err}); ask again on the new version") from err
+        b2, new, path = svc.save(pending, ir=again, base=rec)
+        res = patch_resolve(proj, rec, new, work_dir=work / new.timeline.name,
+                            old_map=observed_map(tl, rec, old_map, drift),
+                            map_path=path.with_name(f"v{new.version}.map.json"))  # fmt: skip
+        out |= {"reconciled": rv, "resolve": res.to_json()}
+    elif drift is not None and not drift.none:
+        b2, new, path = svc.save(pending)
+        fresh = compile_resolve(new, proj, work_dir=work / new.timeline.name, replace=True,
+                                map_path=path.with_name(f"v{new.version}.map.json"))  # fmt: skip
+        warning = (
+            f"You changed {base.timeline.name} by hand ({drift.summary()}) This polish is in a fresh timeline, "
+            f"{new.timeline.name}, without those hand edits; your edited timeline is kept."
+        )
+        out |= {"resolve": {"timeline": fresh.timeline, "mode": "fresh", "seconds": round(fresh.seconds, 2)},
+                "warning": warning}  # fmt: skip
+    else:
+        b2, new, path = svc.save(pending)
+        res = patch_resolve(proj, base, new, work_dir=work / new.timeline.name, old_map=old_map,
+                            map_path=path.with_name(f"v{new.version}.map.json"))  # fmt: skip
+        out["resolve"] = res.to_json()
+    del b2
+    made = proj.timeline(new.timeline.name)
+    if made is not None:
+        proj.set_current(made)
+    if app is not None:
+        app.save_project()
+    return out | {"version": new.version, "timeline": new.timeline.name, "ir": str(path)}
 
 
 def revert(svc: PolishService, p: dict[str, Any]) -> dict[str, Any]:

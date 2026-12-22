@@ -148,3 +148,29 @@ where it came from and what Claude already verified, so the human test is the la
   - Can you still find every setting you'd want? (Fine-tune, What it learned, All N measurements,
     More settings.)
   - Note anything you had to hunt for, and anything folded that you change often.
+
+## Phase 6 (CHECKPOINT 6): polish
+
+- [ ] Polish in Resolve, end to end: build a short, open it in Resolve and set In/Out over a moment.
+  - In the Polish tab, choose Read selection, then try:
+    - "no zoom here";
+    - "make the captions bigger";
+    - "black and white for this bit";
+    - "cut the pause".
+  - Each should make a new `_v{n}` timeline in about a second. The old timeline should be unchanged, and
+    nothing outside your range should move except for what a cut ripples.
+- [ ] Undo: revert to an earlier version in the version list. Resolve should switch to that timeline.
+  Polish again: the new version should build on the one you reverted to.
+- [ ] Hand edits (ADR 0034, and the ADR 0003 check):
+  - **Trivial:** trim a caption and drag a sound effect in Resolve, then polish something else. The trim
+    and the move should still be there in the new version.
+  - **Footage:** trim a V1 clip by hand, then polish. You should get a fresh timeline and a warning, and
+    your edited timeline should be unchanged.
+- [ ] Review markers: add two noted duration markers ("swap the meme", "too long"). Read selection
+  should list each one with its note.
+- [ ] Preset suggestions: shrink zooms three times on different shorts made with one preset. The Polish
+  tab should offer to make that preset's zooms smaller. It must not change the preset until you choose
+  Update.
+- [ ] Wording: ask for changes the way you'd naturally say them. Note any request it misread or refused
+  when it shouldn't have.
+
