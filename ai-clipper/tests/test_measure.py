@@ -373,7 +373,27 @@ def test_a_reused_effect_matches_at_every_event() -> None:
     clean = _speechy(20.0, 2)
     assert rp.repeated(clean, times)["share"] == 0.0
     silent = np.zeros(20 * rp.SR, dtype=np.float32)
-    assert rp.repeated(silent, times) == {"checked": 0, "share": 0.0, "times": [], "pairs": []}
+    assert rp.repeated(silent, times) == {"method": "pairs", "checked": 0, "share": 0.0, "times": [], "pairs": []}
+
+
+def test_many_events_line_up_a_quiet_effect_and_pool_across_references() -> None:
+    fx = _sample_sfx() * 0.12  # far under the "speech"
+    rng = np.random.default_rng(5)
+    sources: list[tuple[np.ndarray, list[float]]] = []
+    for k in range(3):  # three references, three zooms each, the same sample
+        x = _speechy(30.0, 10 + k)
+        ts = [4.0 + 8.0 * i for i in range(3)]
+        for t in ts:
+            i = int((t + rng.uniform(-0.03, 0.03)) * rp.SR)
+            x[i : i + len(fx)] += fx
+        sources.append((x, ts))
+    alone = rp.repeated(*sources[0])
+    assert alone["method"] == "pairs"
+    pooled = rp.repeated_across(sources)
+    assert all(r["method"] == "coherent" and r["pooled"] == 9 for r in pooled)
+    assert sum(len(r["times"]) for r in pooled) >= 7
+    clean = rp.repeated_across([(_speechy(30.0, 20 + k), [4.0, 12.0, 20.0]) for k in range(3)])
+    assert sum(len(r["times"]) for r in clean) == 0
 
 
 def test_nearest_asset_names_the_effect_used(tmp_path: Path) -> None:

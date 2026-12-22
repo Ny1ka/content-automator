@@ -119,10 +119,17 @@ reference re-measures in seconds.
 
 ## Limits
 
-- **A soft effect under speech is still missed.** The repeat test finds the pop at every zoom. The
-  whoosh, mixed under talking, matches its own sample at 0.08–0.10 NCC at two of three zooms (random
-  moments score the same) and 0.31 at the third. The classifier hears in-game clicks as effects, so
-  only zoom-aligned hits count.
+- **Effects far under the voice.** `eval/results/sfx_under_speech.md` mixes each builtin effect under
+  four minutes of real speech:
+  - Down to 12 dB under the voice, both effects are found at 60–100% of events, depending on how many
+    there are. At 18 dB under, it's 10–67%. Without the effect, nothing is found.
+  - From five events up, the match uses every event at once (leave-one-out, coherence-weighted;
+    `repeats.coherent`).
+  - Learn Style pools events across references, because a creator reuses one sample in every video.
+  - The whoosh on the truth renders above was missed because it sat about 22 dB under the voice: the
+    builtin whoosh was 18 dB quieter than the pop. It's now 13 dB louder (`passes/context.py`, recipe
+    v2), so new edits carry an audible whoosh. The classifier hears in-game clicks as effects, so only
+    zoom-aligned hits count.
 - **A jump cut away from a pause, on a still screen, is missed.** The pixel check needs the voice to
   pause there. A creator who cuts mid-word with no camera motion leaves nothing to see but the luma
   bump.
