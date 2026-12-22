@@ -16,30 +16,12 @@ Two things limit accuracy today, and neither is a style problem:
 2. **No audio events.** Laughs, shouts and screams are the strongest "something happened" signal in a
    stream, and the index doesn't detect them.
 
-## Found on this Mac: your own CapCut projects (not in the spec)
+## Not adopted: learning from Nyika's own past edits
 
-`~/Movies/CapCut/User Data/Projects/` holds 113 readable drafts. Each `draft_info.json` is plain JSON
-with tracks, segments, source and target ranges, scale/position, keyframes, text styles, animations,
-transitions, beats and audio. Counts across all drafts:
-
-| What | Count |
-|---|---|
-| Video cuts | 3,426 (median 1.6 s; p25 0.7 s, p75 3.6 s) |
-| Caption/text cards | 1,998 |
-| Zoomed segments (scale ≠ 1.0) | ~650, plus 172 keyframe groups |
-| Transitions | 297 |
-| Audio clips (SFX/music) | 773 |
-| Canvas | 47 at 16:9, 40 at 9:16, 18 square |
-| Source files > 1 h (stream VODs) | 66, and 774 of 1,080 source files are still on disk |
-
-This is the most accurate style reference there is, because it holds the **exact** parameters
-rather than ones estimated from pixels. It is also the labelled data M3.5 lacked: every clip records
-which seconds of which VOD you chose.
-
-**Proposal A (adopt in M4.2, no new dependency, model or network call):** add a *project-file*
-analyzer next to the pixel analyzers. It reads CapCut drafts, and later Resolve timelines and
-FCPXML/OTIO, from a folder the user picks. It fills `style.json` from exact values, and exports the
-VOD→clip picks as labels for tuning Detect Clips.
+The check found Nyika's CapCut projects on this Mac (113 drafts, readable JSON). Using them as a style
+source or as clip-picking labels was considered and **rejected by Nyika (2026-12-21)**. The tool must
+not be based on past content. The style comes only from the reference videos the user gives a preset,
+and it adapts to whatever is given. Nothing here reads those projects.
 
 ## Proposals that need Nyika's approval (new model, dependency or download)
 
