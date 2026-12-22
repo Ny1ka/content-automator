@@ -184,6 +184,8 @@ describe('twitch', () => {
     const st = fakeState();
     mountTwitch(st);
     const connect = await screen.findByRole('button', { name: 'Connect Twitch' });
+    expect(screen.queryByLabelText('Client ID')).not.toBeInTheDocument(); // asked for only once you connect
+    await userEvent.click(connect);
     expect(connect).toBeDisabled();
     await userEvent.type(await screen.findByLabelText('Client ID'), 'abcdefghij0123456789abcdefghij');
     await userEvent.click(connect);

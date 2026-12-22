@@ -3,7 +3,7 @@ import type { Job, PresetDetail } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { plainError } from '../app/format';
 import { LEARN_STAGES } from '../jobs/mapJob';
-import { Badge, Banner, Button, Progress, SettingsSection, Stages, type Stage } from '../ui';
+import { Badge, Banner, Button, Disclosure, Progress, SettingsSection, type Stage, Stages } from '../ui';
 import { shortDate } from './format';
 import { insertRules, learnedRows, type LearnedRow } from './learned';
 
@@ -124,6 +124,7 @@ function Learned({ p, act }: { p: PresetDetail; act: Act }) {
         {`Learned from ${l.references} of ${p.references.length} reference${p.references.length === 1 ? '' : 's'}, ${shortDate(l.learned)}.`}
         {skipped > 0 ? ` ${skipped} ${skipped === 1 ? 'wasn’t' : 'weren’t'} measured.` : ''}
       </p>
+      <Disclosure title="What it learned" hint={rules.length ? 'What stays the same, what varies, and the inserted media' : 'What stays the same and what varies'}>
       <SettingsSection title={l.references < 2 ? 'Learned values' : 'Always the same'} hint={l.references < 2 ? 'Add more references to see what stays the same.' : 'What every reference does: the preset holds these tightly.'}>
         {always.map((r) => (
           <ValueRow key={r.path} r={r} />
@@ -154,6 +155,7 @@ function Learned({ p, act }: { p: PresetDetail; act: Act }) {
           </ul>
         </SettingsSection>
       ) : null}
+      </Disclosure>
       {p.report ? (
         <div className="ca-row">
           <Button size="sm" icon="image" onClick={() => void act('open the style report', () => client.call('presets.openReport', { slug: p.slug }))}>

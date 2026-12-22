@@ -90,15 +90,18 @@ A Workflow Integration plugin inside Resolve (React + TypeScript), built from th
 |---|---|---|
 | ![Jobs tab](docs/images/panel-jobs-360.png) | ![Clips tab](docs/images/panel-clips-360.png) | ![Segments view](docs/images/panel-segments-360.png) |
 
-| Settings | First run |
-|---|---|
-| ![Settings](docs/images/panel-settings-360.png) | ![First run](docs/images/panel-firstrun-model-360.png) |
+| Presets (learned styles) | Settings | First run |
+|---|---|---|
+| ![Presets tab](docs/images/panel-presets-360.png) | ![Settings](docs/images/panel-settings-360.png) | ![First run](docs/images/panel-firstrun-model-360.png) |
 
-**Coming next** (mockups from the design system, not built yet):
+Main actions come first and finer settings are folded away ("Fine-tune", "More settings"); see
+[`design/proposals/SimplerPanel.md`](design/proposals/SimplerPanel.md).
 
-| Presets (learned styles) | Polish (chat edits on a range) |
-|---|---|
-| ![Presets mockup](docs/images/mockup-Presets.png) | ![Polish mockup](docs/images/mockup-Polish.png) |
+**Coming next** (a mockup from the design system, not built yet):
+
+| Polish (chat edits on a range) |
+|---|
+| ![Polish mockup](docs/images/mockup-Polish.png) |
 
 Proposal mockups for screens the design system didn't cover are in
 [`design/proposals/mockups/`](design/proposals/mockups/).

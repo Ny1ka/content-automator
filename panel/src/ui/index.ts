@@ -27,3 +27,4 @@ export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { Timecode, type TimecodeProps } from './Timecode';
 export { Toggle, type ToggleProps } from './Toggle';
 export { VersionList, type Version, type VersionListProps } from './VersionList';
+export { Disclosure, type DisclosureProps } from './Disclosure';

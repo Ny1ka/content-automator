@@ -2,17 +2,40 @@ import type { JobRowProps, JobStatus, Stage } from '../ui';
 import type { Job } from '../api/types';
 import { basename, fmtClock, fmtEta, plainError } from '../app/format';
 
+/** The index's ten engine stages, in four steps a person can follow. */
 const INDEX_STAGES: [string, string][] = [
-  ['proxy', 'Proxy'],
-  ['audio', 'Audio'],
-  ['transcript', 'Transcript'],
-  ['silences', 'Silences'],
-  ['loudness', 'Loudness'],
-  ['shots', 'Shots'],
-  ['vision', 'Vision'],
-  ['layout', 'Layout'],
-  ['context', 'Context'],
+  ['prepare', 'Prepare'],
+  ['listen', 'Listen'],
+  ['watch', 'Watch'],
+  ['understand', 'Understand'],
 ];
+const INDEX_GROUP: Record<string, string> = {
+  proxy: 'prepare',
+  audio: 'prepare',
+  transcript: 'listen',
+  silences: 'listen',
+  loudness: 'listen',
+  sounds: 'listen',
+  shots: 'watch',
+  vision: 'watch',
+  layout: 'watch',
+  twitch: 'understand',
+  context: 'understand',
+};
+/** What the index is doing right now, in words (the progress line under the four steps). */
+const INDEX_DETAIL: Record<string, string> = {
+  proxy: 'Making a small copy',
+  audio: 'Reading the audio',
+  transcript: 'Transcribing',
+  silences: 'Finding pauses',
+  loudness: 'Measuring loudness',
+  sounds: 'Hearing laughs and screams',
+  shots: 'Finding cuts',
+  vision: 'Looking at frames',
+  layout: 'Finding the facecam',
+  twitch: 'Reading chat',
+  context: 'Working out what happens when',
+};
 const BUILD_STAGES: [string, string][] = [
   ['plan', 'Plan'],
   ['timeline', 'Timeline'],
@@ -47,6 +70,7 @@ function stagesFor(job: Job): [string, string][] | null {
 /** compile/resolve.py reports bins, import, captions, timeline, V4 captions… : all of that is "Timeline". */
 function stageKey(job: Job): string | null {
   const s = job.stage?.split(':')[1] ?? null;
+  if (job.kind === 'index' && s !== null) return INDEX_GROUP[s] ?? s;
   if (job.kind !== 'build' || s === null) return s;
   if (s === 'plan' || s === 'render') return s;
   return 'timeline';
@@ -82,7 +106,8 @@ export function mapJob(job: Job, now = Date.now(), paused = false): Omit<JobRowP
   const held = paused && job.state === 'running';
   const status: JobStatus = held ? 'paused' : job.state === 'cancelled' ? 'failed' : job.state;
   let stages: Stage[] | undefined;
-  if (defs) {
+  // Steps only while a job runs, or where it stopped; queued and finished jobs stay one line (JobRow).
+  if (defs && (job.state === 'running' || job.state === 'failed')) {
     stages = defs.map(([, name], i) => {
       if (job.state === 'done') return { name, status: 'done' };
       if (i < curIdx) return { name, status: 'done' };
@@ -90,7 +115,8 @@ export function mapJob(job: Job, now = Date.now(), paused = false): Omit<JobRowP
       return { name, status: 'pending' };
     });
   }
-  const stageName = curIdx >= 0 ? defs?.[curIdx]?.[1] : undefined;
+  const raw = job.stage?.split(':')[1] ?? '';
+  const stageName = job.kind === 'index' && INDEX_DETAIL[raw] ? INDEX_DETAIL[raw] : curIdx >= 0 ? defs?.[curIdx]?.[1] : undefined;
   const base = { title: jobTitle(job), status, stages };
   switch (job.state) {
     case 'queued':

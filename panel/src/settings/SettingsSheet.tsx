@@ -5,7 +5,7 @@ import { useDaemon, useRpc } from '../app/daemon';
 import { fmtBytes, plainError } from '../app/format';
 import { MediaSection } from './MediaSection';
 import { TwitchSection } from './TwitchSection';
-import { Badge, Banner, Button, SegmentedControl, SettingRow, SettingsSection, Toggle } from '../ui';
+import { Badge, Banner, Button, Disclosure, SegmentedControl, SettingRow, SettingsSection, Toggle } from '../ui';
 
 const MODES = [
   { value: 'background', label: 'Background' },
@@ -27,33 +27,39 @@ export interface SettingsSheetProps {
 export function SettingsSheet({ settings, onSettings, onShowJobs }: SettingsSheetProps) {
   return (
     <>
-      <AiModels settings={settings} onSettings={onSettings} onShowJobs={onShowJobs} />
-      <SettingsSection title="Resources">
-        <SegmentedControl label="Resource mode" options={MODES} value={settings.resource_mode} onChange={(v) => onSettings({ resource_mode: v as Settings['resource_mode'] })} />
-        <p className="caption ca-muted" style={{ margin: 0 }}>
-          {MODE_HINT[settings.resource_mode]}
-        </p>
+      <SettingsSection title="Folders">
+        <FolderField id="f-vods" label="VODs" hint="Where OBS saves your recordings" value={settings.folders.vods} onChange={(p) => onSettings({ folders: { vods: p } })} />
+        <FolderField id="f-out" label="Renders" value={settings.folders.renders} onChange={(p) => onSettings({ folders: { renders: p } })} />
+        <FolderField id="f-lib" label="Media library" hint="Memes, reactions, images and sounds for your edits" value={settings.folders.library} onChange={(p) => onSettings({ folders: { library: p } })} />
+      </SettingsSection>
+      <SettingsSection title="While you’re live">
         <SettingRow
           label="Pause while I’m live"
           hint="Pauses jobs while OBS is streaming or recording"
           control={<Toggle checked={settings.pause_while_live} onChange={(v) => onSettings({ pause_while_live: v })} />}
         />
       </SettingsSection>
-      <SettingsSection title="Folders">
-        <FolderField id="f-vods" label="VODs" hint="Where OBS saves your recordings" value={settings.folders.vods} onChange={(p) => onSettings({ folders: { vods: p } })} />
-        <FolderField id="f-lib" label="Media library" value={settings.folders.library} onChange={(p) => onSettings({ folders: { library: p } })} />
-        <FolderField id="f-out" label="Renders" value={settings.folders.renders} onChange={(p) => onSettings({ folders: { renders: p } })} />
-        <FolderField id="f-styles" label="Presets" hint="Your presets, one folder each" value={settings.folders.styles} onChange={(p) => onSettings({ folders: { styles: p } })} />
-      </SettingsSection>
-      <TwitchSection />
       <MediaSection settings={settings} onSettings={onSettings} onShowJobs={onShowJobs} />
-      <SettingsSection title="Cloud key">
-        <Banner tone="neutral" icon="info" compact>
-          Never required. Everything works on this Mac without a key.
-        </Banner>
-        <SettingRow label="Use a cloud model" hint="Coming in a later version. Off." control={<Toggle checked={false} disabled />} />
-      </SettingsSection>
-      <StorageSection />
+      <TwitchSection />
+      <Disclosure title="More settings" hint="AI models, speed, presets folder, cloud key and storage">
+        <AiModels settings={settings} onSettings={onSettings} onShowJobs={onShowJobs} />
+        <SettingsSection title="Speed">
+          <SegmentedControl label="Resource mode" options={MODES} value={settings.resource_mode} onChange={(v) => onSettings({ resource_mode: v as Settings['resource_mode'] })} />
+          <p className="caption ca-muted" style={{ margin: 0 }}>
+            {MODE_HINT[settings.resource_mode]}
+          </p>
+        </SettingsSection>
+        <SettingsSection title="Presets folder">
+          <FolderField id="f-styles" label="Presets" hint="Your presets, one folder each" value={settings.folders.styles} onChange={(p) => onSettings({ folders: { styles: p } })} />
+        </SettingsSection>
+        <SettingsSection title="Cloud key">
+          <Banner tone="neutral" icon="info" compact>
+            Never required. Everything works on this Mac without a key.
+          </Banner>
+          <SettingRow label="Use a cloud model" hint="Coming in a later version. Off." control={<Toggle checked={false} disabled />} />
+        </SettingsSection>
+        <StorageSection />
+      </Disclosure>
     </>
   );
 }

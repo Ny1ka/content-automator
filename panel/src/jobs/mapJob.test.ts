@@ -7,21 +7,24 @@ describe('mapJob', () => {
     expect(m.title).toBe('Index · 2026-12-18 stream.mp4');
     expect(m.status).toBe('running');
     expect(m.progress).toBe(64);
-    expect(m.stage).toBe('Shots');
+    expect(m.stage).toBe('Finding cuts');
     expect(m.eta).toBe('6 min left');
-    expect(m.stages?.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done', 'done', 'active', 'pending', 'pending', 'pending']);
+    expect(m.stages?.map((s) => `${s.name}:${s.status}`)).toEqual(['Prepare:done', 'Listen:done', 'Watch:active', 'Understand:pending']);
   });
 
   it('says what failed in plain words, and marks the failed stage', () => {
     const m = mapJob(job({ id: 'b', state: 'failed', stage: 'index:audio', error: 'RuntimeError: ffmpeg could not read the file\nTraceback…' }));
     expect(m.meta).toBe('ffmpeg could not read the file');
-    expect(m.stages?.[1]).toEqual({ name: 'Audio', status: 'failed' });
+    expect(m.stages?.[0]).toEqual({ name: 'Prepare', status: 'failed' });
   });
 
   it('labels the model download and finished jobs', () => {
     expect(mapJob(job({ id: 'c', kind: 'tier2.install', params: {}, state: 'running', stage: 'tier2:model', progress: 0.5 })).stages?.map((s) => s.status)).toEqual(['done', 'done', 'active']);
     const now = 1_797_700_000 * 1000;
-    expect(mapJob(job({ id: 'd', state: 'done' }), now).meta).toMatch(/^Finished /);
+    const done = mapJob(job({ id: 'd', state: 'done' }), now);
+    expect(done.meta).toMatch(/^Finished /);
+    expect(done.stages).toBeUndefined(); // finished and queued jobs are one line
+    expect(mapJob(job({ id: 'q', state: 'queued' })).stages).toBeUndefined();
     expect(mapJob(job({ id: 'e', state: 'queued', cancel_requested: true })).meta).toBe('Cancelling');
   });
 

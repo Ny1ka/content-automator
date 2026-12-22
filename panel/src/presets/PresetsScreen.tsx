@@ -13,6 +13,7 @@ import {
   PresetCard,
   SegmentedControl,
   SettingRow,
+  Disclosure,
   SettingsSection,
   Slider,
   type SliderProps,
@@ -322,37 +323,16 @@ function PresetDetailCard({
         <Banner tone="neutral" icon="lock" compact action={<DuplicateButton p={p} act={act} onChanged={onChanged} primary />}>
           Built-in presets can’t be changed. Duplicate it to make your own.
         </Banner>
-      ) : (
-        <NameField value={p.name} onCommit={rename} />
-      )}
+      ) : null}
+
+      <References p={p} ro={ro} act={act} onChange={async (d) => { setP(d); await onChanged(); }} />
+      {ro ? null : <LearnStyle p={p} act={act} onLearned={learned} />}
 
       <fieldset className="ca-presets__values" disabled={ro} aria-label="Values">
-      <SettingsSection title="Zooms">
+      <SettingsSection title="What it does">
         <SettingRow label="Zoom on reactions" control={<Toggle checked={s.zoom.enabled} disabled={ro} onChange={(v) => set('zoom', { enabled: v })} />} />
-        {s.zoom.enabled ? (
-          <>
-            <SliderRow label="Zoom" min={1.05} max={2} step={0.05} value={s.zoom.scale} format={(v) => `${v.toFixed(2)}×`} onChange={ro ? undefined : (v) => set('zoom', { scale: round(v, 2) })} />
-            <SliderRow label="Most zooms per minute" min={1} max={20} step={1} value={s.zoom.max_per_min} onChange={ro ? undefined : (v) => set('zoom', { max_per_min: v })} />
-            <SettingRow label="Motion" control={<SegmentedControl label="Zoom motion" value={s.zoom.style} onChange={ro ? undefined : (v) => set('zoom', { style: v as 'smooth' | 'punch' })} options={[{ value: 'smooth', label: 'Smooth' }, { value: 'punch', label: 'Punch' }]} />} />
-          </>
-        ) : null}
-      </SettingsSection>
-
-      <SettingsSection title="Captions">
         <SettingRow label="Captions" control={<Toggle checked={s.captions.enabled} disabled={ro} onChange={(v) => set('captions', { enabled: v })} />} />
-        {s.captions.enabled ? (
-          <>
-            <SliderRow label="Words per card" min={1} max={8} step={1} value={s.captions.words_per_card} onChange={ro ? undefined : (v) => set('captions', { words_per_card: v })} />
-            <SliderRow label="Height on screen" min={0.1} max={0.9} step={0.02} value={s.captions.position_y} format={(v) => `${Math.round(v * 100)}% down`} onChange={ro ? undefined : (v) => set('captions', { position_y: round(v, 2) })} />
-            <SettingRow label="All caps" control={<Toggle checked={s.captions.uppercase} disabled={ro} onChange={(v) => set('captions', { uppercase: v })} />} />
-            <SettingRow label="Pop in" control={<Toggle checked={s.captions.animation === 'pop'} disabled={ro} onChange={(v) => set('captions', { animation: v ? 'pop' : 'none' })} />} />
-          </>
-        ) : null}
-      </SettingsSection>
-
-      <SettingsSection title="Pacing and sound">
-        <SliderRow label="Longest pause kept" min={0.2} max={3} step={0.1} value={s.pacing.max_dead_air_s} format={(v) => `${v.toFixed(1)} s`} onChange={ro ? undefined : (v) => set('pacing', { max_dead_air_s: round(v, 1) })} />
-        <SettingRow label="Between parts" control={<SegmentedControl label="Transition between parts" value={s.transitions?.kind ?? 'cut'} onChange={ro ? undefined : (v) => set('transitions', { kind: v as 'cut', duration_s: v === 'cut' ? 0 : (s.transitions?.duration_s || 0.25) })} options={TRANSITIONS} />} />
+        <SettingRow label="Sound effects" control={<Toggle checked={s.sfx.enabled} disabled={ro} onChange={(v) => set('sfx', { enabled: v })} />} />
         {s.inserts ? (
           <SettingRow
             label="Media inserts"
@@ -360,15 +340,37 @@ function PresetDetailCard({
             control={<Toggle checked={s.inserts.enabled} disabled={ro} onChange={(v) => set('inserts', { enabled: v })} />}
           />
         ) : null}
-        <SettingRow label="Sound effects" control={<Toggle checked={s.sfx.enabled} disabled={ro} onChange={(v) => set('sfx', { enabled: v })} />} />
         {s.music ? <SettingRow label="Music bed" hint="From your library’s music folder" control={<Toggle checked={s.music.enabled} disabled={ro} onChange={(v) => set('music', { enabled: v })} />} /> : null}
-        <SliderRow label="Loudness" min={-23} max={-9} step={1} value={s.audio.loudness_lufs} format={(v) => `${v} LUFS`} onChange={ro ? undefined : (v) => set('audio', { loudness_lufs: v })} />
       </SettingsSection>
 
+      <Disclosure title="Fine-tune" hint="Name, zoom size, caption look, pauses and loudness">
+        {ro ? null : <NameField value={p.name} onCommit={rename} />}
+        {s.zoom.enabled ? (
+          <SettingsSection title="Zooms">
+          <>
+            <SliderRow label="Zoom" min={1.05} max={2} step={0.05} value={s.zoom.scale} format={(v) => `${v.toFixed(2)}×`} onChange={ro ? undefined : (v) => set('zoom', { scale: round(v, 2) })} />
+            <SliderRow label="Most zooms per minute" min={1} max={20} step={1} value={s.zoom.max_per_min} onChange={ro ? undefined : (v) => set('zoom', { max_per_min: v })} />
+            <SettingRow label="Motion" control={<SegmentedControl label="Zoom motion" value={s.zoom.style} onChange={ro ? undefined : (v) => set('zoom', { style: v as 'smooth' | 'punch' })} options={[{ value: 'smooth', label: 'Smooth' }, { value: 'punch', label: 'Punch' }]} />} />
+          </>
+          </SettingsSection>
+        ) : null}
+        {s.captions.enabled ? (
+          <SettingsSection title="Captions">
+          <>
+            <SliderRow label="Words per card" min={1} max={8} step={1} value={s.captions.words_per_card} onChange={ro ? undefined : (v) => set('captions', { words_per_card: v })} />
+            <SliderRow label="Height on screen" min={0.1} max={0.9} step={0.02} value={s.captions.position_y} format={(v) => `${Math.round(v * 100)}% down`} onChange={ro ? undefined : (v) => set('captions', { position_y: round(v, 2) })} />
+            <SettingRow label="All caps" control={<Toggle checked={s.captions.uppercase} disabled={ro} onChange={(v) => set('captions', { uppercase: v })} />} />
+            <SettingRow label="Pop in" control={<Toggle checked={s.captions.animation === 'pop'} disabled={ro} onChange={(v) => set('captions', { animation: v ? 'pop' : 'none' })} />} />
+          </>
+          </SettingsSection>
+        ) : null}
+        <SettingsSection title="Pacing and sound">
+          <SliderRow label="Longest pause kept" min={0.2} max={3} step={0.1} value={s.pacing.max_dead_air_s} format={(v) => `${v.toFixed(1)} s`} onChange={ro ? undefined : (v) => set('pacing', { max_dead_air_s: round(v, 1) })} />
+          <SettingRow label="Between parts" control={<SegmentedControl label="Transition between parts" value={s.transitions?.kind ?? 'cut'} onChange={ro ? undefined : (v) => set('transitions', { kind: v as 'cut', duration_s: v === 'cut' ? 0 : (s.transitions?.duration_s || 0.25) })} options={TRANSITIONS} />} />
+          <SliderRow label="Loudness" min={-23} max={-9} step={1} value={s.audio.loudness_lufs} format={(v) => `${v} LUFS`} onChange={ro ? undefined : (v) => set('audio', { loudness_lufs: v })} />
+        </SettingsSection>
+      </Disclosure>
       </fieldset>
-
-      <References p={p} ro={ro} act={act} onChange={async (d) => { setP(d); await onChanged(); }} />
-      {ro ? null : <LearnStyle p={p} act={act} onLearned={learned} />}
 
       <div className="ca-row ca-presets__actions">
         {isDefault || p.aspect === '16:9' ? null : (

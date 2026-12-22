@@ -14,6 +14,7 @@ export function TwitchSection({ pollMs = POLL_MS }: { pollMs?: number }) {
   const [clientId, setClientId] = useState('');
   const [code, setCode] = useState<TwitchStart | null>(null);
   const [error, setError] = useState<string>();
+  const [setup, setSetup] = useState(false); // the Client ID field shows once you start connecting
 
   async function run(fn: () => Promise<unknown>) {
     setError(undefined);
@@ -81,7 +82,7 @@ export function TwitchSection({ pollMs = POLL_MS }: { pollMs?: number }) {
   } else {
     body = (
       <>
-        {s && !s.client_id_set ? (
+        {s && !s.client_id_set && setup ? (
           <Field
             id="twitch-client"
             label="Client ID"
@@ -94,7 +95,11 @@ export function TwitchSection({ pollMs = POLL_MS }: { pollMs?: number }) {
           label="Not connected"
           hint="Clip detection works without Twitch, with fewer signals"
           control={
-            <Button size="sm" disabled={!s || (!s.client_id_set && !clientId.trim())} onClick={start}>
+            <Button
+              size="sm"
+              disabled={!s || (setup && !s.client_id_set && !clientId.trim())}
+              onClick={() => (s && !s.client_id_set && !setup ? setSetup(true) : void start())}
+            >
               Connect Twitch
             </Button>
           }

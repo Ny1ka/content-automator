@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as UI from '.';
 import {
+  Disclosure,
   Badge,
   Banner,
   Button,
@@ -341,5 +343,21 @@ describe('quality', () => {
   it('StyleScore shows the number in display type', () => {
     render(<StyleScore score={92} />);
     expect(screen.getByText('92')).toHaveClass('display');
+  });
+});
+
+describe('Disclosure', () => {
+  it('starts closed, names itself, and opens', async () => {
+    render(
+      <Disclosure title="Fine-tune" hint="Zoom size, caption size">
+        <p>inside</p>
+      </Disclosure>,
+    );
+    const summary = screen.getByText('Fine-tune').closest('summary')!;
+    const details = summary.parentElement as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(screen.getByText('Zoom size, caption size')).toBeInTheDocument();
+    await userEvent.click(summary); // keyboard opening is native <details>, checked in the e2e run
+    expect(details.open).toBe(true);
   });
 });

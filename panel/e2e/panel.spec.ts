@@ -78,8 +78,15 @@ for (const width of WIDTHS) {
       await withDaemon(page, fakeState());
       await page.goto('/');
       await page.getByRole('button', { name: 'Settings' }).click();
-      await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
+      await expect(page.getByText('Library: 23 files')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeHidden(); // folded under More settings
       await expect(page).toHaveScreenshot(`settings-${width}.png`, { fullPage: true });
+      await noOverflow(page);
+      await page.locator('summary', { hasText: 'More settings' }).focus();
+      await page.keyboard.press('Enter'); // native <details>: opens from the keyboard
+      await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
+      await expect(page).toHaveScreenshot(`settings-more-${width}.png`, { fullPage: true });
+      await axe(page, 'settings, more');
       await noOverflow(page);
     });
 
@@ -130,8 +137,16 @@ for (const width of WIDTHS) {
       await expect(page.getByRole('region', { name: 'Funny short preset' })).toBeVisible();
       await expect(page.getByText('reel_0412.mp4')).toBeVisible();
       await expect(page.getByRole('region', { name: 'Learn style' })).toBeVisible();
+      await expect(page.getByRole('slider', { name: 'Zoom', exact: true })).toBeHidden(); // folded under Fine-tune
       await expect(page).toHaveScreenshot(`presets-${width}.png`, { fullPage: true });
       await axe(page, 'presets');
+      await noOverflow(page);
+      await page.getByText('Fine-tune', { exact: true }).click();
+      await page.getByText('What it learned', { exact: true }).click();
+      await page.getByText('All 4 measurements', { exact: true }).click();
+      await expect(page.getByRole('slider', { name: 'Zoom', exact: true })).toBeVisible();
+      await expect(page).toHaveScreenshot(`presets-open-${width}.png`, { fullPage: true });
+      await axe(page, 'presets, all open');
       await noOverflow(page);
       await page.getByRole('button', { name: 'New preset' }).click();
       await page.getByRole('button', { name: /^Vertical short/ }).click();
@@ -177,6 +192,7 @@ test('twitch connect and new-job Twitch fields match their baselines', async ({ 
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
   const twitch = page.getByRole('region', { name: 'Twitch' }).or(page.locator('section', { hasText: 'Reads chat replays' })).first();
+  await page.getByRole('button', { name: 'Connect Twitch' }).click();
   await page.getByLabel('Client ID').fill('abcdefghij0123456789abcdefghij');
   await page.getByRole('button', { name: 'Connect Twitch' }).click();
   await expect(page.getByText('WDJB-MJHT')).toBeVisible();
@@ -212,6 +228,7 @@ test('every screen passes axe (WCAG 2.1 AA)', async ({ page }) => {
   await expect(page.getByText('RANKING STREAMERS.mp4', { exact: true })).toBeVisible();
   await axe(page, 'new job');
   await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByText('More settings', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
   await axe(page, 'settings');
   await page.getByRole('button', { name: 'Clear 665 MB' }).click();
