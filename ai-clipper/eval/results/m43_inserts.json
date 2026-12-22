@@ -1,0 +1,727 @@
+[
+ {
+  "video": "c0_shorts_9x16_v1_inserts.mp4",
+  "aspect": "9:16",
+  "seconds": 146.4,
+  "found": 5,
+  "of": 5,
+  "false": 0,
+  "false_found": [],
+  "kind_right": 5,
+  "placement_right": 5,
+  "sfx_right": 4,
+  "rows": [
+   {
+    "truth": {
+     "start": 10.6,
+     "end": 11.8,
+     "kind": "text_card",
+     "placement": "full",
+     "sfx": "whoosh"
+    },
+    "found": {
+     "start": 10.6,
+     "end": 11.8,
+     "duration": 1.2,
+     "region": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "motion": 0.0,
+     "away": 71.2,
+     "kind": "text_card",
+     "placement": "full",
+     "line": "i think in my opinion i've seen more nick than her obviously but",
+     "triggers": [
+      "line"
+     ],
+     "keyframe": "inserts/0.jpg",
+     "features": {
+      "motion": 0.0,
+      "lines": [
+       {
+        "text": "3 HOURS",
+        "y": 0.45,
+        "h": 0.097
+       },
+       {
+        "text": "LATER",
+        "y": 0.55,
+        "h": 0.087
+       }
+      ],
+      "flat": 0.9,
+      "labels": {}
+     },
+     "sfx": null
+    }
+   },
+   {
+    "truth": {
+     "start": 20.5,
+     "end": 22.5,
+     "kind": "photo",
+     "placement": "band",
+     "sfx": null
+    },
+    "found": {
+     "start": 20.533,
+     "end": 22.533,
+     "duration": 2.0,
+     "region": [
+      0.0,
+      0.377,
+      1.0,
+      1.0
+     ],
+     "motion": 0.01,
+     "away": 80.1,
+     "kind": "photo",
+     "placement": "band",
+     "line": "i'm gonna lie i'm gonna take a nap let me",
+     "triggers": [
+      "reaction"
+     ],
+     "keyframe": "inserts/1.jpg",
+     "features": {
+      "motion": 0.01,
+      "lines": [],
+      "flat": 0.08,
+      "labels": {
+       "sign": 0.31
+      }
+     },
+     "sfx": null
+    }
+   },
+   {
+    "truth": {
+     "start": 25.8,
+     "end": 27.3,
+     "kind": "screenshot",
+     "placement": "full",
+     "sfx": "whoosh"
+    },
+    "found": {
+     "start": 25.8,
+     "end": 27.333,
+     "duration": 1.533,
+     "region": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "motion": 0.02,
+     "away": 61.2,
+     "kind": "screenshot",
+     "placement": "full",
+     "line": "guy is",
+     "triggers": [
+      "pause"
+     ],
+     "keyframe": "inserts/2.jpg",
+     "features": {
+      "motion": 0.02,
+      "lines": [
+       {
+        "text": "et and Build button.",
+        "y": 0.05,
+        "h": 0.013
+       },
+       {
+        "text": "360 px, pasted timestamps",
+        "y": 0.1,
+        "h": 0.014
+       },
+       {
+        "text": "Content Automator",
+        "y": 0.15,
+        "h": 0.013
+       },
+       {
+        "text": "Jobs",
+        "y": 0.2,
+        "h": 0.013
+       },
+       {
+        "text": "Clips",
+        "y": 0.25,
+        "h": 0.013
+       },
+       {
+        "text": "Detected",
+        "y": 0.3,
+        "h": 0.011
+       },
+       {
+        "text": "Chapter lines",
+        "y": 0.35,
+        "h": 0.013
+       },
+       {
+        "text": "35:44 Drake reaction",
+        "y": 0.4,
+        "h": 0.013
+       },
+       {
+        "text": "next.",
+        "y": 0.45,
+        "h": 0.01
+       },
+       {
+        "text": "E Use timestamps",
+        "y": 0.5,
+        "h": 0.011
+       },
+       {
+        "text": "Tier list",
+        "y": 0.55,
+        "h": 0.013
+       },
+       {
+        "text": "Long-form",
+        "y": 0.6,
+        "h": 0.01
+       },
+       {
+        "text": "Long-form cuts breaks and setup, adds",
+        "y": 0.65,
+        "h": 0.01
+       },
+       {
+        "text": "Long-form",
+        "y": 0.7,
+        "h": 0.011
+       },
+       {
+        "text": "Duke vs Toast",
+        "y": 0.75,
+        "h": 0.013
+       },
+       {
+        "text": "Long-form",
+        "y": 0.8,
+        "h": 0.01
+       },
+       {
+        "text": "Long-form cuts breaks and setup, adds rare zooms and",
+        "y": 0.85,
+        "h": 0.013
+       }
+      ],
+      "flat": 0.81,
+      "labels": {}
+     },
+     "sfx": "whoosh"
+    }
+   },
+   {
+    "truth": {
+     "start": 31.0,
+     "end": 33.5,
+     "kind": "clip",
+     "placement": "band",
+     "sfx": null
+    },
+    "found": {
+     "start": 31.0,
+     "end": 33.533,
+     "duration": 2.533,
+     "region": [
+      0.0,
+      0.377,
+      1.0,
+      1.0
+     ],
+     "motion": 5.02,
+     "away": 65.9,
+     "kind": "clip",
+     "placement": "band",
+     "line": "it's like so funny this is high bro",
+     "triggers": [
+      "pause"
+     ],
+     "keyframe": "inserts/3.jpg",
+     "features": {
+      "motion": 5.02,
+      "lines": [],
+      "flat": 0.45,
+      "labels": {}
+     },
+     "sfx": null
+    }
+   },
+   {
+    "truth": {
+     "start": 44.0,
+     "end": 45.5,
+     "kind": "meme",
+     "placement": "full",
+     "sfx": "whoosh"
+    },
+    "found": {
+     "start": 44.0,
+     "end": 45.533,
+     "duration": 1.533,
+     "region": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "motion": 0.0,
+     "away": 78.9,
+     "kind": "meme",
+     "placement": "full",
+     "line": "my god bro los polos",
+     "triggers": [
+      "pause"
+     ],
+     "keyframe": "inserts/4.jpg",
+     "features": {
+      "motion": 0.0,
+      "lines": [
+       {
+        "text": "ITHE ROUND L",
+        "y": 0.1,
+        "h": 0.106
+       },
+       {
+        "text": "DIT'SAUSTRA",
+        "y": 0.9,
+        "h": 0.117
+       }
+      ],
+      "flat": 0.13,
+      "labels": {
+       "animal": 0.95,
+       "bird": 0.95,
+       "penguin": 0.95,
+       "sign": 0.39,
+       "structure": 0.36
+      }
+     },
+     "sfx": "whoosh"
+    }
+   }
+  ],
+  "rules": [
+   {
+    "trigger": "reaction",
+    "media": "photo",
+    "share": 1.0,
+    "count": 1
+   },
+   {
+    "trigger": "pause",
+    "media": "screenshot",
+    "share": 0.33,
+    "count": 1
+   },
+   {
+    "trigger": "pause",
+    "media": "clip",
+    "share": 0.33,
+    "count": 1
+   },
+   {
+    "trigger": "pause",
+    "media": "meme",
+    "share": 0.33,
+    "count": 1
+   },
+   {
+    "trigger": "line",
+    "media": "text_card",
+    "share": 1.0,
+    "count": 1
+   }
+  ],
+  "layout": {
+   "layout": "facecam_top",
+   "split": 0.381
+  },
+  "cuts": [
+   8.833
+  ],
+  "zoom_ins": 3,
+  "insert_sfx": {
+   "share": 0.4,
+   "asset": "whoosh",
+   "asset_score": 0.538
+  }
+ },
+ {
+  "video": "c0_shorts_1x1_v1_inserts.mp4",
+  "aspect": "1:1",
+  "seconds": 130.3,
+  "found": 5,
+  "of": 5,
+  "false": 0,
+  "false_found": [],
+  "kind_right": 5,
+  "placement_right": 5,
+  "sfx_right": 2,
+  "rows": [
+   {
+    "truth": {
+     "start": 10.6,
+     "end": 12.1,
+     "kind": "meme",
+     "placement": "full",
+     "sfx": "whoosh"
+    },
+    "found": {
+     "start": 10.6,
+     "end": 12.133,
+     "duration": 1.533,
+     "region": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "motion": 0.0,
+     "away": 76.1,
+     "kind": "meme",
+     "placement": "full",
+     "line": "i think in my opinion i've seen more nick than her obviously but",
+     "triggers": [
+      "line"
+     ],
+     "keyframe": "inserts/0.jpg",
+     "features": {
+      "motion": 0.0,
+      "lines": [
+       {
+        "text": "WHEN THE ROUND LOADS",
+        "y": 0.1,
+        "h": 0.108
+       },
+       {
+        "text": "AND IT'S AUSTRALIA",
+        "y": 0.9,
+        "h": 0.11
+       }
+      ],
+      "flat": 0.17,
+      "labels": {
+       "animal": 0.92,
+       "bird": 0.92,
+       "penguin": 0.91,
+       "sign": 0.41,
+       "structure": 0.41
+      }
+     },
+     "sfx": null
+    }
+   },
+   {
+    "truth": {
+     "start": 21.0,
+     "end": 23.0,
+     "kind": "photo",
+     "placement": "full",
+     "sfx": null
+    },
+    "found": {
+     "start": 21.0,
+     "end": 23.0,
+     "duration": 2.0,
+     "region": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "motion": 0.0,
+     "away": 79.7,
+     "kind": "photo",
+     "placement": "full",
+     "line": "lie i'm gonna take a nap let me know",
+     "triggers": [
+      "reaction"
+     ],
+     "keyframe": "inserts/1.jpg",
+     "features": {
+      "motion": 0.0,
+      "lines": [],
+      "flat": 0.08,
+      "labels": {}
+     },
+     "sfx": null
+    }
+   },
+   {
+    "truth": {
+     "start": 27.0,
+     "end": 29.5,
+     "kind": "clip",
+     "placement": "full",
+     "sfx": "whoosh"
+    },
+    "found": {
+     "start": 27.0,
+     "end": 29.533,
+     "duration": 2.533,
+     "region": [
+      0.0,
+      0.0,
+      1.0,
+      1.0
+     ],
+     "motion": 4.68,
+     "away": 66.0,
+     "kind": "clip",
+     "placement": "full",
+     "line": "guy is like",
+     "triggers": [
+      "line"
+     ],
+     "keyframe": "inserts/2.jpg",
+     "features": {
+      "motion": 4.68,
+      "lines": [],
+      "flat": 0.47,
+      "labels": {
+       "outdoor": 0.77,
+       "sky": 0.77,
+       "storm": 0.77,
+       "lightning": 0.77
+      }
+     },
+     "sfx": null
+    }
+   },
+   {
+    "truth": {
+     "start": 33.0,
+     "end": 34.2,
+     "kind": "text_card",
+     "placement": "box",
+     "sfx": null
+    },
+    "found": {
+     "start": 33.0,
+     "end": 34.2,
+     "duration": 1.2,
+     "region": [
+      0.156,
+      0.328,
+      0.906,
+      0.812
+     ],
+     "motion": 0.02,
+     "away": 82.7,
+     "kind": "text_card",
+     "placement": "box",
+     "line": "is high bro this is like oh it's it's near",
+     "triggers": [
+      "line"
+     ],
+     "keyframe": "inserts/3.jpg",
+     "features": {
+      "motion": 0.02,
+      "lines": [
+       {
+        "text": "3 HOURS",
+        "y": 0.25,
+        "h": 0.15
+       },
+       {
+        "text": "LATER",
+        "y": 0.45,
+        "h": 0.138
+       }
+      ],
+      "flat": 0.83,
+      "labels": {}
+     },
+     "sfx": null
+    }
+   },
+   {
+    "truth": {
+     "start": 44.0,
+     "end": 45.6,
+     "kind": "screenshot",
+     "placement": "full",
+     "sfx": "whoosh"
+    },
+    "found": {
+     "start": 44.0,
+     "end": 45.6,
+     "duration": 1.6,
+     "region": [
+      0.156,
+      0.016,
+      1.0,
+      1.0
+     ],
+     "motion": 0.0,
+     "away": 67.4,
+     "kind": "screenshot",
+     "placement": "full",
+     "line": "my god bro Los Polos",
+     "triggers": [
+      "names",
+      "pause"
+     ],
+     "keyframe": "inserts/4.jpg",
+     "features": {
+      "motion": 0.0,
+      "lines": [
+       {
+        "text": "s a View switch: Clips (Detect Clips review) or Segments (long-form). Segments lists where each long video",
+        "y": 0.05,
+        "h": 0.013
+       },
+       {
+        "text": "360 px, pasted timestamps",
+        "y": 0.1,
+        "h": 0.014
+       },
+       {
+        "text": "Content Automator",
+        "y": 0.15,
+        "h": 0.013
+       },
+       {
+        "text": "Clips",
+        "y": 0.2,
+        "h": 0.013
+       },
+       {
+        "text": "Change VOD",
+        "y": 0.25,
+        "h": 0.013
+       },
+       {
+        "text": "Detected",
+        "y": 0.3,
+        "h": 0.011
+       },
+       {
+        "text": "Chapter lines",
+        "y": 0.35,
+        "h": 0.013
+       },
+       {
+        "text": "Show jobs",
+        "y": 0.4,
+        "h": 0.011
+       },
+       {
+        "text": "One per line, like *1:02:15 Ranked games\". Each runs to the",
+        "y": 0.45,
+        "h": 0.012
+       },
+       {
+        "text": "D Build",
+        "y": 0.5,
+        "h": 0.013
+       },
+       {
+        "text": "\u2022 Reacting",
+        "y": 0.55,
+        "h": 0.011
+       },
+       {
+        "text": "v Building",
+        "y": 0.6,
+        "h": 0.013
+       },
+       {
+        "text": "\u2022 Reacting",
+        "y": 0.65,
+        "h": 0.011
+       },
+       {
+        "text": "\u2022 Build",
+        "y": 0.7,
+        "h": 0.011
+       },
+       {
+        "text": "Duke vs Toast",
+        "y": 0.75,
+        "h": 0.012
+       },
+       {
+        "text": "\u2022 Build",
+        "y": 0.8,
+        "h": 0.011
+       },
+       {
+        "text": "\u2022 Reacting",
+        "y": 0.85,
+        "h": 0.013
+       },
+       {
+        "text": "D Build",
+        "y": 0.9,
+        "h": 0.013
+       }
+      ],
+      "flat": 0.8,
+      "labels": {}
+     },
+     "sfx": null
+    }
+   }
+  ],
+  "rules": [
+   {
+    "trigger": "names",
+    "media": "screenshot",
+    "share": 1.0,
+    "count": 1
+   },
+   {
+    "trigger": "reaction",
+    "media": "photo",
+    "share": 1.0,
+    "count": 1
+   },
+   {
+    "trigger": "pause",
+    "media": "screenshot",
+    "share": 1.0,
+    "count": 1
+   },
+   {
+    "trigger": "line",
+    "media": "meme",
+    "share": 0.33,
+    "count": 1
+   },
+   {
+    "trigger": "line",
+    "media": "clip",
+    "share": 0.33,
+    "count": 1
+   },
+   {
+    "trigger": "line",
+    "media": "text_card",
+    "share": 0.33,
+    "count": 1
+   }
+  ],
+  "layout": {
+   "layout": "pip",
+   "split": null
+  },
+  "cuts": [
+   8.833
+  ],
+  "zoom_ins": 3,
+  "insert_sfx": {
+   "share": 0.0,
+   "asset": null,
+   "asset_score": null
+  }
+ }
+]

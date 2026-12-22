@@ -11,6 +11,7 @@ true seam at 0.38 scored 2.63 against a median row of 0.12, and a picture-in-pic
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Sequence
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
@@ -30,8 +31,15 @@ SPLIT_SEARCH = 0.2  # how far below the face's bottom edge to look
 ROWS = 4  # rows averaged on each side
 
 
-def gray_frames(proxy: Path, duration_s: float, n: int = SAMPLES, width: int = SAMPLE_W) -> npt.NDArray[np.float32]:
-    """[n, h, w] grayscale samples spread over the video (decoded once, at a low rate)."""
+def gray_frames(
+    proxy: Path,
+    duration_s: float,
+    n: int = SAMPLES,
+    width: int = SAMPLE_W,
+    exclude: Sequence[tuple[float, float]] = (),
+) -> npt.NDArray[np.float32]:
+    """[n, h, w] grayscale samples spread over the video (decoded once, at a low rate). Samples inside
+    `exclude` spans (s) are NaN, so no frame-to-frame change is taken across them."""
     rate = max(n / max(duration_s, 0.1), 0.05)
     cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-i", str(proxy)]
     cmd += ["-vf", f"fps={rate:.4f},scale={width}:-2", "-pix_fmt", "gray", "-f", "rawvideo", "-"]
@@ -43,14 +51,22 @@ def gray_frames(proxy: Path, duration_s: float, n: int = SAMPLES, width: int = S
     h = round(h0 * width / w0 / 2) * 2
     frames = np.frombuffer(raw, dtype=np.uint8)
     count = len(frames) // (width * h)
-    return frames[: count * width * h].reshape(count, h, width).astype(np.float32)
+    out = frames[: count * width * h].reshape(count, h, width).astype(np.float32)
+    for k in range(count):
+        if any(a - 0.2 <= k / rate <= b + 0.2 for a, b in exclude):
+            out[k] = np.nan
+    return out
 
 
 def find_split(frames: npt.NDArray[np.float32], face_bottom: float | None) -> float | None:
     """The seam's height as a fraction from the top, or None for a single-picture layout."""
     if len(frames) < 3 or face_bottom is None:
         return None
-    act = np.abs(np.diff(frames, axis=0)).mean(axis=(0, 2)) + 0.05  # per-row average change
+    diffs = np.abs(np.diff(frames, axis=0))
+    pairs = diffs[~np.isnan(diffs).any(axis=(1, 2))]  # changes between neighbouring samples both kept
+    if len(pairs) < 2:
+        return None
+    act = pairs.mean(axis=(0, 2)) + 0.05  # per-row average change
     h = len(act)
     score = np.zeros(h)
     for r in range(ROWS, h - ROWS):
@@ -65,11 +81,16 @@ def find_split(frames: npt.NDArray[np.float32], face_bottom: float | None) -> fl
     return round(i / h, 3)
 
 
-def measure_layout(view: IndexView) -> dict[str, Any]:
+def measure_layout(view: IndexView, exclude: Sequence[tuple[float, float]] = ()) -> dict[str, Any]:
+    """`exclude`: spans (s) of inserted media, left out of the faces and the split."""
     w, h = int(view.manifest["vod"]["width"]), int(view.manifest["vod"]["height"])
-    faces = _faces(view)
+    faces = _faces(view, exclude)
     bottom = faces.get("bottom") if faces.get("top_share", 0) >= 0.8 else None
-    split = find_split(gray_frames(view.dir / "proxy.mp4", view.duration), bottom) if view.has("proxy.mp4") else None
+    split = (
+        find_split(gray_frames(view.dir / "proxy.mp4", view.duration, exclude=exclude), bottom)
+        if view.has("proxy.mp4")
+        else None
+    )
     ratio = w / h
     aspect = min(("9:16", 9 / 16), ("1:1", 1.0), ("4:5", 0.8), ("16:9", 16 / 9), key=lambda a: abs(a[1] - ratio))[0]
     layout = "full"
@@ -86,6 +107,7 @@ def measure_layout(view: IndexView) -> dict[str, Any]:
         "split": split,
         "layout": layout,
         "faces": faces,
+        "excluded": [[round(a, 3), round(b, 3)] for a, b in exclude],
     }
 
 
@@ -162,8 +184,8 @@ def _inside(a: tuple[float, float, float, float], b: tuple[float, float, float, 
     return a[0] >= b[0] - eps and a[1] >= b[1] - eps and a[2] <= b[2] + eps and a[3] <= b[3] + eps
 
 
-def _faces(view: IndexView) -> dict[str, Any]:
-    rows = [r for r in view.vision_rows if "faces" in r]
+def _faces(view: IndexView, exclude: Sequence[tuple[float, float]] = ()) -> dict[str, Any]:
+    rows = [r for r in view.vision_rows if "faces" in r and not any(a <= r["t"] <= b for a, b in exclude)]
     if not rows:
         return {}
     with_face = [r for r in rows if r["faces"]]

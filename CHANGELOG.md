@@ -20,6 +20,17 @@
   On two shorts with a known edit it finds every zoom at the right scale, every cut, whether captions
   pop in, the effect reused at each zoom, the right font and size, and colours within a few levels. A
   soft whoosh mixed under talking is still missed.
+- Inserted media in references (M4.3, ADR 0024). Measuring finds the memes, screenshots, photos, clips
+  and text cards a creator cuts in, with:
+  - where each sits (full frame, a band or a box)
+  - what was said just before it
+  - the effect it starts on
+
+  It turns these into "this kind of line gets this kind of media" rules for the preset. On two shorts
+  with five known inserts each, it found all ten with none false, and labelled every one right. Inserts
+  no longer throw off the layout, cut and zoom readings.
+- Creator presets: a preset learns from up to 50 references (was 10), so many clips of one creator can
+  make one preset. Measuring now notes which values all the references agree on: the creator's signature.
 - Captions with the pop animation now pop in on the render (they were drawn static).
 - Finished renders land on the preset's loudness target (they were about 0.9 LU loud), never past
   −1 dBTP.

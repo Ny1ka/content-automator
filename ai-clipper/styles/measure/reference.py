@@ -65,9 +65,12 @@ def index_reference(video: Path, work: Path, *, progress: Progress | None = None
     )
     view = IndexView(out)
     if not view.has("layout_ref.json"):
+        from .inserts import insert_spans
         from .layout import measure_layout
 
-        (view.dir / "layout_ref.json").write_text(json.dumps(measure_layout(view)))
+        # inserted media isn't the creator's layout (a screenshot full of faces moves "the face")
+        spans = insert_spans(view.dir / "proxy.mp4")
+        (view.dir / "layout_ref.json").write_text(json.dumps(measure_layout(view, exclude=spans)))
     if not view.has("motion.jsonl"):
         from .layout import bands
 

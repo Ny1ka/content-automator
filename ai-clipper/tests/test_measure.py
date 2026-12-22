@@ -233,7 +233,7 @@ def measurement(**over: Any) -> dict[str, Any]:
         "audio": {"lufs": -13.3, "music": {"share": 0.0}},
     }
     for k, v in over.items():
-        m[k] = {**m[k], **v}
+        m[k] = {**m.get(k, {}), **v}
     return m
 
 

@@ -46,7 +46,7 @@ def test_create_copies_base_and_loads_for_builds(store: PresetStore) -> None:
     }  # fmt: skip
     pack, folder = load_pack("funny_short", store.user_dir)
     assert folder == store.user_dir / "funny_short"
-    assert pack.schema_version == "1.1"
+    assert pack.schema_version == "1.2"
     assert pack.captions == load_pack("shorts_1x1")[0].captions
     assert (folder / "style.md").exists() and (folder / "feedback.jsonl").exists()
     assert json.loads((folder / "refs.json").read_text())["base"] == "shorts_1x1"

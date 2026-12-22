@@ -21,16 +21,18 @@ from . import audio as au
 from . import captions as cap
 from . import color as col
 from . import cuts as cu
+from . import inserts as im
 from . import motion as mo
 from . import repeats as rp
 from . import verify as vf
 from .layout import bands, face_bands, facecam_band
 from .reference import frames, index_reference, read_motion
 
-MEASURE_VERSION = 2  # 2: pixel jump cuts, pop from pixels, repeated effects
+MEASURE_VERSION = 3  # 2: pixel jump cuts, pop from pixels, repeated effects. 3: inserts
 MIN_GAP_SHARE = 0.5  # the pack's minimum gap between zooms, as a share of the shortest gaps seen
 SFX_ON_ZOOM = 0.3  # share of zooms with a recognized effect within TRIGGER_S that turns effects on
 TRIGGER_S = 0.5  # a zoom "lands on" something within this of its start
+INSERTS_ON_PER_MIN = 0.5  # references with at least this many inserts a minute (median) turn inserts on
 
 Progress = Callable[[str, float], None]
 
@@ -57,6 +59,13 @@ def measure_view(view: IndexView) -> dict[str, Any]:
     )
     found = vf.check(proxy, mo.all_band_events(motion, cuts, fps), bs, fps)
     zooms = vf.merge([*found, *vf.punches(proxy, motion, bs, fps, cuts)], fps)
+    # inserted media is measured on its own: its edges aren't the creator's cuts and what moves inside it
+    # isn't their zooms (zooms come first so that a punch in and out isn't taken for an insert)
+    media = im.measure_inserts(view, [(e.start, e.end) for _, e in zooms], [b for b in bs if len(b) == 2])
+    spans = [(float(i["start"]), float(i["end"])) for i in media["items"]]
+    pad = 2.5 / fps
+    zooms = [(b, e) for b, e in zooms if not any(a - pad <= e.start <= z + pad for a, z in spans)]
+    cuts = [c for c in cuts if not any(a - pad <= c <= z + pad for a, z in spans)]
     # a zoom's frames change a lot, so a cut detector may flag them: they're not cuts
     cuts = [c for c in cuts if not any(e.start - 1.5 / fps <= c <= e.end + 1.5 / fps for _, e in zooms)]
     zoom = mo.summarize([e for _, e in zooms], view.duration)
@@ -66,6 +75,11 @@ def measure_view(view: IndexView) -> dict[str, Any]:
     sound = au.measure_audio(view, cuts, fps)
     ins = [e for _, e in zooms if e.kind == "in"]
     sound["sfx"]["repeated"] = repeated_effects(view, [e.start for e in ins])
+    media_fx = repeated_effects(view, [float(i["start"]) for i in media["items"]])
+    hit = set(media_fx.get("times") or [])
+    for i in media["items"]:
+        i["sfx"] = media_fx.get("asset") if round(float(i["start"]), 3) in hit else None
+    media["sfx"] = media_fx
     return {
         "version": MEASURE_VERSION,
         "layout": lay,
@@ -76,6 +90,7 @@ def measure_view(view: IndexView) -> dict[str, Any]:
         "captions": cap.measure_captions(view, int(lay["width"]), int(lay["height"])),
         "audio": sound,
         "color": col.measure_color(fr),
+        "inserts": media,
     }
 
 
@@ -183,9 +198,12 @@ NUMERIC = (
     "audio.lufs", "audio.true_peak_db", "audio.music.share", "audio.music.under_voice_db", "audio.sfx.per_min",
     "audio.beats.on_beat", "audio.beats.chance",
     "color.brightness", "color.contrast", "color.saturation",
+    "inserts.per_min", "inserts.duration_s.p25", "inserts.duration_s.p75",
 )  # fmt: skip
-CHOICES = ("audio.sfx.repeated.asset", "layout.aspect", "layout.layout", "captions.font", "captions.fill",
-           "captions.stroke_color", "captions.emphasis_fill", "pacing.transitions.kind")  # fmt: skip
+CHOICES = (
+    "audio.sfx.repeated.asset", "inserts.placement", "inserts.sfx.asset", "layout.aspect", "layout.layout",
+    "captions.font", "captions.fill", "captions.stroke_color", "captions.emphasis_fill", "pacing.transitions.kind",
+)  # fmt: skip
 
 
 def aggregate(ms: Sequence[dict[str, Any]]) -> dict[str, Any]:
@@ -200,6 +218,12 @@ def aggregate(ms: Sequence[dict[str, Any]]) -> dict[str, Any]:
         if vals:
             out[path] = max(set(vals), key=vals.count)
     out["captions.present"] = sum(1 for m in ms if _get(m, "captions.present")) >= max(1, len(ms) / 2)
+    # inserts pool across references: the rules count every insert seen
+    pooled: list[dict[str, Any]] = []
+    for m in ms:
+        items: list[dict[str, Any]] = _get(m, "inserts.items") or []
+        pooled += [{k: i.get(k) for k in ("kind", "triggers", "duration", "placement", "sfx")} for i in items]
+    out["inserts.items"] = pooled
     return out
 
 
@@ -310,4 +334,18 @@ def style_patch(agg: dict[str, Any], height_px: int) -> dict[str, Any]:
         patch["transitions"] = {"kind": kind, "duration_s": 0.0 if kind == "cut" else 0.25}
         if (tp := med("pacing.transitions.per_min")) is not None:
             patch["transitions"]["per_min"] = round(tp, 2)
+    if (ipm := med("inserts.per_min")) is not None:
+        items: list[dict[str, Any]] = agg.get("inserts.items") or []
+        ins: dict[str, Any] = {"enabled": ipm >= INSERTS_ON_PER_MIN, "per_min": round(ipm, 2)}
+        if items:
+            ins["rules"] = im.rules(items)
+            lo, hi = med("inserts.duration_s.p25"), med("inserts.duration_s.p75")
+            if lo is not None and hi is not None:
+                ins["min_s"], ins["max_s"] = round(max(0.3, lo), 2), round(max(lo + 0.1, hi), 2)
+            if isinstance(pl := agg.get("inserts.placement"), str):
+                ins["placement"] = pl
+            with_fx = sum(1 for i in items if i.get("sfx")) / len(items)
+            if with_fx >= SFX_ON_ZOOM and isinstance(fx := agg.get("inserts.sfx.asset"), str):
+                ins["sfx"] = fx
+        patch["inserts"] = ins
     return patch

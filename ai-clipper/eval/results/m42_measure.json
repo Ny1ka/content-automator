@@ -2,7 +2,7 @@
   {
     "render": "c0_shorts_9x16_v1.mp4",
     "preset": "shorts_9x16",
-    "seconds": 18.4,
+    "seconds": 120.0,
     "truth": {
       "zoom_in_s": [
         4.033,
@@ -289,10 +289,22 @@
         "measured": 0.0,
         "preset": 0.0,
         "same": true
+      },
+      {
+        "field": "inserts.enabled",
+        "measured": false,
+        "preset": false,
+        "same": true
+      },
+      {
+        "field": "inserts.per_min",
+        "measured": 0.0,
+        "preset": 0.0,
+        "same": true
       }
     ],
     "measurements": {
-      "version": 2,
+      "version": 3,
       "layout": {
         "width": 1080,
         "height": 1920,
@@ -308,7 +320,8 @@
           "height": 0.106,
           "top_share": 1.0,
           "bottom": 0.302
-        }
+        },
+        "excluded": []
       },
       "pacing": {
         "count": 1,
@@ -500,13 +513,30 @@
         "brightness": 88.9,
         "contrast": 150.0,
         "saturation": 12.7
+      },
+      "inserts": {
+        "available": true,
+        "count": 0,
+        "per_min": 0.0,
+        "duration_s": {
+          "p25": null,
+          "median": null,
+          "p75": null
+        },
+        "kinds": {},
+        "placement": null,
+        "rules": [],
+        "items": [],
+        "sfx": {
+          "share": null
+        }
       }
     }
   },
   {
     "render": "c0_shorts_1x1_v1.mp4",
     "preset": "shorts_1x1",
-    "seconds": 35.8,
+    "seconds": 126.6,
     "truth": {
       "zoom_in_s": [
         4.1,
@@ -786,10 +816,22 @@
         "measured": 0.0,
         "preset": 0.0,
         "same": true
+      },
+      {
+        "field": "inserts.enabled",
+        "measured": false,
+        "preset": false,
+        "same": true
+      },
+      {
+        "field": "inserts.per_min",
+        "measured": 0.0,
+        "preset": 0.0,
+        "same": true
       }
     ],
     "measurements": {
-      "version": 2,
+      "version": 3,
       "layout": {
         "width": 1080,
         "height": 1080,
@@ -805,7 +847,8 @@
           "height": 0.061,
           "top_share": 1.0,
           "bottom": 0.199
-        }
+        },
+        "excluded": []
       },
       "pacing": {
         "count": 1,
@@ -1021,6 +1064,23 @@
         "brightness": 89.0,
         "contrast": 169.0,
         "saturation": 11.4
+      },
+      "inserts": {
+        "available": true,
+        "count": 0,
+        "per_min": 0.0,
+        "duration_s": {
+          "p25": null,
+          "median": null,
+          "p75": null
+        },
+        "kinds": {},
+        "placement": null,
+        "rules": [],
+        "items": [],
+        "sfx": {
+          "share": null
+        }
       }
     }
   }

@@ -22,7 +22,7 @@ from urllib.parse import urlparse
 
 from pydantic import ValidationError
 
-from .pack import BUILTIN_DIR, SLUG_RE, StylePack, builtin_slugs
+from .pack import BUILTIN_DIR, SLUG_RE, STYLE_SCHEMA_VERSION, StylePack, builtin_slugs
 
 MAX_REFS = 10  # §7.3: Learn Style takes 1–10 references
 MAX_ZIP_BYTES = 512 * 1024 * 1024  # unpacked total; assets are SFX, music beds, LUTs, fonts
@@ -178,7 +178,7 @@ class PresetStore:
         tmp = Path(tempfile.mkdtemp(dir=self.user_dir, prefix=f".new_{slug}_"))
         try:
             data = json.loads((src / "style.json").read_text())
-            data.update(slug=slug, name=name, schema_version="1.1")
+            data.update(slug=slug, name=name, schema_version=STYLE_SCHEMA_VERSION)
             data["provenance"] = {}
             StylePack.model_validate(data)
             (tmp / "style.json").write_text(json.dumps(data, indent=2) + "\n")

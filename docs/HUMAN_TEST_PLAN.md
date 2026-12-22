@@ -71,6 +71,11 @@ where it came from and what Claude already verified, so the human test is the la
 - [ ] Sound events: on a VOD you know well, Detect clips and check the "Laughing ×N" / "Screaming"
   badges against what happens. The precision numbers in `ai-clipper/eval/results/sounds_ranking.md`
   are Claude's judgement from transcripts, not yours.
+- [ ] Inserts: measure 2–3 shorts that cut in memes, screenshots or clips (`engine measure <files…>`).
+  Check that the inserts found match what you see (start, end, kind, full screen or part of it). Look at
+  the keyframes in the index's `inserts/` folder and at the line before each.
+- [ ] Creator preset: add 10+ clips of one creator to a preset and measure them. The values the summary
+  marks as the creator's signature should be what you'd say they always do.
 - [ ] Caption pop: build a Vertical short and watch a few caption cards appear: they should grow in
   quickly (about a tenth of a second), in the FFmpeg render and in Resolve.
 - [ ] Measuring references: download 2–3 shorts in a style you'd like to copy (any creator's; links are
@@ -82,4 +87,8 @@ where it came from and what Claude already verified, so the human test is the la
   about 2% low for smooth zooms); both jump cuts; caption pop-in told apart; the pop effect found at every
   zoom and named; fonts, sizes and colours right; both renders at −14 LUFS. Not verified: references
   from the wild, a whoosh mixed under speech (missed).
+- *Claude verified (M4.3):* inserts on the same two shorts with five synthetic inserts each
+  (`ai-clipper/eval/results/m43_inserts.md`): 10/10 found, 0 false, kind and placement right for all,
+  and layout, cuts and zooms unchanged by them. Not verified: real inserts (slides, fades, borders), the
+  VLM labels (Tier 2 off), and a creator preset from many real clips.
 

@@ -2,11 +2,11 @@
 
 ## c0_shorts_9x16_v1.mp4 (shorts_9x16)
 
-Indexed and measured in 18.4 s (a cached index skips straight to measuring).
+Indexed and measured in 120.0 s (a cached index skips straight to measuring).
 
 - Zoom-ins: 3/3 found, 0 false; scale 1.192 (true [1.2]).
 - Cuts: 1/1 found, 0 false.
-- Pack fields equal to the preset: 21/34.
+- Pack fields equal to the preset: 23/36.
 
 | Field | Measured | Preset |
 |---|---|---|
@@ -26,11 +26,11 @@ Indexed and measured in 18.4 s (a cached index skips straight to measuring).
 
 ## c0_shorts_1x1_v1.mp4 (shorts_1x1)
 
-Indexed and measured in 35.8 s (a cached index skips straight to measuring).
+Indexed and measured in 126.6 s (a cached index skips straight to measuring).
 
 - Zoom-ins: 3/3 found, 0 false; scale 1.252 (true [1.25]).
 - Cuts: 1/1 found, 0 false.
-- Pack fields equal to the preset: 28/34.
+- Pack fields equal to the preset: 30/36.
 
 | Field | Measured | Preset |
 |---|---|---|

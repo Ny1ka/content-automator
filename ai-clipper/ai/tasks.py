@@ -225,3 +225,32 @@ SEGMENT_LABEL = Task(
     max_output_tokens=160,
     check=_segment_label_check,
 )
+
+
+INSERT_KINDS = ("text_card", "screenshot", "meme", "photo", "clip")
+InsertKind = Literal["text_card", "screenshot", "meme", "photo", "clip"]
+
+
+class InsertLabel(BaseModel):
+    kind: InsertKind
+    description: str = Field(default="", max_length=120)
+
+
+def _insert_label_fallback(inputs: Mapping[str, Any]) -> InsertLabel:
+    """Tier 0: motion, OCR lines, background and Vision labels (styles.measure.inserts.label_fallback)."""
+    from styles.measure.inserts import label_fallback
+
+    feats: dict[str, Any] = dict(inputs.get("features") or {})
+    labels: dict[str, float] = feats.get("labels") or {}
+    return InsertLabel(kind=label_fallback(feats), description=", ".join(list(labels)[:4]))  # pyright: ignore[reportArgumentType]
+
+
+INSERT_LABEL = Task(
+    name="insert_label",
+    prompt="insert_label_v1",
+    output=InsertLabel,
+    fallback=_insert_label_fallback,
+    tiers=("tier2", "tier3"),
+    needs_image=True,
+    max_output_tokens=120,
+)

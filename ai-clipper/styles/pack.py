@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-STYLE_SCHEMA_VERSION = "1.1"  # 1.1 (M4.1): transitions, description, provenance; 1.0 files still load
+STYLE_SCHEMA_VERSION = "1.2"  # 1.2 (M4.3): inserts. 1.1 (M4.1): transitions, description, provenance. Older load.
 BUILTIN_DIR = Path(__file__).resolve().parent / "builtin"
 
 
@@ -121,11 +121,36 @@ class TransitionSpec(_M):
     per_min: float = Field(default=0.0, ge=0)  # how often a non-cut transition appears
 
 
+InsertMedia = Literal["text_card", "screenshot", "meme", "photo", "clip"]
+InsertTrigger = Literal["says_what_it_shows", "names", "reaction", "loud", "pause", "line"]
+
+
+class InsertRule(_M):
+    """When the line before an insert has this trigger, the reference used this media this often."""
+
+    trigger: InsertTrigger
+    media: InsertMedia
+    share: float = Field(ge=0, le=1)  # of the inserts with this trigger
+    count: int = Field(default=0, ge=0)
+
+
+class InsertSpec(_M):
+    """External media over the footage (Pass 6, Phase 5). Learned from references in M4.3."""
+
+    enabled: bool = False
+    per_min: float = Field(default=0.0, ge=0)
+    min_s: float = Field(default=0.8, gt=0)
+    max_s: float = Field(default=3.0, gt=0)
+    placement: Literal["full", "band", "box"] = "full"
+    rules: list[InsertRule] = []
+    sfx: str | None = None  # effect at each insert's start, an asset name like `SfxSpec.on_zoom`
+
+
 Source = Literal["builtin", "hand", "measured"]
 
 
 class StylePack(_M):
-    schema_version: Literal["1.0", "1.1"] = STYLE_SCHEMA_VERSION
+    schema_version: Literal["1.0", "1.1", "1.2"] = STYLE_SCHEMA_VERSION
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9_]{1,39}$")
     name: str = Field(min_length=1, max_length=60)
     description: str = Field(default="", max_length=280)
@@ -139,6 +164,7 @@ class StylePack(_M):
     structure: StructureSpec = StructureSpec()
     music: MusicSpec = MusicSpec()
     transitions: TransitionSpec = TransitionSpec()
+    inserts: InsertSpec = InsertSpec()
     # Where each value came from, by dotted path ("zoom.scale": "measured"). Missing = the pack's origin.
     provenance: dict[str, Source] = {}
 
