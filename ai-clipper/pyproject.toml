@@ -18,6 +18,8 @@ dependencies = [
     "websockets>=15",
     "apple-foundation-models>=0.2.2 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
     "pillow>=11",
+    "yt-dlp>=2026.12.12",
+    "certifi>=2026.11.20",
 ]
 
 [dependency-groups]

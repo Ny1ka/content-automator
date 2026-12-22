@@ -23,6 +23,7 @@ from typing import Any, cast
 import numpy as np
 import numpy.typing as npt
 
+from common import https
 from index.paths import data_root
 
 F32 = npt.NDArray[np.float32]
@@ -90,7 +91,7 @@ def download(progress: Callable[[float, str], None] | None = None, root: Path | 
         url = f"https://huggingface.co/{REPO}/resolve/{REVISION}/{f.remote}"
         tmp = dest.with_suffix(".part")
         req = urllib.request.Request(url, headers={"User-Agent": "content-automator/0.5"})
-        with urllib.request.urlopen(req, timeout=60) as resp, open(tmp, "wb") as out:  # noqa: S310 (pinned https)
+        with https.urlopen(req, timeout=60) as resp, open(tmp, "wb") as out:  # noqa: S310 (pinned https)
             while block := resp.read(1 << 20):
                 out.write(block)
                 done += len(block)

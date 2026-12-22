@@ -21,12 +21,14 @@ dependencies = [
     { name = "anthropic" },
     { name = "apple-foundation-models", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
     { name = "av" },
+    { name = "certifi" },
     { name = "faster-whisper" },
     { name = "google-genai" },
     { name = "pillow" },
     { name = "pydantic" },
     { name = "python-dotenv" },
     { name = "websockets" },
+    { name = "yt-dlp" },
 ]
 
 [package.dev-dependencies]
@@ -43,12 +45,14 @@ requires-dist = [
     { name = "anthropic", specifier = ">=0.117" },
     { name = "apple-foundation-models", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", specifier = ">=0.2.2" },
     { name = "av", specifier = "==18.0.0" },
+    { name = "certifi", specifier = ">=2026.11.20" },
     { name = "faster-whisper", specifier = ">=1.2.1" },
     { name = "google-genai", specifier = ">=2.13" },
     { name = "pillow", specifier = ">=11" },
     { name = "pydantic", specifier = ">=2.13" },
     { name = "python-dotenv", specifier = ">=1.2" },
     { name = "websockets", specifier = ">=15" },
+    { name = "yt-dlp", specifier = ">=2026.12.12" },
 ]
 
 [package.metadata.requires-dev]
@@ -1995,4 +1999,13 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/29/3a/a05bc57eadcd7e8e072d917888128e6d22e1203984afb21a8da3198982fe/websockets-17.4-pp312-pypy312_pp80-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:868744c68e9342768888c7326604da2228c19bb6946aa46b5f9e1ac32ea8d40b", size = 218356, upload-time = "2026-10-30T15:10:31.432Z" },
     { url = "https://files.pythonhosted.org/packages/b2/49/eed86bfb8863093a82cbaa52c9159be1ce2374d5ace6fe1f8e8031567e7d/websockets-17.4-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:829bcaa90be8737c132d9515d6a466e8528e3b3d050d3f3466f36ea94d3beb48", size = 306838, upload-time = "2026-10-30T15:10:32.954Z" },
     { url = "https://files.pythonhosted.org/packages/eb/27/9db924cb0dbf22eade78d98fbae77790f9bf6bc729e6ab29aef9d68e4156/websockets-17.4-py3-none-any.whl", hash = "sha256:c6bd2c9781915592b209160d0f017d4c7c82ad53075e6b0c24d2a89299e7f9e9", size = 212900, upload-time = "2026-10-30T15:10:34.482Z" },
+]
+
+[[package]]
+name = "yt-dlp"
+version = "2026.12.12"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/70/4b/123639aafe53ea7809ab37f48ffbaaa455335aa519f48d1bc255119a684b/yt_dlp-2026.12.12.tar.gz", hash = "sha256:972667be758bdcecc53a45bd8cadd16b90f36acc8d8e3678bda3edbb7fe44b0a", size = 3070558, upload-time = "2026-12-13T00:16:44.976Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c8/b0/648ddb4e9c0a03af66f85e363f8034def1ca281c48e73118238e00676299/yt_dlp-2026.12.12-py3-none-any.whl", hash = "sha256:76b13e5485f34841bf10807be1103bb9d8e0551c0aef9aedbfd0e8eb69d9d974", size = 3201786, upload-time = "2026-12-13T00:16:42.807Z" },
 ]

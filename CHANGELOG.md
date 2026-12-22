@@ -12,6 +12,17 @@
   - **Commands:** `engine library scan|status|search "<words>"`.
   - **Self-made media:** text cards, chat cards and emoji stickers, made on this Mac with no rights to
     worry about.
+- Online media sources (M5.2, ADR 0028), each off until you turn it on:
+  - Wikimedia Commons through Wikidata: the actual picture, flag or map of a named place, person or
+    thing.
+  - Pexels photos and video, and Freesound effects, with your own free keys (kept in the Keychain).
+
+  Only licences that allow use in a monetised video are kept. Every file keeps its source, licence and
+  credit line.
+- Learn Style takes links now: YouTube, TikTok, Instagram and other video links are downloaded small
+  (yt-dlp), measured, and listed under Settings › Storage.
+- Fixed: HTTPS calls failed with a certificate error on this Python (python.org builds ship without CA
+  certificates). This affected Twitch sign-in too.
 
 ## Unreleased: phase 4 (style packs)
 

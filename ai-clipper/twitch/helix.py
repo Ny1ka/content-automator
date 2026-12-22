@@ -12,6 +12,8 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from common import https
+
 log = logging.getLogger("twitch.helix")
 
 API = "https://api.twitch.tv/helix"
@@ -27,7 +29,7 @@ class TwitchAuthError(TwitchError):
 
 
 def _default_open(req: urllib.request.Request, timeout: float) -> Any:
-    return urllib.request.urlopen(req, timeout=timeout)  # noqa: S310 - fixed https host
+    return https.urlopen(req, timeout=timeout)  # noqa: S310 - fixed https host
 
 
 def _ts(s: str) -> datetime:

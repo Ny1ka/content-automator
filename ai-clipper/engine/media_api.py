@@ -4,6 +4,8 @@
 - `media.scan`: a `library.scan` job (Vision on new files; CLIP vectors when the model is installed).
 - `media.installClip`: a `clip.install` job, the one-time 110 MB download (Nyika approved, 2026-12-22).
 - `media.search`: search the library (the panel's slot filler uses it in Phase 6).
+- `media.setKey` / `media.clearKey`: the user's Pexels or Freesound key, kept in the Keychain.
+- `media.addLink`: a `library.link` job that downloads a link the user pasted into the library.
 """
 
 from __future__ import annotations
@@ -26,8 +28,9 @@ def library(settings: Settings, root: Path) -> Library:
     return Library(settings.folder("library"), root=root)
 
 
-def media_status(engine: Any, settings: Settings) -> dict[str, Any]:
+def media_status(engine: Any, settings: Settings, keys: Any = None) -> dict[str, Any]:
     from media import clip
+    from media.keys import Keys
 
     root: Path = engine.root
     lib = library(settings, root)
@@ -47,6 +50,7 @@ def media_status(engine: Any, settings: Settings) -> dict[str, Any]:
             "install_job": installing,
         },
         "sources": settings.get()["media_sources"],
+        "keys": (keys or Keys()).status(),
     }
 
 
@@ -78,11 +82,48 @@ def run_clip_install(ctx: JobContext) -> dict[str, Any]:
     return {"installed": clip.installed(), "folder": str(d)}
 
 
-def register_media(daemon: Any, engine: Any, settings: Settings) -> None:
+def run_add_link(settings: Settings) -> Callable[[JobContext], dict[str, Any]]:
+    def handler(ctx: JobContext) -> dict[str, Any]:
+        from media.library import clip_embedder, vision_rows
+        from media.links import download_media
+
+        lib = library(settings, settings.path.parent)
+        try:
+            path = download_media(
+                str(ctx.job.params["url"]), lib.folder, progress=lambda f: ctx.progress("link:download", 0.05 + 0.8 * f)
+            )
+            ctx.progress("link:scan", 0.9)
+            lib.scan(analyze=vision_rows, embed=clip_embedder(lib.root))
+            got = lib.get(str(path))
+            return {"path": str(path), "asset": got.to_json() if got else None}
+        finally:
+            lib.close()
+
+    return handler
+
+
+def register_media(daemon: Any, engine: Any, settings: Settings, keys: Any = None) -> None:
+    from media.keys import Keys
+    from media.links import check_link
+
     from .daemon import _job  # pyright: ignore[reportPrivateUsage]
 
+    store = keys or Keys()
     engine.register("library.scan", run_library_scan(settings))
     engine.register("clip.install", run_clip_install)
+    engine.register("library.link", run_add_link(settings))
+
+    def add_link(p: dict[str, Any]) -> dict[str, Any]:
+        url = check_link(str(p["url"]))
+        return _job(engine.queue.submit("library.link", {"url": url}, dedupe_key=f"library.link:{url}"))
+
+    def set_key(p: dict[str, Any]) -> dict[str, Any]:
+        store.set(str(p["source"]), str(p["key"]))
+        return {"keys": store.status()}
+
+    def clear_key(p: dict[str, Any]) -> dict[str, Any]:
+        store.delete(str(p["source"]))
+        return {"keys": store.status()}
 
     def search(p: dict[str, Any]) -> dict[str, Any]:
         from media.search import search as run
@@ -96,7 +137,10 @@ def register_media(daemon: Any, engine: Any, settings: Settings) -> None:
             lib.close()
 
     methods: dict[str, Callable[[dict[str, Any]], Any]] = {
-        "media.status": lambda p: media_status(engine, settings),
+        "media.status": lambda p: media_status(engine, settings, store),
+        "media.setKey": set_key,
+        "media.clearKey": clear_key,
+        "media.addLink": add_link,
         "media.scan": lambda p: _job(engine.queue.submit("library.scan", {}, dedupe_key="library.scan")),
         "media.installClip": lambda p: _job(engine.queue.submit("clip.install", {}, dedupe_key="clip.install")),
         "media.search": search,

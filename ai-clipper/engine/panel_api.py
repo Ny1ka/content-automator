@@ -190,6 +190,15 @@ def storage(root: Path) -> dict[str, Any]:
             "bytes": _size(cache) if cache.exists() else 0,
         },
     ]
+    downloads = root / "references" / "downloads"
+    if downloads.is_dir():
+        n = sum(1 for f in downloads.iterdir() if f.is_file())
+        items.append({
+            "id": "ref_downloads",
+            "label": "Reference downloads",
+            "detail": f"{n} video{'s' if n != 1 else ''} downloaded to learn styles",
+            "bytes": _size(downloads),
+        })  # fmt: skip
     return {"items": items, "clearable_bytes": sum(int(i["bytes"]) for i in items)}
 
 
@@ -219,6 +228,12 @@ def clear_storage(engine: Engine) -> dict[str, Any]:
         finally:
             c.close()
         freed += max(0, before - cache.stat().st_size)
+    downloads = root / "references" / "downloads"
+    if downloads.is_dir() and not downloads.is_symlink():
+        for f in downloads.iterdir():
+            if f.is_file() and not f.is_symlink():
+                freed += f.stat().st_size
+                f.unlink()
     log.info("storage cleared", extra={"freed": freed})
     return {"freed_bytes": freed, **storage(root)}
 
@@ -565,6 +580,7 @@ def register(
     policy: EnginePolicy | None = None,
     opener: Callable[[list[str]], Any] | None = None,
     twitch: TwitchConnect | None = None,
+    media_keys: Any = None,
 ) -> Settings:
     """Add the panel methods to a Daemon and the Tier 2 install and build handlers to the engine."""
     settings = Settings(engine.root)
@@ -711,5 +727,5 @@ def register(
         daemon.add_method(name, fn)
     from .media_api import register_media
 
-    register_media(daemon, engine, settings)
+    register_media(daemon, engine, settings, media_keys)
     return settings

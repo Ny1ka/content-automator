@@ -62,8 +62,19 @@ def test_learn_updates_the_preset_and_writes_notes_and_report(
     _refs(store, tmp_path, 3)
     monkeypatch.setattr(me, "measure_reference", _fake_measure(tmp_path, bad="clip2.mp4"))
     stages: list[str] = []
-    out = ln.learn(store, "creator", tmp_path / "work", progress=lambda s, f: stages.append(s))
-    assert out["measured"] == 2 and out["of"] == 4
+    fetched: list[str] = []
+
+    def fetch(url: str, progress: Any) -> Path:
+        fetched.append(url)
+        progress(1.0)
+        video = tmp_path / "dl" / "clip9.mp4"
+        video.parent.mkdir(exist_ok=True)
+        video.write_bytes(b"\0")
+        return video
+
+    out = ln.learn(store, "creator", tmp_path / "work", progress=lambda s, f: stages.append(s), fetch_link=fetch)
+    assert out["measured"] == 3 and out["of"] == 4 and fetched == ["https://www.youtube.com/watch?v=abc"]
+    assert stages[0] == "download"
     assert stages[-1] == "done" and "notes" in stages and any(s.startswith("measure:") for s in stages)
     pack = store.pack("creator")
     assert pack.zoom.style == "punch" and pack.zoom.punch_scale == 1.25 and pack.format.aspect == "1:1"
@@ -72,9 +83,9 @@ def test_learn_updates_the_preset_and_writes_notes_and_report(
     refs = {r["value"].rsplit("/", 1)[-1]: r for r in store.refs("creator")["refs"]}
     assert refs["clip0.mp4"]["status"] == "measured" and refs["clip0.mp4"]["summary"]["captions"] is True
     assert refs["clip2.mp4"]["status"] == "failed" and "no video stream" in refs["clip2.mp4"]["error"]
-    assert refs["watch?v=abc"]["status"] == "needs_download"
+    assert refs["watch?v=abc"]["status"] == "measured"  # downloaded, then measured like a file
     learning = store.get("creator")["learning"]
-    assert learning["references"] == 2 and "zoom.punch_scale" in learning["signature"]
+    assert learning["references"] == 3 and "zoom.punch_scale" in learning["signature"]
     assert "pacing.per_min" not in learning["signature"]  # 1 vs 6 cuts a minute
     folder = store.folder("creator")
     md = (folder / "style.md").read_text()
@@ -87,9 +98,14 @@ def test_learn_updates_the_preset_and_writes_notes_and_report(
 def test_learn_needs_a_measurable_reference(store: PresetStore, tmp_path: Path) -> None:
     store.create("Links")
     store.add_ref("links", "https://www.youtube.com/watch?v=abc")
+
+    def fails(url: str, progress: Any) -> Path:
+        raise RuntimeError("that video needs a login; save it and add the file instead")
+
     with pytest.raises(ValueError, match="no reference could be measured"):
-        ln.learn(store, "links", tmp_path / "work")
-    assert store.refs("links")["refs"][0]["status"] == "needs_download"
+        ln.learn(store, "links", tmp_path / "work", fetch_link=fails)
+    ref = store.refs("links")["refs"][0]
+    assert ref["status"] == "failed" and "needs a login" in ref["error"]
     with pytest.raises(ValueError, match="built-in"):
         ln.learn(store, "shorts_9x16", tmp_path / "work")
 

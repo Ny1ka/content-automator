@@ -15,6 +15,8 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
+from common import https
+
 from .helix import TwitchAuthError, TwitchError
 
 DEVICE_URL = "https://id.twitch.tv/oauth2/device"
@@ -28,7 +30,7 @@ def _post(url: str, form: dict[str, str]) -> dict[str, Any]:
     data = urllib.parse.urlencode(form).encode()
     req = urllib.request.Request(url, data=data, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310 - fixed https host
+        with https.urlopen(req, timeout=20) as resp:  # noqa: S310 - fixed https host
             body: dict[str, Any] = json.loads(resp.read().decode())
             return body
     except urllib.error.HTTPError as e:

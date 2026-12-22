@@ -101,6 +101,15 @@ def pooled_effects(videos: Sequence[Path], times: Sequence[Sequence[float]]) -> 
     return out
 
 
+def _download_link(folder: Path) -> Callable[[str, Callable[[float], None]], Path]:
+    def get(url: str, progress: Callable[[float], None]) -> Path:
+        from media.links import download_reference
+
+        return download_reference(url, folder, progress=progress)[0]
+
+    return get
+
+
 def learn(
     store: PresetStore,
     slug: str,
@@ -109,9 +118,11 @@ def learn(
     progress: Progress | None = None,
     router: Any = None,
     cancelled: Callable[[], bool] = lambda: False,
+    fetch_link: Callable[[str, Callable[[float], None]], Path] | None = None,
 ) -> dict[str, Any]:
     """Learn the preset `slug` from its references. Returns a summary; the preset, `refs.json`,
-    `style.md` and `report.html` are updated."""
+    `style.md` and `report.html` are updated. Link references are downloaded first (small, for
+    measuring only) by `fetch_link`, yt-dlp into `<work>/downloads` by default."""
     t0 = time.monotonic()
 
     def report(stage: str, f: float) -> None:
@@ -123,12 +134,22 @@ def learn(
     if store.is_builtin(slug):
         raise ValueError("built-in presets can't learn; duplicate it first")
     refs = store.refs(slug)["refs"]
-    files = [r for r in refs if r.get("kind") == "file"]
+    links = [r for r in refs if r.get("kind") == "link"]
+    get = fetch_link or _download_link(work / "downloads")
+    local: dict[int, Path] = {}
+    for k, r in enumerate(links):
+        if cancelled():
+            raise InterruptedError("cancelled")
+        try:
+            local[id(r)] = get(str(r["value"]), lambda f, k=k: report("download", 0.1 * (k + f) / len(links)))
+        except Exception as e:  # noqa: BLE001 (one bad link doesn't stop the rest)
+            r.update(status="failed", error=str(e)[:200])
+    files = [r for r in refs if r.get("kind") == "file" or id(r) in local]
     ms: list[dict[str, Any]] = []
     for k, r in enumerate(files):
         if cancelled():
             raise InterruptedError("cancelled")
-        path = Path(str(r["value"]))
+        path = local.get(id(r)) or Path(str(r["value"]))
         if not path.exists():
             r.update(status="missing", error="the file moved or was deleted")
             continue
@@ -136,19 +157,16 @@ def learn(
             m = me.measure_reference(
                 path,
                 work,
-                progress=lambda st, f, k=k: report(f"measure:{st}", (k + min(1.0, f)) / max(1, len(files)) * 0.8),
+                progress=lambda st, f, k=k: report(f"measure:{st}", 0.1 + (k + min(1.0, f)) / max(1, len(files)) * 0.7),
             )
         except Exception as e:  # one bad reference doesn't stop the rest
             r.update(status="failed", error=str(e)[:200])
             continue
         r.update(status="measured", analyzed=_now(), index=Path(str(m["index"])).name, summary=_summary(m))
         ms.append(m)
-    for r in refs:
-        if r.get("kind") == "link":
-            r.update(status="needs_download")
     if not ms:
         store.set_learned(slug, refs, None)
-        raise ValueError("no reference could be measured: add video files (links need the downloader)")
+        raise ValueError("no reference could be measured: check the links, or add the videos as files")
     report("combine", 0.82)
     agg = me.aggregate(ms)
     report("effects", 0.85)
