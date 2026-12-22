@@ -31,6 +31,11 @@
   no longer throw off the layout, cut and zoom readings.
 - Creator presets: a preset learns from up to 50 references (was 10), so many clips of one creator can
   make one preset. Measuring now notes which values all the references agree on: the creator's signature.
+- Learn Style (M4.4, ADR 0025): `engine learn <preset>` (or `presets.learn` from the panel) measures a preset's
+  references and sets its values. It writes `style.md` (at most 400 words, each rule tagged "Always" or
+  "Varies") and a `report.html` with frames from the references. Effects are pooled across references,
+  so a creator's quiet whoosh is found from three zooms per clip. Re-learning uses cached measurements
+  (seconds). Learning twice gives the same preset: ties between references no longer depend on hash order.
 - Captions with the pop animation now pop in on the render (they were drawn static).
 - Finished renders land on the preset's loudness target (they were about 0.9 LU loud), never past
   −1 dBTP.

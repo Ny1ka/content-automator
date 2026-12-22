@@ -28,7 +28,7 @@ from . import verify as vf
 from .layout import bands, face_bands, facecam_band
 from .reference import frames, index_reference, read_motion
 
-MEASURE_VERSION = 3  # 2: pixel jump cuts, pop from pixels, repeated effects. 3: inserts
+MEASURE_VERSION = 4  # 2: pixel jump cuts, pop from pixels, repeated effects. 3: inserts. 4: event times
 MIN_GAP_SHARE = 0.5  # the pack's minimum gap between zooms, as a share of the shortest gaps seen
 SFX_ON_ZOOM = 0.3  # share of zooms with a recognized effect within TRIGGER_S that turns effects on
 TRIGGER_S = 0.5  # a zoom "lands on" something within this of its start
@@ -37,6 +37,7 @@ TRIGGER_S = 0.5  # a zoom "lands on" something within this of its start
 # which, M4.5 widens tolerances for it).
 SIGNATURE_SPREAD = 0.25
 SIGNATURE_SHARE = 0.6
+NOT_STYLE = {"layout.height"}  # facts about the file, never part of a signature
 INSERTS_ON_PER_MIN = 0.5  # references with at least this many inserts a minute (median) turn inserts on
 
 Progress = Callable[[str, float], None]
@@ -79,6 +80,8 @@ def measure_view(view: IndexView) -> dict[str, Any]:
     pacing = cu.measure_cuts(cuts, view.duration, fr["t"], fr["yavg"], fr["ydif"], fps, diffs)
     sound = au.measure_audio(view, cuts, fps)
     ins = [e for _, e in zooms if e.kind == "in"]
+    zoom["in_times"] = [round(e.start, 3) for e in ins]
+    zoom["holds"] = [[round(e.start, 3), round(e.end, 3)] for e in ins]  # the zoom-in moves; the hold follows
     sound["sfx"]["repeated"] = repeated_effects(view, [e.start for e in ins])
     media_fx = repeated_effects(view, [float(i["start"]) for i in media["items"]])
     hit = set(media_fx.get("times") or [])
@@ -106,8 +109,13 @@ def measure_reference(video: Path, work: Path, *, progress: Progress | None = No
     if cached.exists():
         data: dict[str, Any] = json.loads(cached.read_text())
         if data.get("version") == MEASURE_VERSION:
-            return data
-    out = {**measure_view(view), "video": str(video), "seconds": round(time.monotonic() - t0, 1)}
+            return {**data, "index": str(view.dir)}
+    out = {
+        **measure_view(view),
+        "video": str(video),
+        "seconds": round(time.monotonic() - t0, 1),
+        "index": str(view.dir),
+    }
     cached.write_text(json.dumps(out, indent=1))
     return out
 
@@ -229,12 +237,12 @@ def aggregate(ms: Sequence[dict[str, Any]]) -> dict[str, Any]:
                 q1, q3 = statistics.quantiles(vals, n=4, method="inclusive")[::2]
                 spread = (q3 - q1) / max(abs(med), 1e-6) if med else (0.0 if q3 == q1 else 1.0)
                 agree[path] = round(spread, 3)
-                if spread <= SIGNATURE_SPREAD:
+                if spread <= SIGNATURE_SPREAD and path not in NOT_STYLE:
                     signature.append(path)
     for path in CHOICES:
         vals = [v for m in ms if (v := _get(m, path)) is not None]
         if vals:
-            out[path] = max(set(vals), key=vals.count)
+            out[path] = max(vals, key=vals.count)  # a tie goes to the first reference
             if len(vals) >= 2:
                 share = vals.count(out[path]) / len(vals)
                 agree[path] = round(share, 3)
@@ -245,9 +253,10 @@ def aggregate(ms: Sequence[dict[str, Any]]) -> dict[str, Any]:
     out["captions.present"] = sum(1 for m in ms if _get(m, "captions.present")) >= max(1, len(ms) / 2)
     # inserts pool across references: the rules count every insert seen
     pooled: list[dict[str, Any]] = []
-    for m in ms:
+    for ref, m in enumerate(ms):
         items: list[dict[str, Any]] = _get(m, "inserts.items") or []
-        pooled += [{k: i.get(k) for k in ("kind", "triggers", "duration", "placement", "sfx")} for i in items]
+        keep = ("start", "kind", "triggers", "duration", "placement", "sfx")
+        pooled += [{"ref": ref, **{k: i.get(k) for k in keep}} for i in items]
     out["inserts.items"] = pooled
     return out
 

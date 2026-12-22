@@ -112,7 +112,12 @@ class PresetStore:
         data: dict[str, Any] = cast(dict[str, Any], raw) if isinstance(raw, dict) else {}
         items: list[Any] = list(data.get("refs") or [])
         refs = [cast(dict[str, Any], r) for r in items if isinstance(r, dict)]
-        return {"refs": refs, "learned": data.get("learned"), "score": data.get("score")}
+        return {
+            "refs": refs,
+            "learned": data.get("learned"),
+            "score": data.get("score"),
+            "learning": data.get("learning"),
+        }
 
     def summary(self, slug: str) -> dict[str, Any]:
         p = self.pack(slug)
@@ -145,6 +150,8 @@ class PresetStore:
             "style": json.loads((folder / "style.json").read_text()),
             "style_md": md.read_text() if md.exists() else "",
             "references": self.refs(slug)["refs"],
+            "learning": self.refs(slug).get("learning"),
+            "report": str(folder / "report.html") if (folder / "report.html").exists() else None,
             "folder": str(folder),
         }
 
@@ -253,6 +260,20 @@ class PresetStore:
         except (FileNotFoundError, json.JSONDecodeError):
             data = {}
         data["refs"] = refs
+        _write_atomic(f, json.dumps(data, indent=2) + "\n")
+
+    def set_learned(self, slug: str, refs: list[dict[str, Any]], learned: dict[str, Any] | None) -> None:
+        """After Learn Style: each reference's status and summary, and what was learned (or None)."""
+        folder = self._editable(slug)
+        f = folder / "refs.json"
+        try:
+            data = json.loads(f.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            data = {}
+        data["refs"] = refs
+        if learned is not None:
+            data["learned"] = learned["learned"]
+            data["learning"] = learned
         _write_atomic(f, json.dumps(data, indent=2) + "\n")
 
     @staticmethod

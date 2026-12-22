@@ -231,6 +231,9 @@ def measure_captions(view: IndexView, width_px: int, height_px: int) -> dict[str
         "animation": "pop" if (pop_share or 0) >= 0.3 else "none",
         "card_s": round(float(np.median([c["end"] - c["start"] for c in cs])), 2),
         "lead_s": lead,
+        "example_t": [
+            round(float(c["samples"][len(c["samples"]) // 2]["t"]), 3) for c in cs[:: max(1, len(cs) // 3)][:3]
+        ],
         **look,
     }
 

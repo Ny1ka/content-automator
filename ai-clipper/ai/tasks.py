@@ -254,3 +254,30 @@ INSERT_LABEL = Task(
     needs_image=True,
     max_output_tokens=120,
 )
+
+
+class StyleNotes(BaseModel):
+    text: str = Field(max_length=4000)
+
+
+def _style_md_fallback(inputs: Mapping[str, Any]) -> StyleNotes:
+    """Tier 0: the template's notes as they are (styles.notes.template_notes)."""
+    return StyleNotes(text=str(inputs.get("notes", "")))
+
+
+def _style_md_check(out: StyleNotes, inputs: Mapping[str, Any]) -> list[str]:
+    from styles.notes import check_notes
+
+    return check_notes(out.text, str(inputs.get("notes", "")))
+
+
+STYLE_MD = Task(
+    name="style_md",
+    prompt="style_md_v1",
+    output=StyleNotes,
+    fallback=_style_md_fallback,
+    tiers=("tier1", "tier2", "tier3"),
+    max_input_tokens=1500,
+    max_output_tokens=700,
+    check=_style_md_check,
+)

@@ -348,6 +348,36 @@ def cmd_presets(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+def cmd_learn(a: argparse.Namespace, root: Path) -> int:
+    """Learn Style (M4.4): measure a preset's references and update it, its style notes and report."""
+    from ai.router import Router
+    from styles.learn import learn
+    from styles.store import PresetError, PresetStore
+
+    from .settings import Settings, ai_config
+
+    store = PresetStore(Path(a.dir).expanduser() if a.dir else Settings(root).folder("styles"))
+    work = Path(a.work).expanduser() if a.work else root / "references"
+
+    def report(stage: str, f: float) -> None:
+        if not a.json:
+            print(f"  {stage} {f:.0%}", file=sys.stderr)
+
+    try:
+        out = learn(store, a.slug, work, progress=report, router=None if a.no_ai else Router(ai_config(root)))
+    except (PresetError, ValueError, FileNotFoundError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    if a.json:
+        print(json.dumps(out, indent=2, default=str))
+        return 0
+    print(f"{a.slug}: learned from {out['measured']} of {out['of']} references in {out['seconds']} s")
+    print(f"  always the same: {', '.join(out['signature']) or '(needs 2+ references)'}")
+    print(f"  notes: {store.folder(a.slug) / 'style.md'}")
+    print(f"  report: {store.folder(a.slug) / 'report.html'}")
+    return 0
+
+
 def cmd_measure(a: argparse.Namespace, root: Path) -> int:
     """Measure reference videos (M4.2): what each shows, and the preset values the set of them implies."""
     from styles.measure.measure import aggregate, measure_reference, style_patch
@@ -491,6 +521,13 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--dir", help="presets folder (default: the Styles folder in settings)")
     pr.add_argument("--json", action="store_true")
 
+    le = sub.add_parser("learn", help="learn a preset's style from its references (Learn Style)")
+    le.add_argument("slug", help="the preset (not a built-in one)")
+    le.add_argument("--dir", help="presets folder (default: the Styles folder in settings)")
+    le.add_argument("--work", help="where reference indexes go (default: references/ in the data folder)")
+    le.add_argument("--no-ai", action="store_true", help="write the style notes from the template only")
+    le.add_argument("--json", action="store_true")
+
     ms = sub.add_parser("measure", help="measure reference videos and print the preset values they imply")
     ms.add_argument("videos", nargs="+", help="reference video files")
     ms.add_argument("--work", help="where reference indexes go (default: references/ in the data folder)")
@@ -519,6 +556,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_presets(a, root)
     if a.cmd == "measure":
         return cmd_measure(a, root)
+    if a.cmd == "learn":
+        return cmd_learn(a, root)
     if a.cmd == "caps":
         return cmd_caps(a, root)
     return 2

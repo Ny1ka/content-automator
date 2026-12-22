@@ -384,6 +384,26 @@ def detect_handler(engine: Engine) -> Callable[[JobContext], dict[str, Any]]:
     return run
 
 
+def learn_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], dict[str, Any]]:
+    def run(ctx: JobContext) -> dict[str, Any]:
+        from ai.router import Router
+        from styles.learn import learn
+
+        from .settings import ai_config
+
+        slug = str(ctx.job.params["slug"])
+        out = learn(
+            PresetStore(settings.folder("styles")),
+            slug,
+            engine.root / "references",
+            progress=lambda stage, f: ctx.progress(f"learn:{stage}", min(0.99, f)),
+            router=Router(ai_config(engine.root)),
+        )
+        return {"slug": slug, "measured": out["measured"], "of": out["of"], "signature": out["signature"]}
+
+    return run
+
+
 def clips_list(engine: Engine, vod: str | None) -> dict[str, Any] | None:
     """Detected clips with their review state, for one VOD or the most recently detected one."""
     from .detect import load, reviews
@@ -535,6 +555,7 @@ def register(
     engine.register("tier2.install", run_install_tier2)
     engine.register("build", build_handler(engine, settings))
     engine.register("detect", detect_handler(engine))
+    engine.register("learn", learn_handler(engine, settings))
 
     def submit_detect(p: dict[str, Any]) -> dict[str, Any]:
         from index.vod import vod_hash
@@ -601,6 +622,19 @@ def register(
             raise ValueError("dest must be an absolute folder")
         return {"path": str(presets_store().export(str(p["slug"]), dest))}
 
+    def submit_learn(p: dict[str, Any]) -> dict[str, Any]:
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+
+        slug = str(p["slug"])
+        store = presets_store()
+        if slug not in store.slugs():
+            raise ValueError("there's no preset with that id")
+        if store.is_builtin(slug):
+            raise ValueError("built-in presets can't learn; duplicate it first")
+        if not store.refs(slug)["refs"]:
+            raise ValueError("add a reference first")
+        return _job(engine.queue.submit("learn", {"slug": slug}, dedupe_key=f"learn:{slug}"))
+
     def submit_tier2(_: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
 
@@ -634,6 +668,7 @@ def register(
         "presets.removeRef": lambda p: presets_store().remove_ref(str(p["slug"]), str(p["id"])),
         "presets.export": presets_export,
         "presets.import": lambda p: presets_store().import_zip(Path(str(p["path"]))),
+        "presets.learn": submit_learn,
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,
         "twitch.connectPoll": tw.poll,

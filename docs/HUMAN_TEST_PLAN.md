@@ -76,6 +76,10 @@ where it came from and what Claude already verified, so the human test is the la
   the keyframes in the index's `inserts/` folder and at the line before each.
 - [ ] Creator preset: add 10+ clips of one creator to a preset and measure them. The values the summary
   marks as the creator's signature should be what you'd say they always do.
+- [ ] Learn Style: in a preset with 2–3 reference files, run Learn style (panel, or
+  `engine learn <preset>`). Read `style.md` and open `report.html` in the preset folder. Do the rules
+  match the references? Is what's marked "Always" what you'd say the style always does? Build a short
+  with the preset and compare it with a reference.
 - [ ] Caption pop: build a Vertical short and watch a few caption cards appear: they should grow in
   quickly (about a tenth of a second), in the FFmpeg render and in Resolve.
 - [ ] Measuring references: download 2–3 shorts in a style you'd like to copy (any creator's; links are
@@ -91,4 +95,8 @@ where it came from and what Claude already verified, so the human test is the la
   (`ai-clipper/eval/results/m43_inserts.md`): 10/10 found, 0 false, kind and placement right for all,
   and layout, cuts and zooms unchanged by them. Not verified: real inserts (slides, fades, borders), the
   VLM labels (Tier 2 off), and a creator preset from many real clips.
-
+- *Claude verified (M4.4):* Learn Style on two renders with a known edit (`ai-clipper/eval/results/m44_learn.md`).
+  The preset values were right. The pop at the zooms was found by pooling and named. Inserts were marked
+  "Varies". The report had all 15 frames. Repeat runs were identical. Not verified: links (no
+  downloader), real creator clips, and a useful Tier 1 rewrite of `style.md` (it changed symbols, so the
+  template was kept).
