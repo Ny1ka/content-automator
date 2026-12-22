@@ -360,3 +360,24 @@ def test_reaction_alternatives_need_one_exact_name(tmp_path: Path) -> None:
     f = Finder(lib, cache=tmp_path / "c", model=None)
     got = f.find(Want("reaction", "screaming laughing", kinds=("image",)))
     assert got and got[0].path.endswith("laughing cat.png") and got[0].confidence >= 0.9
+
+
+def test_a_sticker_is_shown_whole(tmp_path: Path, synth_vod: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """M5.3 eval: emoji stickers were cropped to fill the box."""
+    from media.generate import sticker
+    from passes.inserts import STICKER_BOX, _cutout  # pyright: ignore[reportPrivateUsage]
+
+    monkeypatch.setenv("CA_DATA_DIR", str(tmp_path / "data"))
+    lib_dir = tmp_path / "Library"
+    (lib_dir / "reactions").mkdir(parents=True)
+    png = sticker("😂", tmp_path / "s")
+    (lib_dir / "reactions" / "laughing.png").write_bytes(png.read_bytes())
+    assert _cutout(str(lib_dir / "reactions" / "laughing.png"))
+    assert not _cutout(str(_img(tmp_path / "solid.png", (1, 2, 3))))
+    lib = Library(lib_dir, tmp_path / "lib.sqlite", root=tmp_path)
+    lib.scan(analyze=lambda paths: {})
+    view = _view(tmp_path, synth_vod)
+    style, folder = _style(cards=False)
+    ir = _build(view, style, folder, Finder(lib, cache=tmp_path / "c", model=None), {})
+    m = next(i for i in ir.items if isinstance(i, MediaInsert) and i.role == "reaction")
+    assert m.fit == "contain" and m.background == "none" and m.placement.w == pytest.approx(STICKER_BOX)

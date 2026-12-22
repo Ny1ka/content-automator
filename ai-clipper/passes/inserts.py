@@ -359,6 +359,34 @@ def _band(ir: EditIR, placement: str) -> Placement:
     return Placement(x=0.25, y=0.15, w=0.5, h=0.5)
 
 
+STICKER_BOX = 0.6  # a cut-out (transparent) picture takes this share of the box, centred (M5.3 eval)
+
+
+def _cutout(path: str) -> bool:
+    """A sticker or cut-out: a still whose edges are see-through. Cropping one to fill the box cuts it up."""
+    if not path.lower().endswith((".png", ".webp", ".gif")):
+        return False
+    try:
+        from PIL import Image
+
+        with Image.open(path) as im:
+            if "A" not in im.getbands() and "transparency" not in im.info:
+                return False
+            a = im.convert("RGBA").getchannel("A")
+            w, h = a.size
+            corners = [a.getpixel((0, 0)), a.getpixel((w - 1, 0)), a.getpixel((0, h - 1)), a.getpixel((w - 1, h - 1))]
+            return sum(1 for c in corners if isinstance(c, int) and c < 32) >= 2
+    except OSError:
+        return False
+
+
+def _sticker_box(box: Placement) -> Placement:
+    w, h = box.w * STICKER_BOX, box.h * STICKER_BOX
+    return Placement(
+        x=round(box.x + (box.w - w) / 2, 4), y=round(box.y + (box.h - h) / 2, 4), w=round(w, 4), h=round(h, 4)
+    )
+
+
 def _fit(f: Found, box: Placement, ir: EditIR) -> Literal["cover", "contain"]:
     if not f.width or not f.height:
         return "cover"
@@ -461,6 +489,8 @@ def inserts(ir: EditIR, ctx: PassContext) -> EditIR:
                 "license": best.license, "credit": best.credit or None,
                 "alternates": [f.ref for f in found[1:6] if f.ref],
             }  # fmt: skip
+            if _cutout(best.path):  # shown whole, smaller, with the footage around it
+                over |= {"fit": "contain", "background": "none", "placement": _sticker_box(box)}
         elif pick.essential and not dup:  # the thing was already shown: no slot to fill
             card = _card(ctx, ir, pick.name or pick.query) if uses_cards else None
             over = {
