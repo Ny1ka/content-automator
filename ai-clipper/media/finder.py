@@ -172,6 +172,10 @@ class Finder:
             if want.role == "referential":
                 t, _ = text_score(want.name or want.query, h.asset)
                 conf = 0.9 * t if t >= 0.99 else min(LOOKALIKE_CAP, max(0.7 * t, 0.5 * max(0.0, h.clip)))
+            elif want.role == "reaction":
+                # a reaction query lists alternatives ("screaming shocked"): one exact name is enough
+                one = max((text_score(w, h.asset)[0] for w in want.query.split()), default=0.0)
+                conf = max(conf, 0.9) if one >= 0.99 else conf
             out.append(self._from_asset(h.asset, conf, h.why))
         return out
 

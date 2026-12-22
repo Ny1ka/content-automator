@@ -292,3 +292,53 @@ def test_jobs_row_brief() -> None:
     full = {"placed": 2, "slots": [{"id": "m", **slot}], "credits": ["Ann"], "credits_file": "/r/a.credits.txt"}
     got = insert_brief({**full, "dropped": [{"line": "x"}]})
     assert got == {"placed": 2, "slots": [slot], "credits_file": "/r/a.credits.txt"}
+
+
+def test_a_downloaded_picture_is_not_shown_twice(
+    tmp_path: Path, synth_vod: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M5.3 eval: one Commons picture went in three times, because a remote pick's ref changes from
+    `commons:id` to the file path once it's downloaded."""
+    from media.finder import Found
+    from media.sources import Remote
+
+    monkeypatch.setenv("CA_DATA_DIR", str(tmp_path / "data"))
+    view = make_index(tmp_path, synth_vod)
+    words: list[list[Any]] = []
+    for t0, sent in [
+        (1.5, "this is Lisbon right here."),
+        (7.0, "Lisbon again for real."),
+        (13.0, "back in Lisbon now."),
+    ]:
+        t = t0
+        for w in sent.split():
+            words.append([w, round(t, 2), round(t + 0.3, 2), 0.95])
+            t += 0.4
+    (view.dir / "transcript.json").write_text(json.dumps({"words": words, "segments": []}))
+    view = IndexView(view.dir)
+    pic = _img(tmp_path / "dl" / "Lisbon.jpg", (255, 0, 255))
+
+    class OnePicture:
+        errors: list[str] = []
+
+        def find(self, want: Want) -> list[Found]:
+            r = Remote("commons", "File:Lisbon.jpg", "Lisbon", "https://upload.wikimedia.org/x.jpg", "page", "image",
+                       "CC BY-SA 4.0", "Ann, CC BY-SA 4.0, via Wikimedia Commons", 640, 640)  # fmt: skip
+            return [Found("", 0.85, "commons", r.license, r.credit, "image", 640, 640, remote=r)]
+
+        def materialize(self, f: Found) -> Found:
+            f.path = str(pic)
+            return f
+
+    style, folder = _style(cards=False)
+    report: dict[str, Any] = {}
+    ir = _build(view, style, folder, OnePicture(), report)
+    placed = [m for m in ir.items if isinstance(m, MediaInsert) and m.asset]
+    assert len(placed) == 1 and placed[0].asset == str(pic)
+
+
+def test_reaction_alternatives_need_one_exact_name(tmp_path: Path) -> None:
+    lib = _library(tmp_path)  # reactions/laughing cat.png
+    f = Finder(lib, cache=tmp_path / "c", model=None)
+    got = f.find(Want("reaction", "screaming laughing", kinds=("image",)))
+    assert got and got[0].path.endswith("laughing cat.png") and got[0].confidence >= 0.9

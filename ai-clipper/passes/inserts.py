@@ -434,6 +434,7 @@ def inserts(ir: EditIR, ctx: PassContext) -> EditIR:
             over = {"asset": str(card), "source": "generated", "license": "own", "confidence": 1.0,
                                     "placement": Placement()}  # fmt: skip
         elif best is not None and best.confidence >= BAR[pick.role] and finder is not None:
+            used.add(best.ref)  # before downloading: later finds return the same file as "source:id"
             try:
                 best = finder.materialize(best)
             except Exception as e:  # noqa: BLE001 (a failed download is a miss, not a failed build)
