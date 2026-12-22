@@ -381,3 +381,31 @@ def test_a_sticker_is_shown_whole(tmp_path: Path, synth_vod: Path, monkeypatch: 
     ir = _build(view, style, folder, Finder(lib, cache=tmp_path / "c", model=None), {})
     m = next(i for i in ir.items if isinstance(i, MediaInsert) and i.role == "reaction")
     assert m.fit == "contain" and m.background == "none" and m.placement.w == pytest.approx(STICKER_BOX)
+
+
+def test_names_match_wikidata_labels_but_not_common_nouns(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """M5.3 eval: "Counter Strike" missed "Counter-Strike"; "Neon" (a streamer) nearly became the element."""
+    from media import finder as fm
+    from media.sources import Remote
+
+    def remote(qid: str, label: str, desc: str, role: str, links: int) -> Remote:
+        ent = {"id": qid, "label": label, "description": desc, "matched": label, "role": role, "sitelinks": str(links)}
+        return Remote("commons", f"File:{qid}.png", label, "u", "p", "image", "CC0", "c", 800, 800, entity=ent)
+
+    answers = {
+        "Counter Strike": [remote("Q1", "Counter-Strike", "video game series by Valve", "logo", 40)],
+        "Neon": [remote("Q654", "neon", "chemical element with symbol Ne", "image", 200)],
+    }
+
+    class FakeCommons:
+        def __init__(self, get: object) -> None:
+            pass
+
+        def for_name(self, name: str) -> list[Remote]:
+            return answers[name]
+
+    monkeypatch.setattr(fm, "Commons", FakeCommons)
+    f = Finder(None, sources={"commons": True}, cache=tmp_path / "c")
+    cs = f.find(Want("referential", "Counter Strike", "Counter Strike", ("image",)))
+    assert cs and cs[0].confidence >= fm.BAR["referential"]  # hyphen or not, the same name
+    assert f.find(Want("referential", "Neon", "Neon", ("image",))) == []  # lower-case label: a common noun

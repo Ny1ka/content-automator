@@ -97,6 +97,10 @@ def _fit(f: Found, want: Want) -> float:
     return m
 
 
+def _letters(s: str) -> str:
+    return re.sub(r"[^0-9a-z]", "", s.casefold())
+
+
 def entity_confidence(exact: bool, words: int, sitelinks: int) -> float:
     """How sure that a name said on stream means this Wikidata item."""
     if not exact:
@@ -191,15 +195,17 @@ class Finder:
         remotes = self._safe(lambda: Commons(self._get).for_name(want.name))
         out: list[Found] = []
         seen: list[str] = []
-        name = want.name.casefold()
         for r in remotes[:MAX_REMOTE]:
             ent = r.entity
             if ent.get("id") not in seen:
                 seen.append(ent.get("id", ""))
             rank = seen.index(ent.get("id", ""))
-            exact = name in (ent.get("label", "").casefold(), ent.get("matched", "").casefold())
+            label = ent.get("label", "")
             if NOT_A_THING.search(ent.get("description", "")):
                 continue
+            if label[:1].islower():
+                continue  # "neon" the element: Wikidata writes common nouns in lower case, names capitalised
+            exact = _letters(want.name) in (_letters(label), _letters(ent.get("matched", "")))  # Counter-Strike
             conf = entity_confidence(exact, len(want.name.split()), int(ent.get("sitelinks") or 0))
             conf *= ROLE_WEIGHT.get(ent.get("role", "image"), 0.9) * (1.0, 0.9, 0.8)[min(rank, 2)]
             out.append(
