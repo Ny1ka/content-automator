@@ -413,8 +413,29 @@ def inserts(ir: EditIR, ctx: PassContext) -> EditIR:
         elif finder is not None:
             aspect = (box.w * ir.timeline.width) / (box.h * ir.timeline.height)
             found = finder.find(Want(pick.role, pick.query, pick.name, pick.kinds, aspect, length / fps))
+        seen_before = bool(found)
         found = [f for f in found if f.ref not in used]  # one short doesn't show the same file twice
         best = found[0] if found else None
+        chosen: Found | None = None
+        failed: str | None = None
+        dup = seen_before and not found  # everything it found is already in this short
+        if not (pick.card or pick.callback) and finder is not None:
+            for cand in found:
+                if cand.confidence < BAR[pick.role]:
+                    break
+                pre = cand.ref
+                try:
+                    cand = finder.materialize(cand)
+                except Exception as e:  # noqa: BLE001 (a failed download is a miss, not a failed build)
+                    failed = f"download failed: {str(e)[:80]}"
+                    continue
+                if cand.path in used:
+                    used.add(pre)
+                    dup = True
+                    continue
+                used.add(pre)  # "source:id" before download, the file after: the same picture
+                chosen = cand
+                break
         rule = f"inserts.rules:{','.join(sorted(ln.triggers))}"
         inputs = {"line": ln.id, "score": ln.score, "media": ln.media}
         base: dict[str, Any] = {
@@ -433,19 +454,14 @@ def inserts(ir: EditIR, ctx: PassContext) -> EditIR:
             card = _card(ctx, ir, pick.card)
             over = {"asset": str(card), "source": "generated", "license": "own", "confidence": 1.0,
                                     "placement": Placement()}  # fmt: skip
-        elif best is not None and best.confidence >= BAR[pick.role] and finder is not None:
-            used.add(best.ref)  # before downloading: later finds return the same file as "source:id"
-            try:
-                best = finder.materialize(best)
-            except Exception as e:  # noqa: BLE001 (a failed download is a miss, not a failed build)
-                report["dropped"].append({"line": ln.text[:80], "why": f"download failed: {str(e)[:80]}"})
-                continue
+        elif chosen is not None:
+            best = chosen
             over = {
                 "asset": best.path, "fit": _fit(best, box, ir), "confidence": best.confidence, "source": best.source,
                 "license": best.license, "credit": best.credit or None,
                 "alternates": [f.ref for f in found[1:6] if f.ref],
             }  # fmt: skip
-        elif pick.essential:
+        elif pick.essential and not dup:  # the thing was already shown: no slot to fill
             card = _card(ctx, ir, pick.name or pick.query) if uses_cards else None
             over = {
                 "placement": Placement() if card else box, "asset": str(card or ""), "slot": True,
@@ -454,7 +470,15 @@ def inserts(ir: EditIR, ctx: PassContext) -> EditIR:
             }  # fmt: skip
             report["slots"] += 1
         else:
-            why = f"best {best.confidence:.2f} < {BAR[pick.role]}" if best else "nothing found"
+            why = (
+                failed
+                or (
+                    f"best {best.confidence:.2f} < {BAR[pick.role]}"
+                    if best and best.confidence < BAR[pick.role]
+                    else ""
+                )
+                or ("already shown in this short" if dup else "nothing found")
+            )
             report["dropped"].append({"line": ln.text[:80], "role": pick.role, "query": pick.query, "why": why})
             continue
         new.append(MediaInsert.model_validate({**base, **over}))

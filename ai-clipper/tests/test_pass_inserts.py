@@ -330,11 +330,29 @@ def test_a_downloaded_picture_is_not_shown_twice(
             f.path = str(pic)
             return f
 
+    class LibraryFirst(OnePicture):
+        """Once downloaded, the picture is also in the library, found by its path before Commons."""
+
+        def __init__(self) -> None:
+            self.got = False
+
+        def find(self, want: Want) -> list[Found]:
+            remote = super().find(want)
+            own = Found(str(pic), 0.9, "commons", "CC BY-SA 4.0", "Ann", "image", 640, 640)
+            return [own, *remote] if self.got else remote
+
+        def materialize(self, f: Found) -> Found:
+            self.got = True
+            return super().materialize(f)
+
     style, folder = _style(cards=False)
-    report: dict[str, Any] = {}
-    ir = _build(view, style, folder, OnePicture(), report)
-    placed = [m for m in ir.items if isinstance(m, MediaInsert) and m.asset]
-    assert len(placed) == 1 and placed[0].asset == str(pic)
+    for finder in (OnePicture(), LibraryFirst()):
+        report: dict[str, Any] = {}
+        ir = _build(view, style, folder, finder, report)
+        placed = [m for m in ir.items if isinstance(m, MediaInsert) and m.asset]
+        assert len(placed) == 1 and placed[0].asset == str(pic)
+        assert not any(m.slot for m in ir.items if isinstance(m, MediaInsert))  # shown once: nothing to fill
+        assert any(d["why"] == "already shown in this short" for d in report["inserts"]["dropped"])
 
 
 def test_reaction_alternatives_need_one_exact_name(tmp_path: Path) -> None:
