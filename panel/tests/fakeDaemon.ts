@@ -145,19 +145,45 @@ export function builtinPresets(): PresetDetail[] {
 /** A learned preset with references and a score, for screenshots. */
 export function learnedPreset(): PresetDetail {
   return preset('funny_short', 'Funny short', '9:16', {
-    refs: 2,
+    refs: 3,
     learned: '2026-12-18T20:00:00Z',
     score: 92,
     references: [
-      { id: 'r1', kind: 'link', value: 'https://www.youtube.com/watch?v=dQw4w9', added: '2026-12-18T19:00:00Z', analyzed: '2026-12-18T20:00:00Z' },
-      { id: 'r2', kind: 'link', value: 'https://www.tiktok.com/@clips/video/7311', added: '2026-12-18T19:00:00Z', analyzed: '2026-12-18T20:00:00Z' },
+      { id: 'r1', kind: 'file', value: '/Users/me/Movies/refs/reel_0412.mp4', added: '2026-12-18T19:00:00Z', analyzed: '2026-12-18T20:00:00Z', status: 'measured' },
+      { id: 'r2', kind: 'file', value: '/Users/me/Movies/refs/reel_0503.mp4', added: '2026-12-18T19:00:00Z', analyzed: '2026-12-18T20:00:00Z', status: 'measured' },
+      { id: 'r3', kind: 'link', value: 'https://www.tiktok.com/@clips/video/7311', added: '2026-12-18T19:00:00Z', analyzed: null, status: 'needs_download' },
     ],
     style: style('9:16', { zoom: { enabled: true, scale: 1.25, max_per_min: 9, style: 'punch' } }),
+    learning: learning(),
+    report: '/Users/me/Movies/Content Automator/Styles/funny_short/report.html',
   });
 }
 
+export function learning(): NonNullable<PresetDetail['learning']> {
+  return {
+    learned: '2026-12-18T20:00:00Z',
+    references: 2,
+    signature: ['zoom.punch_scale', 'captions.words_per_card', 'captions.size_px', 'captions.font', 'audio.sfx.repeated.asset'],
+    values: {
+      'zoom.punch_scale': { median: 1.25, min: 1.22, max: 1.28, n: 2 },
+      'zoom.scale': { median: 0, min: 0, max: 0, n: 2 },
+      'captions.words_per_card': { median: 3, min: 3, max: 3, n: 2 },
+      'captions.size_px': { median: 84, min: 80, max: 88, n: 2 },
+      'pacing.per_min': { median: 14, min: 6, max: 22, n: 2 },
+      'inserts.per_min': { median: 2.1, min: 0.5, max: 4, n: 2 },
+    },
+    choices: { 'captions.font': '/System/Library/Fonts/Supplemental/Impact.ttf', 'audio.sfx.repeated.asset': 'whoosh' },
+    rules: [
+      { trigger: 'names', media: 'photo', share: 0.62, count: 5 },
+      { trigger: 'reaction', media: 'meme', share: 0.71, count: 7 },
+      { trigger: 'line', media: 'meme', share: 0.2, count: 2 },
+      { trigger: 'line', media: 'clip', share: 0.4, count: 4 },
+    ],
+  };
+}
+
 function summary(p: PresetDetail) {
-  const { style: _s, style_md: _m, references: _r, folder: _f, ...rest } = p;
+  const { style: _s, style_md: _m, references: _r, folder: _f, learning: _l, report: _p, ...rest } = p;
   return { ...rest, refs: p.references.length };
 }
 
@@ -180,7 +206,7 @@ function makePreset(st: FakeState, name: string, base: string): PresetDetail {
   const src = findPreset(st, base);
   let slug = n.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'preset';
   for (let i = 2; st.presets.some((p) => p.slug === slug); i++) slug = `${slug.replace(/_\d+$/, '')}_${i}`;
-  const made = { ...structuredClone(src), slug, name: n, builtin: false, refs: 0, learned: null, score: null, references: [], folder: `/Users/me/Movies/Content Automator/Styles/${slug}` };
+  const made = { ...structuredClone(src), slug, name: n, builtin: false, refs: 0, learned: null, score: null, references: [], learning: null, report: null, folder: `/Users/me/Movies/Content Automator/Styles/${slug}` };
   st.presets.push(made);
   return made;
 }
@@ -350,7 +376,7 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
     case 'presets.addRef': {
       const p = editable(st, params.slug);
       const v = String(params.value).trim();
-      if (p.references.length >= 10) throw new FakeRpcError(-32602, 'PresetError: a preset learns from at most 10 references; remove one first');
+      if (p.references.length >= 50) throw new FakeRpcError(-32602, 'PresetError: a preset learns from at most 50 references; remove one first');
       if (!/^https?:\/\/[^/]+\.[^/]+/.test(v) && !v.startsWith('/')) throw new FakeRpcError(-32602, 'PresetError: paste a YouTube, TikTok, Instagram, Twitch or other video link, or a video file');
       if (p.references.some((r) => r.value === v)) throw new FakeRpcError(-32602, 'PresetError: that reference is already in this preset');
       let n = 1;
@@ -364,6 +390,20 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       p.references = p.references.filter((r) => r.id !== params.id);
       p.refs = p.references.length;
       return p;
+    }
+    case 'presets.learn': {
+      const p = editable(st, params.slug);
+      if (!p.references.length) throw new FakeRpcError(-32602, 'ValueError: add a reference first');
+      const running = st.jobs.find((j) => j.kind === 'learn' && j.params.slug === p.slug && (j.state === 'queued' || j.state === 'running'));
+      if (running) return running;
+      const j = job({ id: `j${seq++}`, kind: 'learn', params: { slug: p.slug, name: p.name }, state: 'running', stage: 'learn:measure:captions', progress: 0.3 });
+      st.jobs.unshift(j);
+      return j;
+    }
+    case 'presets.openReport': {
+      const p = findPreset(st, params.slug);
+      if (!p.report) throw new FakeRpcError(-32603, "FileNotFoundError: there's no style report yet: learn the style first");
+      return { ok: true };
     }
     case 'presets.export': {
       const p = findPreset(st, params.slug);

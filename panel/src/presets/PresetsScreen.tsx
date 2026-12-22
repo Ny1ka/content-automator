@@ -21,6 +21,8 @@ import {
   Toggle,
 } from '../ui';
 import { MAX_REFS, refLabel, shortDate } from './format';
+import { LearnStyle } from './LearnStyle';
+import { refStatus } from './learned';
 import './PresetsScreen.css';
 
 const STARTS = [
@@ -294,6 +296,11 @@ function PresetDetailCard({
     }, 350);
   }
 
+  async function learned() {
+    await got.reload();
+    await onChanged();
+  }
+
   async function rename(name: string) {
     if (!p || name === p.name) return;
     const r = await act('rename the preset', () => client.call('presets.rename', { slug, name }));
@@ -354,6 +361,7 @@ function PresetDetailCard({
       </fieldset>
 
       <References p={p} ro={ro} act={act} onChange={async (d) => { setP(d); await onChanged(); }} />
+      {ro ? null : <LearnStyle p={p} act={act} onLearned={learned} />}
 
       <div className="ca-row ca-presets__actions">
         {isDefault || p.aspect === '16:9' ? null : (
@@ -466,6 +474,7 @@ function References({ p, ro, act, onChange }: { p: PresetDetail; ro: boolean; ac
                 {refLabel(r)}
               </span>
               <span className="ca-spacer" />
+              {ro ? null : <RefBadge r={r} />}
               {ro ? null : (
                 <IconButton
                   icon="x"
@@ -515,6 +524,15 @@ function References({ p, ro, act, onChange }: { p: PresetDetail; ro: boolean; ac
         </form>
       )}
     </SettingsSection>
+  );
+}
+
+function RefBadge({ r }: { r: PresetDetail['references'][number] }) {
+  const { label, tone } = refStatus(r);
+  return (
+    <span title={r.error}>
+      <Badge tone={tone}>{label}</Badge>
+    </span>
   );
 }
 

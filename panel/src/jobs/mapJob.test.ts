@@ -44,5 +44,11 @@ describe('mapJob', () => {
     expect(held.status).toBe('paused');
     expect(held.meta).toBe('Paused while you’re live');
   });
-});
 
+  it('maps a learn job to its preset and stages', () => {
+    const m = mapJob(job({ id: 'l', kind: 'learn', params: { slug: 'kai', name: 'Kai’s reels' }, state: 'running', stage: 'learn:measure:captions', progress: 0.4 }));
+    expect(m.title).toBe('Learn style · Kai’s reels');
+    expect(m.stage).toBe('Measure references');
+    expect(m.stages?.map((s) => s.status)).toEqual(['active', 'pending', 'pending', 'pending', 'pending']);
+  });
+});

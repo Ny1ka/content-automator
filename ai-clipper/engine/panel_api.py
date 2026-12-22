@@ -633,7 +633,16 @@ def register(
             raise ValueError("built-in presets can't learn; duplicate it first")
         if not store.refs(slug)["refs"]:
             raise ValueError("add a reference first")
-        return _job(engine.queue.submit("learn", {"slug": slug}, dedupe_key=f"learn:{slug}"))
+        name = store.summary(slug)["name"]
+        return _job(engine.queue.submit("learn", {"slug": slug, "name": name}, dedupe_key=f"learn:{slug}"))
+
+    def open_report(p: dict[str, Any]) -> dict[str, Any]:
+        """Open a preset's style report in the browser. Only that file: the panel never passes a path."""
+        f = presets_store().folder(str(p["slug"])) / "report.html"
+        if not f.is_file():
+            raise FileNotFoundError("there's no style report yet: learn the style first")
+        (opener or _open)(["open", str(f)])
+        return {"ok": True}
 
     def submit_tier2(_: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
@@ -669,6 +678,7 @@ def register(
         "presets.export": presets_export,
         "presets.import": lambda p: presets_store().import_zip(Path(str(p["path"]))),
         "presets.learn": submit_learn,
+        "presets.openReport": open_report,
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,
         "twitch.connectPoll": tw.poll,

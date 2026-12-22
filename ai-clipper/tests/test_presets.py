@@ -258,6 +258,31 @@ def test_presets_over_rpc(tmp_path: Path, daemon: Daemon) -> None:
             c.call("build.submit", {"vod": "f" * 16, "window": [1, 2], "presets": ["nope"]})
 
 
+def test_learn_over_rpc(tmp_path: Path, daemon: Daemon) -> None:
+    engine = daemon.engine
+    opened: list[list[str]] = []
+    policy = EnginePolicy(Settings(engine.root), apply_background=lambda on: True)
+    settings = register(daemon, engine, policy=policy, opener=opened.append)
+    settings.patch({"folders": {"styles": str(tmp_path / "Styles")}})
+    with DaemonClient(daemon.port, daemon.token) as c:
+        c.call("presets.create", {"name": "Mine"})
+        with pytest.raises(RpcCallError, match="add a reference first"):
+            c.call("presets.learn", {"slug": "mine"})
+        with pytest.raises(RpcCallError, match="built-in"):
+            c.call("presets.learn", {"slug": "shorts_9x16"})
+        with pytest.raises(RpcCallError, match="no preset"):
+            c.call("presets.learn", {"slug": "nope"})
+        with pytest.raises(RpcCallError, match="no style report yet"):
+            c.call("presets.openReport", {"slug": "mine"})
+        c.call("presets.addRef", {"slug": "mine", "value": "https://youtu.be/a"})
+        job = c.call("presets.learn", {"slug": "mine"})
+        assert job["kind"] == "learn" and job["params"] == {"slug": "mine", "name": "Mine"}
+        assert c.call("presets.learn", {"slug": "mine"})["id"] == job["id"]  # one at a time per preset
+        (tmp_path / "Styles" / "mine" / "report.html").write_text("<html></html>")
+        assert c.call("presets.openReport", {"slug": "mine"}) == {"ok": True}
+        assert opened == [["open", str(tmp_path / "Styles" / "mine" / "report.html")]]
+
+
 def test_build_uses_a_user_preset(tmp_path: Path) -> None:
     from edit_ir.model import EditIR
     from engine.build import build

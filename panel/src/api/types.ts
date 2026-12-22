@@ -218,12 +218,36 @@ export interface PresetSummary {
   score: number | null;
 }
 
+/** Set by Learn Style: links wait for the downloader. */
+export type RefStatus = 'measured' | 'missing' | 'failed' | 'needs_download';
+
 export interface PresetRef {
   id: string;
   kind: 'link' | 'file';
   value: string;
   added: string;
   analyzed: string | null;
+  status?: RefStatus;
+  error?: string;
+}
+
+/** One measured number across the references (styles/measure/measure.py `aggregate`). */
+export interface LearnedValue {
+  median: number;
+  min: number;
+  max: number;
+  n: number;
+}
+
+/** What Learn Style found (styles/learn.py), kept in refs.json. */
+export interface Learning {
+  learned: string;
+  references: number;
+  /** fields every reference agrees on */
+  signature: string[];
+  values: Record<string, LearnedValue>;
+  choices: Record<string, string>;
+  rules: { trigger: string; media: string; share: number; count: number }[];
 }
 
 /** The parts of style.json the panel edits; the engine validates every change. */
@@ -244,6 +268,9 @@ export interface PresetDetail extends PresetSummary {
   style_md: string;
   references: PresetRef[];
   folder: string;
+  learning?: Learning | null;
+  /** report.html in the preset folder, once learned */
+  report?: string | null;
 }
 
 export type StylePatch = { [K in keyof StyleValues]?: Partial<NonNullable<StyleValues[K]>> } & { description?: string };
@@ -283,6 +310,8 @@ export interface Methods {
   'presets.removeRef': [{ slug: string; id: string }, PresetDetail];
   'presets.export': [{ slug: string; dest?: string }, { path: string }];
   'presets.import': [{ path: string }, PresetSummary];
+  'presets.learn': [{ slug: string }, Job];
+  'presets.openReport': [{ slug: string }, { ok: boolean }];
   'twitch.status': [Record<string, never>, TwitchStatus];
   'twitch.connectStart': [{ client_id?: string }, TwitchStart];
   'twitch.connectPoll': [Record<string, never>, { state: 'idle' | 'pending' | 'connected' | 'expired'; login?: string }];

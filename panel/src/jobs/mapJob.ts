@@ -22,6 +22,13 @@ const DETECT_STAGES: [string, string][] = [
   ['score', 'Score'],
   ['label', 'Label'],
 ];
+export const LEARN_STAGES: [string, string][] = [
+  ['measure', 'Measure references'],
+  ['combine', 'Combine'],
+  ['effects', 'Effects across references'],
+  ['notes', 'Write style notes'],
+  ['report', 'Report'],
+];
 const TIER2_STAGES: [string, string][] = [
   ['env', 'Runtime'],
   ['packages', 'Packages'],
@@ -33,6 +40,7 @@ function stagesFor(job: Job): [string, string][] | null {
   if (job.kind === 'tier2.install') return TIER2_STAGES;
   if (job.kind === 'build') return BUILD_STAGES;
   if (job.kind === 'detect') return DETECT_STAGES;
+  if (job.kind === 'learn') return LEARN_STAGES;
   return null;
 }
 
@@ -48,6 +56,7 @@ export function jobTitle(job: Job): string {
   if (job.kind === 'index') return `Index · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'tier2.install') return 'Download · Qwen3.5 2B';
   if (job.kind === 'detect') return `Detect clips · ${basename(String(job.params.vod ?? 'VOD'))}`;
+  if (job.kind === 'learn') return `Learn style · ${String(job.params.name ?? job.params.slug ?? 'preset')}`;
   if (job.kind === 'build') {
     const what =
       typeof job.params.title === 'string' && job.params.title

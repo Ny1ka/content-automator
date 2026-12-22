@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RpcClient } from '../api/rpc';
-import { detectResult, fakeState, fakeWebSocketClass, job, type FakeState } from '../../tests/fakeDaemon';
+import { detectResult, fakeState, fakeWebSocketClass, job, learnedPreset, learning, type FakeState } from '../../tests/fakeDaemon';
 import { App } from './App';
 import { DaemonProvider } from './daemon';
 import { TwitchSection } from '../settings/TwitchSection';
@@ -310,6 +310,81 @@ describe('presets', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Presets' }));
     return screen.findByRole('list', { name: 'Presets' });
   }
+
+  it('shows what Learn Style found: always the same, what varies, insert rules and the report', async () => {
+    const st = fakeState();
+    st.presets.splice(1, 0, learnedPreset());
+    await openPresets(st);
+    await userEvent.click(screen.getByRole('button', { name: /Funny short/ }));
+    const detail = await screen.findByRole('region', { name: 'Funny short preset' });
+    const refs = within(detail).getByRole('list', { name: 'References' });
+    expect(within(refs).getAllByText('Measured')).toHaveLength(2);
+    expect(within(refs).getByText('Needs download')).toBeInTheDocument();
+    const learn = within(detail).getByRole('region', { name: 'Learn style' });
+    expect(within(learn).getByText('Learned from 2 of 3 references, Dec 18. 1 wasn’t measured.')).toBeInTheDocument();
+    expect(within(learn).getByText('Punch zoom')).toBeInTheDocument();
+    expect(within(learn).getByText('1.25×')).toBeInTheDocument();
+    expect(within(learn).getByText('References 1.22–1.28×')).toBeInTheDocument();
+    expect(within(learn).getByText('All 2 references')).toBeInTheDocument();
+    expect(within(learn).queryByText('Smooth zoom')).not.toBeInTheDocument(); // 0: it doesn't
+    expect(within(learn).getByText('Impact captions · whoosh on every zoom')).toBeInTheDocument();
+    expect(within(learn).getByText('Cuts per minute')).toBeInTheDocument();
+    expect(within(learn).getByText('References 6–22')).toBeInTheDocument();
+    const rules = within(learn).getByRole('list', { name: 'Insert rules' });
+    expect(within(rules).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'A laugh or scream→meme71%',
+      'Names something→photo62%',
+      'Any other line→clip40%',
+    ]);
+    expect(within(learn).getByText(/Links need the downloader/)).toBeInTheDocument();
+    await userEvent.click(within(learn).getByRole('button', { name: 'Open style report' }));
+    expect(st.calls.at(-1)).toEqual({ method: 'presets.openReport', params: { slug: 'funny_short' } });
+    expect(within(learn).getByRole('button', { name: 'Re-learn' })).toBeEnabled();
+  });
+
+  it('learns a style as a job, follows its stages, and shows the result', async () => {
+    const st = fakeState();
+    st.presets.splice(1, 0, { ...learnedPreset(), learning: null, report: null, learned: null, references: learnedPreset().references.slice(0, 1) });
+    const { WS } = mount(st);
+    await userEvent.click(await screen.findByRole('tab', { name: 'Presets' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Funny short/ }));
+    const learn = await screen.findByRole('region', { name: 'Learn style' });
+    expect(within(learn).getByText(/1 reference to learn from/)).toBeInTheDocument();
+    await userEvent.click(within(learn).getByRole('button', { name: 'Learn style' }));
+    expect(await within(learn).findByText('Reading captions')).toBeInTheDocument();
+    expect(within(learn).getAllByText('Measure references')).toHaveLength(2); // the bar's label and the stage
+    expect(within(learn).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '30');
+    const j = st.jobs[0]!;
+    expect(j.params).toEqual({ slug: 'funny_short', name: 'Funny short' });
+    Object.assign(j, { state: 'done', progress: 1, stage: 'learn:done' });
+    Object.assign(st.presets[1]!, { learning: learning(), learned: '2026-12-21T12:00:00Z', report: '/x/report.html' });
+    act(() => WS.instances[0]!.emit('job.event', { seq: 1, job_id: j.id, type: 'state', data: {}, ts: 0 }));
+    expect(await within(learn).findByText('Always the same')).toBeInTheDocument();
+    expect(within(learn).getByRole('button', { name: 'Re-learn' })).toBeInTheDocument();
+  });
+
+  it('cancels learning, and needs a file before it can learn', async () => {
+    const st = fakeState();
+    const p = { ...learnedPreset(), learning: null, report: null, learned: null };
+    st.presets.splice(1, 0, p);
+    st.jobs.unshift(job({ id: 'jl', kind: 'learn', params: { slug: 'funny_short' }, state: 'running', stage: 'learn:effects', progress: 0.85 }));
+    await openPresets(st);
+    await userEvent.click(screen.getByRole('button', { name: /Funny short/ }));
+    const learn = await screen.findByRole('region', { name: 'Learn style' });
+    expect(await within(learn).findByText('Effects across references', { selector: '.ca-progress *' })).toBeInTheDocument();
+    await userEvent.click(within(learn).getByRole('button', { name: 'Cancel' }));
+    expect(st.calls.at(-1)).toEqual({ method: 'jobs.cancel', params: { id: 'jl' } });
+  });
+
+  it('can’t learn from links alone', async () => {
+    const st = fakeState();
+    st.presets.splice(1, 0, { ...learnedPreset(), learning: null, report: null, learned: null, references: learnedPreset().references.slice(2) });
+    await openPresets(st);
+    await userEvent.click(screen.getByRole('button', { name: /Funny short/ }));
+    const learn = await screen.findByRole('region', { name: 'Learn style' });
+    expect(within(learn).getByRole('button', { name: 'Learn style' })).toBeDisabled();
+    expect(within(learn).getByText(/Add video files to learn from now/)).toBeInTheDocument();
+  });
 
   it('lists builtins read-only and duplicates one into an editable preset', async () => {
     const st = fakeState();

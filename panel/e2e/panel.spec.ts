@@ -128,7 +128,8 @@ for (const width of WIDTHS) {
       await page.goto('/');
       await page.getByRole('tab', { name: 'Presets' }).click();
       await expect(page.getByRole('region', { name: 'Funny short preset' })).toBeVisible();
-      await expect(page.getByText('YouTube · dQw4w9')).toBeVisible();
+      await expect(page.getByText('reel_0412.mp4')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Learn style' })).toBeVisible();
       await expect(page).toHaveScreenshot(`presets-${width}.png`, { fullPage: true });
       await axe(page, 'presets');
       await noOverflow(page);
