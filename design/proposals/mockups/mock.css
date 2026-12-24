@@ -40,3 +40,5 @@ body { margin: 0; background: var(--bg-0); color: var(--ink); font-family: var(-
 .mock-val__text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
 .mock-val__num { flex: none; color: var(--ink); }
 .mock-report .mock-shot { flex: 0 0 auto; width: calc(3 * var(--space-8)); }
+/* Menu bar (M7.2): a themed frame sets its own ink, not the page's */
+.mock-frame > [data-theme] { color: var(--ink); background: var(--bg-1); }

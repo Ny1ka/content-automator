@@ -6,6 +6,12 @@ export interface CaHost {
   resolveStatus(): Promise<unknown>;
   chooseFolder?(defaultPath?: string): Promise<string | null>;
   chooseFile?(defaultPath?: string): Promise<string | null>;
+  /** Which shell: Resolve's Workflow Integration plugin, or the menu-bar app (M7.2). */
+  kind?: 'resolve' | 'menubar';
+  /** menu-bar app only: open a file in its default app, open the full window, quit */
+  openPath?(path: string): Promise<void>;
+  openWindow?(tab?: string): Promise<void>;
+  quit?(): Promise<void>;
 }
 
 declare global {

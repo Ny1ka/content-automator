@@ -12,6 +12,12 @@
 - First run offers the speech-to-text model next to Qwen, so the first index doesn't stop for a 1.5 GB
   download.
 - The Qwen download works from an installed copy (it uses the bundled uv and Python).
+- The menu-bar app's popover (M7.2, design/proposals/MenuBar.md). It shows what's running, what's next
+  and what's ready, plus Index a VOD and an "I'm streaming" switch.
+  - **Themes:** it follows the Mac's light or dark appearance.
+  - **Native shell:** waits on approving Rust for Tauri (ADR 0036).
+- An "I'm streaming" pause that works without OBS (`paused_by_hand`). The engine status says why it's
+  paused.
 
 ## Unreleased: phase 6 (polish)
 

@@ -313,6 +313,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
       headless: false,
       resource_mode: 'balanced',
       pause_while_live: true,
+      paused_by_hand: false,
       default_preset: 'shorts_9x16',
       folders: { vods: '~/Movies', library: '~/Movies/Content Automator/Library', renders: '~/Movies/Content Automator/Renders', styles: '~/Movies/Content Automator/Styles' },
       ai: { tier1: true, tier2: true },
@@ -414,8 +415,10 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       return st.vods;
     case 'jobs.list':
       return st.jobs;
-    case 'engine.status':
-      return st.engine;
+    case 'engine.status': {
+      if (st.settings.paused_by_hand) return { ...st.engine, paused: true, reason: 'hand' };
+      return { ...st.engine, reason: st.engine.paused ? 'live' : null };
+    }
     case 'find.candidates':
       return { candidates: st.candidates.slice(0, Number(params.k ?? 15)) };
     case 'build.submit': {

@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import './ui';
 import { App } from './app/App';
 import { Gallery } from './gallery/Gallery';
+import { applyTheme } from './app/theme';
+import { MenuBarApp } from './menubar/MenuBar';
 
 function useHashRoute(): string {
   const [hash, setHash] = useState(window.location.hash);
@@ -16,9 +18,13 @@ function useHashRoute(): string {
 
 function Root() {
   const route = useHashRoute();
-  return route.startsWith('#/gallery') ? <Gallery /> : <App />;
+  // The menu-bar app (#/menubar popover, #/window) follows the Mac's appearance; the Resolve panel is dark.
+  const appMode = route.startsWith('#/menubar') || route.startsWith('#/window');
+  useEffect(() => applyTheme(appMode ? 'system' : 'dark'), [appMode]);
+  if (route.startsWith('#/gallery')) return <Gallery />;
+  if (route.startsWith('#/menubar')) return <MenuBarApp />;
+  return <App />;
 }
 
-document.documentElement.dataset.theme = 'dark'; // the Resolve panel is always dark
 const el = document.getElementById('root');
 if (el) createRoot(el).render(<StrictMode><Root /></StrictMode>);

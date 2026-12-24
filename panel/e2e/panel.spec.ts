@@ -207,6 +207,38 @@ for (const width of WIDTHS) {
   });
 }
 
+for (const scheme of ['dark', 'light'] as const) {
+  test(`menu-bar popover (${scheme}) matches its baseline and passes axe`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const st = fakeState({ resolve: { state: 'offline' } });
+    st.jobs = [
+      job({ id: 'r', state: 'running', stage: 'index:transcript', progress: 0.62, eta_s: 360 }),
+      job({ id: 'q', kind: 'build', state: 'queued', params: { vod: '/Users/me/Movies/2026-12-18 stream.mp4', candidate: 2 } }),
+      job({ id: 'b', kind: 'build', state: 'done', params: { vod: '/Users/me/Movies/2026-12-18 stream.mp4', candidate: 1 },
+        result: { deliverables: [{ name: 'short', video: '/r/short_v1.mp4', ir: '/e/v1.ir.json', timeline: null, headless: true, duration_s: 38, title: null }] } }),
+    ];
+    await withDaemon(page, st);
+    await page.addInitScript((url) => {
+      (window as unknown as { caHost: unknown }).caHost = {
+        kind: 'menubar',
+        daemonInfo: async () => ({ ok: true, url, token: 't' }),
+        resolveStatus: async () => ({}),
+        chooseFile: async () => null,
+        openPath: async () => {},
+        openWindow: async () => {},
+        quit: async () => {},
+      };
+    }, WS_URL);
+    await page.goto('/#/menubar');
+    await expect(page.getByRole('region', { name: 'Now' }).getByText('Transcribing')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+    await expect(page).toHaveScreenshot(`menubar-${scheme}-360.png`, { fullPage: true });
+    await axe(page, `menubar ${scheme}`);
+    await noOverflow(page);
+  });
+}
+
 test('paused-while-live and build picker match their baselines', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   const st = busyQueue();

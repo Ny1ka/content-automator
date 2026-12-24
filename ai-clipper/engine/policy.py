@@ -139,9 +139,9 @@ class EnginePolicy:
 
     def paused(self) -> bool:
         s = self._current()
-        p = bool(s["pause_while_live"]) and self.obs.live()
+        p = bool(s["paused_by_hand"]) or (bool(s["pause_while_live"]) and self.obs.live())
         if p != self._paused_logged:
-            log.info("paused while live" if p else "resumed")
+            log.info(("paused by hand" if s["paused_by_hand"] else "paused while live") if p else "resumed")
             self._paused_logged = p
         return p
 
@@ -154,8 +154,11 @@ class EnginePolicy:
     def status(self) -> dict[str, Any]:
         s = self._current()
         obs = self.obs.state()
+        live = bool(s["pause_while_live"]) and (obs["streaming"] or obs["recording"])
+        by_hand = bool(s["paused_by_hand"])
         return {
-            "paused": bool(s["pause_while_live"]) and (obs["streaming"] or obs["recording"]),
+            "paused": by_hand or live,
+            "reason": "hand" if by_hand else "live" if live else None,
             "pause_while_live": bool(s["pause_while_live"]),
             "obs": obs,
             "resource_mode": s["resource_mode"],

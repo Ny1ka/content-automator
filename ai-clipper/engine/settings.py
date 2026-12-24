@@ -22,6 +22,7 @@ DEFAULTS: dict[str, Any] = {
     "headless": False,  # the user chose to keep going without Resolve during first run
     "resource_mode": "balanced",
     "pause_while_live": True,
+    "paused_by_hand": False,  # the "I'm streaming" switch (§4 "pauses on request"; the menu-bar app, M7.2)
     "default_preset": "shorts_9x16",
     "folders": {
         "vods": "~/Movies",

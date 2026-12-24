@@ -36,6 +36,8 @@ export interface Settings {
   headless: boolean;
   resource_mode: ResourceMode;
   pause_while_live: boolean;
+  /** the "I'm streaming" switch: hold jobs until it's off (M7.2) */
+  paused_by_hand: boolean;
   /** a preset slug: a builtin or one of the user's (M4.1) */
   default_preset: string;
   folders: { vods: string; library: string; renders: string; styles: string };
@@ -101,6 +103,8 @@ export interface VodFile {
 
 export interface EngineStatus {
   paused: boolean;
+  /** why: the switch ("hand") or OBS live ("live") */
+  reason?: 'hand' | 'live' | null;
   pause_while_live: boolean;
   obs: { obs_running: boolean; streaming: boolean; recording: boolean };
   resource_mode: ResourceMode;

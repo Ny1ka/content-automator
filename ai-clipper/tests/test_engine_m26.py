@@ -79,6 +79,19 @@ def test_policy_pause_and_worker_slots(tmp_path: Path) -> None:
     assert pol.status()["paused"] is True and pol.status()["obs"]["streaming"] is True
     settings.patch({"pause_while_live": False})
     assert not pol.paused() and pol.may_start(0)
+    assert pol.status()["reason"] is None
+
+
+def test_im_streaming_switch_pauses_without_obs(tmp_path: Path) -> None:
+    """§4 "pauses on request": the menu-bar app's switch holds jobs even with OBS closed (M7.2)."""
+    settings = Settings(tmp_path)
+    obs = FakeObs()
+    pol = EnginePolicy(settings, obs, apply_background=lambda on: True)
+    settings.patch({"paused_by_hand": True})
+    assert pol.paused() and not pol.may_start(0)
+    assert pol.status()["paused"] is True and pol.status()["reason"] == "hand"
+    settings.patch({"paused_by_hand": False})
+    assert not pol.paused() and pol.status()["reason"] is None
 
 
 def test_worker_does_not_claim_while_gated(tmp_path: Path) -> None:

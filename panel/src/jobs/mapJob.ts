@@ -79,6 +79,8 @@ function stageKey(job: Job): string | null {
 export function jobTitle(job: Job): string {
   if (job.kind === 'index') return `Index · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'tier2.install') return 'Download · Qwen3.5 2B';
+  if (job.kind === 'speech.install') return 'Download · speech model';
+  if (job.kind === 'polish.apply') return 'Polish · new version';
   if (job.kind === 'library.scan') return 'Scan · media library';
   if (job.kind === 'clip.install') return 'Download · picture search';
   if (job.kind === 'library.link') return `Download · ${String(job.params.url ?? 'link')}`;
