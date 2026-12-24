@@ -1,3 +1,6 @@
 .DS_Store
 # design system source archive; unpacked into design/system/
 content-automator-design-system.zip
+
+# installer output (ai-clipper/installer/build.py)
+/dist/

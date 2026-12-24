@@ -7,6 +7,7 @@ import logging
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -105,7 +106,15 @@ def tier1_available() -> bool:
 def ai_status(engine: Engine, settings: Settings) -> dict[str, Any]:
     s = settings.get()["ai"]
     installing = [j for j in engine.queue.list(states=[JobState.QUEUED, JobState.RUNNING], kind="tier2.install")]
+    speech = [j for j in engine.queue.list(states=[JobState.QUEUED, JobState.RUNNING], kind="speech.install")]
     return {
+        "speech": {
+            "enabled": True,
+            "available": speech_installed(),
+            "name": f"Speech to text (Whisper {SPEECH_MODEL})",
+            "size_gb": SPEECH_GB,
+            "install_job": speech[0].id if speech else None,
+        },
         "tier1": {"enabled": s["tier1"], "available": tier1_available(), "name": "Apple on-device model"},
         "tier2": {
             "enabled": s["tier2"],
@@ -118,17 +127,45 @@ def ai_status(engine: Engine, settings: Settings) -> dict[str, Any]:
     }
 
 
+def find_uv() -> str | None:
+    """uv on PATH, else the one the installer bundles (…/Content Automator/bin/uv, next to runtime/python)."""
+    bundled = Path(sys.prefix).parent.parent / "bin" / "uv"
+    return shutil.which("uv") or (str(bundled) if bundled.is_file() else None)
+
+
+SPEECH_MODEL = "medium"  # index/pipeline.py's whisper_model default
+SPEECH_GB = 1.5
+
+
+def speech_installed(model: str = SPEECH_MODEL) -> bool:
+    snap = Path.home() / ".cache/huggingface/hub" / f"models--Systran--faster-whisper-{model}" / "snapshots"
+    return any(p.exists() for p in snap.glob("*/model.bin"))
+
+
+def run_install_speech(ctx: JobContext) -> dict[str, Any]:
+    """Download the speech-to-text model at first run, instead of in the middle of the first index (M7.1).
+    The same Hugging Face download indexing makes; nothing new is fetched."""
+    import importlib
+
+    download: Callable[[str], str] = importlib.import_module("faster_whisper.utils").download_model
+    ctx.progress("speech:model", 0.05)
+    path = download(SPEECH_MODEL)
+    ctx.progress("speech:done", 0.99)
+    return {"installed": speech_installed(), "model": SPEECH_MODEL, "path": str(path)}
+
+
 def run_install_tier2(ctx: JobContext) -> dict[str, Any]:
     """Create the Tier 2 env and download the model (the user asked for it in the panel; ADR 0007)."""
     from ai.backends import tier2_python
 
     py = tier2_python()
     venv = py.parent.parent
-    uv = shutil.which("uv")
+    uv = find_uv()
     if uv is None:
         raise RuntimeError("uv isn't installed; install it from https://docs.astral.sh/uv/ and try again")
     steps: list[tuple[str, float, list[str]]] = [
-        ("tier2:env", 0.05, [uv, "venv", "-q", "--allow-existing", "-p", "3.13", str(venv)]),
+        # on this interpreter (the installer's bundled Python, or the dev venv's), so uv fetches no Python
+        ("tier2:env", 0.05, [uv, "venv", "-q", "--allow-existing", "-p", sys.executable, str(venv)]),
         ("tier2:packages", 0.15, [uv, "pip", "install", "-q", "-p", str(py), "mlx-vlm", "pydantic", "pillow"]),
         ("tier2:model", 0.45, [str(py), "-I", "-c", f"from mlx_vlm import load; load({TIER2_MODEL!r})"]),
     ]
@@ -603,6 +640,7 @@ def register(
     pol = policy or EnginePolicy(settings)
     tw = twitch or TwitchConnect(settings, opener=opener)
     engine.register("tier2.install", run_install_tier2)
+    engine.register("speech.install", run_install_speech)
     engine.register("build", build_handler(engine, settings))
     engine.register("detect", detect_handler(engine))
     engine.register("learn", learn_handler(engine, settings))
@@ -699,12 +737,18 @@ def register(
 
         return _job(engine.queue.submit("tier2.install", {}, dedupe_key="tier2.install"))
 
+    def submit_speech(_: dict[str, Any]) -> dict[str, Any]:
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+
+        return _job(engine.queue.submit("speech.install", {}, dedupe_key="speech.install"))
+
     methods: dict[str, Callable[[dict[str, Any]], Any]] = {
         "resolve.status": lambda p: status.get(),
         "settings.get": lambda p: settings.get(),
         "settings.set": set_settings,
         "ai.status": lambda p: ai_status(engine, settings),
         "ai.installTier2": submit_tier2,
+        "ai.installSpeech": submit_speech,
         "storage.get": lambda p: storage(engine.root),
         "storage.clear": lambda p: clear_storage(engine),
         "folders.inspect": lambda p: inspect_folder(str(p["path"])),

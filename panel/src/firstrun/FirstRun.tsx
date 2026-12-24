@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import type { Settings, SettingsPatch } from '../api/types';
+import { useState, type ReactNode } from 'react';
+import type { Job, Settings, SettingsPatch } from '../api/types';
 import { FolderField } from '../app/FolderField';
 import { useDaemon, useRpc } from '../app/daemon';
 import { fmtEta, plainError } from '../app/format';
 import { Badge, Banner, Button, PresetCard, Progress, Stages, type Stage } from '../ui';
 
-const STEPS = ['Resolve', 'Folders', 'On-device model'];
+const STEPS = ['Resolve', 'Folders', 'Models'];
 
 export interface FirstRunProps {
   settings: Settings;
@@ -114,28 +114,19 @@ function FoldersStep({ settings, onSettings, onBack, onNext }: FirstRunProps & {
 }
 
 function ModelStep({ onNext }: { onNext: () => void }) {
-  const { client } = useDaemon();
   const ai = useRpc('ai.status', undefined, { onEvents: true });
   const jobs = useRpc('jobs.list', { limit: 20 }, { onEvents: true });
-  const [error, setError] = useState<string>();
   const t1 = ai.data?.tier1;
-  const t2 = ai.data?.tier2;
-  const job = jobs.data?.find((j) => j.kind === 'tier2.install' && (j.state === 'running' || j.state === 'queued'));
-  const failed = !job ? jobs.data?.find((j) => j.kind === 'tier2.install' && j.state === 'failed' && j.updated_at * 1000 > Date.now() - 600_000) : undefined;
-  const size = `${t2?.size_gb ?? 2.4} GB`;
-  async function download() {
-    setError(undefined);
-    try {
-      await client.call('ai.installTier2');
-      jobs.reload();
-      ai.reload();
-    } catch (e) {
-      setError(plainError(e instanceof Error ? e.message : String(e)));
-    }
-  }
+  const running = (kind: string) => jobs.data?.find((j) => j.kind === kind && (j.state === 'running' || j.state === 'queued'));
+  const busy = !!running('speech.install') || !!running('tier2.install');
+  const allIn = !!ai.data?.speech?.available && !!ai.data?.tier2.available;
+  const reload = () => {
+    jobs.reload();
+    ai.reload();
+  };
   return (
     <>
-      <h1 className="title">Add the on-device model</h1>
+      <h1 className="title">Download the models</h1>
       {t1 ? (
         t1.available ? (
           <Banner tone="signal" icon="check" compact>
@@ -143,57 +134,102 @@ function ModelStep({ onNext }: { onNext: () => void }) {
           </Banner>
         ) : (
           <Banner tone="neutral" icon="info" compact>
-            The Apple on-device model isn’t available on this Mac, so this download does more of the work.
+            The Apple on-device model isn’t available on this Mac, so the Qwen download does more of the work.
           </Banner>
         )
       ) : null}
-      <div className="ca-card ca-cardpad">
-        <div className="ca-row">
-          <span className="heading">Qwen3.5 2B</span>
-          <span className="ca-spacer" />
-          <span className="timecode">{size}</span>
-        </div>
-        <span className="body ca-muted">
-          Lets the editor read video frames and screenshots, and backs up the Apple model. One-time download. It stays on this Mac and never sends your video anywhere.
-        </span>
-        {t2?.available ? (
-          <Badge tone="signal" icon="check">
-            Downloaded
-          </Badge>
-        ) : null}
-        {job ? <Progress value={Math.round(job.progress * 100)} label="Downloading" detail={fmtEta(job.eta_s) ?? 'This can take a few minutes'} /> : null}
-        {failed || error ? (
-          <Banner tone="danger" icon="alert" compact>
-            {`The download stopped: ${error ?? plainError(failed?.error)}. Try again, or skip and download it later in Settings.`}
-          </Banner>
-        ) : null}
-      </div>
+      {ai.data?.speech ? (
+        <ModelCard
+          name={ai.data.speech.name}
+          sizeGb={ai.data.speech.size_gb ?? 1.5}
+          available={ai.data.speech.available}
+          kind="speech.install"
+          method="ai.installSpeech"
+          jobs={jobs.data}
+          onChange={reload}
+        >
+          Turns what you say into text, for finding moments and for captions. Without it, it downloads during your first index.
+        </ModelCard>
+      ) : null}
+      <ModelCard
+        name="Qwen3.5 2B"
+        sizeGb={ai.data?.tier2.size_gb ?? 2.4}
+        available={!!ai.data?.tier2.available}
+        kind="tier2.install"
+        method="ai.installTier2"
+        jobs={jobs.data}
+        onChange={reload}
+      >
+        Lets the editor read video frames and screenshots, and backs up the Apple model.
+      </ModelCard>
+      <p className="caption ca-muted">One-time downloads. They stay on this Mac and never send your video anywhere.</p>
       <div className="ca-actions">
-        {t2?.available ? (
-          <Button variant="primary" size="lg" onClick={onNext}>
-            Continue
-          </Button>
-        ) : job ? (
-          <>
-            <Button size="lg" variant="ghost" onClick={() => void client.call('jobs.cancel', { id: job.id }).then(jobs.reload)}>
-              Cancel download
-            </Button>
-            <Button variant="primary" size="lg" onClick={onNext}>
-              Continue in background
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button size="lg" variant="ghost" onClick={onNext}>
-              Skip for now
-            </Button>
-            <Button variant="primary" size="lg" icon="download" onClick={download}>
-              {`Download ${size}`}
-            </Button>
-          </>
-        )}
+        <Button variant={allIn || busy ? 'primary' : 'ghost'} size="lg" onClick={onNext}>
+          {allIn ? 'Continue' : busy ? 'Continue in background' : 'Skip for now'}
+        </Button>
       </div>
     </>
+  );
+}
+
+function ModelCard({ name, sizeGb, available, kind, method, jobs, onChange, children }: {
+  name: string;
+  sizeGb: number;
+  available: boolean;
+  kind: string;
+  method: 'ai.installSpeech' | 'ai.installTier2';
+  jobs: Job[] | undefined;
+  onChange: () => void;
+  children: ReactNode;
+}) {
+  const { client } = useDaemon();
+  const [error, setError] = useState<string>();
+  const job = jobs?.find((j) => j.kind === kind && (j.state === 'running' || j.state === 'queued'));
+  const failed = !job ? jobs?.find((j) => j.kind === kind && j.state === 'failed' && j.updated_at * 1000 > Date.now() - 600_000) : undefined;
+  const size = `${sizeGb} GB`;
+  async function download() {
+    setError(undefined);
+    try {
+      await client.call(method);
+      onChange();
+    } catch (e) {
+      setError(plainError(e instanceof Error ? e.message : String(e)));
+    }
+  }
+  return (
+    <section className="ca-card ca-cardpad" aria-label={name}>
+      <div className="ca-row">
+        <span className="heading">{name}</span>
+        <span className="ca-spacer" />
+        <span className="timecode">{size}</span>
+      </div>
+      <span className="body ca-muted">{children}</span>
+      {available ? (
+        <Badge tone="signal" icon="check">
+          Downloaded
+        </Badge>
+      ) : job ? (
+        <>
+          <Progress value={Math.round(job.progress * 100)} label="Downloading" detail={fmtEta(job.eta_s) ?? 'This can take a few minutes'} />
+          <div className="ca-row">
+            <Button size="sm" variant="ghost" onClick={() => void client.call('jobs.cancel', { id: job.id }).then(onChange)}>
+              Cancel download
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="ca-row">
+          <Button icon="download" onClick={() => void download()}>
+            {`Download ${size}`}
+          </Button>
+        </div>
+      )}
+      {failed || error ? (
+        <Banner tone="danger" icon="alert" compact>
+          {`The download stopped: ${error ?? plainError(failed?.error)}. Try again, or skip and download it later in Settings.`}
+        </Banner>
+      ) : null}
+    </section>
   );
 }
 

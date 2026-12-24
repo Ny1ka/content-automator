@@ -106,7 +106,8 @@ def test_panel_methods_over_rpc(tmp_path: Path, daemon: Daemon) -> None:
             c.call("settings.set", {"resource_mode": "turbo"})
         assert e.value.code == -32602
         ai = c.call("ai.status")
-        assert set(ai) == {"tier1", "tier2", "tier3"} and ai["tier3"]["available"] is False
+        assert set(ai) == {"speech", "tier1", "tier2", "tier3"} and ai["tier3"]["available"] is False
+        assert ai["speech"]["size_gb"] == 1.5 and ai["speech"]["install_job"] is None
         assert c.call("storage.get")["items"][0]["id"] == "index"
         job = c.call("ai.installTier2")
         assert job["kind"] == "tier2.install"

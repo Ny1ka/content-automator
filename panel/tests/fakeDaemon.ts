@@ -322,6 +322,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
     jobs: [],
     resolve: { state: 'connected', product: 'DaVinci Resolve Studio', version: '21.0.3', studio: true, project: 'Stream edits' },
     ai: {
+      speech: { enabled: true, available: false, name: 'Speech to text (Whisper medium)', size_gb: 1.5, install_job: null },
       tier1: { enabled: true, available: true, name: 'Apple on-device model' },
       tier2: { enabled: true, available: true, name: 'Qwen3.5 2B', size_gb: 2.4, install_job: null },
       tier3: { enabled: false, available: false, name: 'Cloud model' },
@@ -388,6 +389,12 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       return st.resolve;
     case 'ai.status':
       return st.ai;
+    case 'ai.installSpeech': {
+      const j = job({ id: `j${seq++}`, kind: 'speech.install', params: {}, state: 'running', stage: 'speech:model', progress: 0.2, eta_s: 90 });
+      st.jobs.unshift(j);
+      if (st.ai.speech) st.ai.speech.install_job = j.id;
+      return j;
+    }
     case 'ai.installTier2': {
       const j = job({ id: `j${seq++}`, kind: 'tier2.install', params: {}, state: 'running', stage: 'tier2:packages', progress: 0.38, eta_s: 180 });
       st.jobs.unshift(j);

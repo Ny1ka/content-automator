@@ -174,3 +174,14 @@ where it came from and what Claude already verified, so the human test is the la
 - [ ] Wording: ask for changes the way you'd naturally say them. Note any request it misread or refused
   when it shouldn't have.
 
+
+## Phase 7: hardening
+
+- [ ] Installer: build it (`cd ai-clipper && uv run python -m installer.build`), then double-click
+  `dist/ContentAutomator-<version>.pkg`. It asks for your password, because it's unsigned and installs into
+  /Library. Afterwards:
+  - **CLI:** `content-automator agent status` should show it loaded with a pid.
+  - **Panel:** restart Resolve. The panel should connect without you starting anything in Terminal.
+  - **After a restart:** log out and back in. The engine should be running again.
+- [ ] First run on the installed copy: download the speech model and Qwen from the Models step. Then index
+  a VOD: it shouldn't stop to download anything.

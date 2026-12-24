@@ -129,6 +129,19 @@ describe('panel shell', () => {
     expect(screen.getByRole('button', { name: 'Continue in background' })).toBeInTheDocument();
   });
 
+  it('offers the speech model at first run, so the first index doesn’t stall on a download', async () => {
+    const st = fakeState();
+    st.settings.first_run_done = false;
+    mount(st);
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    const card = await screen.findByRole('region', { name: 'Speech to text (Whisper medium)' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Download 1.5 GB' }));
+    expect(st.calls.some((c) => c.method === 'ai.installSpeech')).toBe(true);
+    expect(await within(card).findByText('Downloading')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue in background' })).toBeInTheDocument();
+  });
+
   it('shows jobs as paused while OBS is live, with a reason in words', async () => {
     const st = fakeState({ jobs: [job({ id: 'r1', state: 'running', stage: 'index:shots', progress: 0.5 }), job({ id: 'q1', state: 'queued' })] });
     st.engine = { ...st.engine, paused: true, obs: { obs_running: true, streaming: true, recording: false } };

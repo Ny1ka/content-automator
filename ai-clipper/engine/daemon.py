@@ -300,16 +300,21 @@ def main() -> None:
         capabilities.write()  # ADR 0008: refreshed at every start
     except Exception:  # noqa: BLE001
         log.exception("capabilities probe failed")
+    from .agent import single_instance
     from .notify import osascript_notify
     from .panel_api import register
     from .policy import MODE_WORKERS
     from .settings import Settings
 
     engine = Engine()
-    policy = EnginePolicy(Settings(engine.root))
-    daemon = Daemon(engine, workers=max(MODE_WORKERS.values()), policy=policy, notifier=osascript_notify)
-    register(daemon, engine, policy=policy)
-    asyncio.run(daemon.serve())
+    with single_instance(engine.root) as mine:
+        if not mine:  # exit 0, so launchd's KeepAlive doesn't restart a second copy
+            log.info("another engine daemon is running; exiting")
+            return
+        policy = EnginePolicy(Settings(engine.root))
+        daemon = Daemon(engine, workers=max(MODE_WORKERS.values()), policy=policy, notifier=osascript_notify)
+        register(daemon, engine, policy=policy)
+        asyncio.run(daemon.serve())
 
 
 if __name__ == "__main__":

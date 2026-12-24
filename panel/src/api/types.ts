@@ -67,6 +67,8 @@ export interface TierStatus {
 }
 
 export interface AiStatus {
+  /** the speech-to-text model indexing needs (M7.1: offered at first run) */
+  speech?: TierStatus;
   tier1: TierStatus;
   tier2: TierStatus;
   tier3: TierStatus;
@@ -379,6 +381,7 @@ export interface Methods {
   'settings.set': [SettingsPatch, Settings];
   'ai.status': [Record<string, never>, AiStatus];
   'ai.installTier2': [Record<string, never>, Job];
+  'ai.installSpeech': [Record<string, never>, Job];
   'storage.get': [Record<string, never>, Storage];
   'storage.clear': [Record<string, never>, Storage & { freed_bytes: number }];
   'folders.inspect': [{ path: string }, FolderInfo];

@@ -1,6 +1,7 @@
 """`ca`: command-line client. Talks to the daemon when it runs, otherwise runs the engine in-process.
 
 ca daemon start|stop|status
+ca agent install|uninstall|status
 ca index <vod> [--transcript PATH] [--local] [--no-wait]
 ca jobs [--all] | ca jobs cancel <id>
 ca find <vod|hash> [-k 15] [--query TEXT] [--json]
@@ -58,6 +59,15 @@ def cmd_daemon(a: argparse.Namespace, root: Path) -> int:
     if info:
         print(f"already running (pid {info['pid']}, port {info['port']})")
         return 0
+    from . import agent
+
+    if agent.loaded() and agent.kickstart():  # the login agent owns the engine: start it there
+        for _ in range(100):
+            info = read_daemon_file(root)
+            if info:
+                print(f"started by the login agent (pid {info['pid']}, port {info['port']})")
+                return 0
+            time.sleep(0.1)
     logs = Path.home() / "Library" / "Logs" / "content-automator"
     logs.mkdir(parents=True, exist_ok=True)
     with open(logs / "daemon.log", "a") as log:
@@ -558,6 +568,27 @@ def cmd_polish(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+def cmd_agent(a: argparse.Namespace, root: Path) -> int:
+    from . import agent
+
+    if a.action == "install":
+        info = read_daemon_file(root)
+        if info and not agent.loaded():  # hand over from a manually started daemon
+            os.kill(int(info["pid"]), signal.SIGTERM)
+            for _ in range(50):
+                if read_daemon_file(root) is None:
+                    break
+                time.sleep(0.1)
+        path = agent.install(root)
+        print(f"installed {path}: the engine now starts at login and restarts if it crashes")
+        return 0
+    if a.action == "uninstall":
+        print("removed the login agent; the engine is stopped" if agent.uninstall() else "no login agent installed")
+        return 0
+    print(json.dumps(agent.status(), indent=1))
+    return 0
+
+
 def cmd_caps(a: argparse.Namespace, root: Path) -> int:
     from . import capabilities
 
@@ -576,6 +607,9 @@ def main(argv: list[str] | None = None) -> int:
 
     d = sub.add_parser("daemon", help="start/stop/status the engine daemon")
     d.add_argument("action", choices=["start", "stop", "status"])
+
+    ag = sub.add_parser("agent", help="install/uninstall/status the login agent (engine starts at login)")
+    ag.add_argument("action", choices=["install", "uninstall", "status"])
 
     i = sub.add_parser("index", help="index a VOD (proxy, transcript, audio, shots, vision, layout)")
     i.add_argument("vod")
@@ -715,6 +749,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_models(a, root)
     if a.cmd == "daemon":
         return cmd_daemon(a, root)
+    if a.cmd == "agent":
+        return cmd_agent(a, root)
     if a.cmd == "index":
         return cmd_index(a, root)
     if a.cmd == "jobs":

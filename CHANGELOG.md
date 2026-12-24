@@ -1,5 +1,18 @@
 # Changelog
 
+
+## Unreleased: phase 7 (hardening)
+
+- The engine can run as a login agent (M7.1, ADR 0035).
+  - **Commands:** `engine agent install|uninstall|status`.
+  - **Behaviour:** it starts at login and restarts if it crashes. Only one engine ever runs.
+- A macOS installer (M7.1): `uv run python -m installer.build` builds one offline .pkg (154 MB). It holds
+  its own Python, the engine, the panel plugin and the login agent.
+  - **Signing:** scripted, but it needs a Developer ID.
+- First run offers the speech-to-text model next to Qwen, so the first index doesn't stop for a 1.5 GB
+  download.
+- The Qwen download works from an installed copy (it uses the bundled uv and Python).
+
 ## Unreleased: phase 6 (polish)
 
 - Polish ops (M6.1, ADR 0031): the closed set of edits a polish request turns into (remove, set a value,
