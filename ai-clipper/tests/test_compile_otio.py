@@ -155,9 +155,9 @@ def test_overlapping_sound_effects_go_on_a_second_lane_not_dropped(tmp_path: Pat
 
 
 @pytest.mark.resolve
-def test_resolve_imports_the_otio_with_the_cut_in_place(tmp_path: Path, synth_vod: Path) -> None:
-    """The same importer free Resolve uses: every V1 clip lands on its record frames, captions on V4, and
-    every item is linked to its file (not offline)."""
+def test_resolve_imports_the_otio_and_its_xml_with_the_cut_in_place(tmp_path: Path, synth_vod: Path) -> None:
+    """The same importer free Resolve uses, on both files: every V1 clip lands on its record frames, the
+    captions on theirs, and every item is linked to its file (not offline)."""
     from resolve_api import SPIKE_PREFIX, ResolveApp, try_connect
 
     raw = try_connect()
@@ -169,20 +169,19 @@ def test_resolve_imports_the_otio_with_the_cut_in_place(tmp_path: Path, synth_vo
     app = ResolveApp(raw)
     project = app.open_project(f"{SPIKE_PREFIX}-otio")
     name = f"otio_{tmp_path.name[-8:]}"
-    old = project.timeline(name)
-    if old is not None:
-        project.media_pool.delete_timelines([old])
-    tl = project.media_pool.import_timeline_file(res.out, name=name, media=res.media)
-    start = tl.start_frame
+    stale = [t for t in (project.timeline(f"{name}_{x}") for x in ("otio", "xml")) if t is not None]
+    project.media_pool.delete_timelines(stale)
+    caps = sorted((c.record.start, c.record.end) for c in ir.items if isinstance(c, Caption))
     v1 = sorted((c for c in ir.items if isinstance(c, Clip) and c.track == "V1"), key=lambda c: c.record.start)
-    got = sorted((i.start - start, i.end - start) for i in tl.items("video", 1))
-    assert got == [(c.record.start, c.record.end) for c in v1]
-    caps = [c for c in ir.items if isinstance(c, Caption)]
-    names = [n for n in ("V1", "V2", "V3", "V4") if res.tracks.get(n)]
-    v4 = names.index("V4") + 1
-    assert sorted((i.start - start, i.end - start) for i in tl.items("video", v4)) == sorted(
-        (c.record.start, c.record.end) for c in caps
-    )
-    assert float(tl.setting("timelineFrameRate") or 0) == pytest.approx(float(ir.timeline.fps), abs=0.01)
-    items = [i for k in ("video", "audio") for t in range(1, tl.track_count(k) + 1) for i in tl.items(k, t)]
-    assert items and all(i.media is not None for i in items)
+    assert res.xml is not None and res.xml.exists()
+    for path in (res.out, res.xml):  # the .otio, and its FCP XML twin for Premiere
+        tl = project.media_pool.import_timeline_file(path, name=f"{name}_{path.suffix[1:]}", media=res.media)
+        start = tl.start_frame
+        got = sorted((i.start - start, i.end - start) for i in tl.items("video", 1))
+        assert got == [(c.record.start, c.record.end) for c in v1], path.suffix
+        tracks = [sorted((i.start - start, i.end - start) for i in tl.items("video", t))
+                  for t in range(2, tl.track_count("video") + 1)]  # fmt: skip
+        assert caps in tracks, path.suffix
+        assert float(tl.setting("timelineFrameRate") or 0) == pytest.approx(float(ir.timeline.fps), abs=0.01)
+        items = [i for k in ("video", "audio") for t in range(1, tl.track_count(k) + 1) for i in tl.items(k, t)]
+        assert items and all(i.media is not None for i in items), path.suffix

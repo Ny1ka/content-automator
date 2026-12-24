@@ -9,6 +9,8 @@ What it carries:
 - **Captions:** on V4, as alpha ProRes cards (the same Pillow-drawn cards the Resolve build uses, ADR 0005).
 - **Sound:** sound effects on A2, music on A3.
 - **Markers:** slots to fill, as markers with their note.
+- **An FCP 7 XML twin:** `<name>.xml`, the same timeline for Premiere (ADR 0039). Empty tracks collapse
+  there, so captions can sit on a lower track number.
 - **Its media:** every file it uses sits in `media/` next to the .otio (symlinks, or copies with
   `media="copy"`), and the references point there. Resolve's importer looks for source clips in the
   .otio's own folder and ignores paths outside it (ADR 0037), so the export is one self-contained folder.
@@ -21,6 +23,7 @@ all of it from the Resolve build; this export is the portable cut.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import os
 import re
@@ -35,6 +38,7 @@ from urllib.parse import unquote, urlparse
 
 from edit_ir import Caption, Clip, EditIR, Effect, Item, MediaInsert, Music, Placement, Sfx, Zoom
 from edit_ir.timebase import rescale
+from passes.beats import probe_duration
 
 from .cards import render_card
 from .resolve import encode_card, encode_still
@@ -56,6 +60,7 @@ class OtioResult:
     seconds: float = 0.0
     baked: bool = False  # the picture (layout, zooms, colour) is one rendered file on V1
     media: list[Path] = field(default_factory=lambda: list[Path]())  # the files in `media/`, as referenced
+    xml: Path | None = None  # the same timeline as FCP 7 XML, for Premiere (ADR 0039)
 
 
 def _rate(fps: Fraction) -> float:
@@ -73,6 +78,16 @@ def _range(start: int, duration: int, fps: Fraction) -> Any:
 def _ref(path: str | Path, available: Any = None) -> Any:
     p = Path(path).expanduser().resolve()
     return otio.schema.ExternalReference(target_url=p.as_uri(), available_range=available)
+
+
+def _probed(path: str | Path, fps: Fraction, needs: int) -> Any:
+    """The file's own length at `fps`, never shorter than what the clip uses (`needs` frames). FCP XML (the
+    Premiere route) writes it on every file; a missing or unreadable file gets just `needs`."""
+    frames = needs
+    if Path(path).is_file():
+        with contextlib.suppress(Exception):
+            frames = max(needs, int(probe_duration(Path(path)) * fps))
+    return _range(0, frames, fps)
 
 
 def _meta(item: Item, **extra: Any) -> dict[str, Any]:
@@ -170,7 +185,8 @@ def compile_otio(  # noqa: C901
                                     source_range=_range(0, m.record.duration, fps), metadata=meta)  # fmt: skip
         else:
             srange = _range(m.source_in, m.record.duration, fps)
-            clip = otio.schema.Clip(name=m.id, media_reference=_ref(m.asset), source_range=srange, metadata=meta)
+            ref = _ref(m.asset, _probed(m.asset, fps, m.source_in + m.record.duration))
+            clip = otio.schema.Clip(name=m.id, media_reference=ref, source_range=srange, metadata=meta)
         lanes["V3"].append((m.record.start, m.record.duration, clip))
         if m.fit != "cover" or m.placement.w < 1 or m.placement.h < 1 or m.crop:
             manual.append(f"{m.id}: size/position on V3")
@@ -184,7 +200,7 @@ def compile_otio(  # noqa: C901
         lanes["V4"].append((cap.record.start, cap.record.duration, clip))
 
     for s in (i for i in ir.items if isinstance(i, Sfx)):
-        clip = otio.schema.Clip(name=s.id, media_reference=_ref(s.asset),
+        clip = otio.schema.Clip(name=s.id, media_reference=_ref(s.asset, _probed(s.asset, fps, s.record.duration)),
                                 source_range=_range(0, s.record.duration, fps),
                                 metadata=_meta(s, gain_db=s.gain_db or None, trigger=s.trigger))  # fmt: skip
         lanes["A2"].append((s.record.start, s.record.duration, clip))
@@ -192,7 +208,8 @@ def compile_otio(  # noqa: C901
             manual.append(f"{s.id}: volume {s.gain_db:+.0f} dB")
 
     for mu in (i for i in ir.items if isinstance(i, Music)):
-        clip = otio.schema.Clip(name=mu.id, media_reference=_ref(mu.asset),
+        ref = _ref(mu.asset, _probed(mu.asset, fps, mu.source_in + mu.record.duration))
+        clip = otio.schema.Clip(name=mu.id, media_reference=ref,
                                 source_range=_range(mu.source_in, mu.record.duration, fps),
                                 metadata=_meta(mu, gain_db=mu.gain_db, fade=mu.fade.model_dump()))  # fmt: skip
         lanes["A3"].append((mu.record.start, mu.record.duration, clip))
@@ -226,8 +243,10 @@ def compile_otio(  # noqa: C901
     manual += [f"relink {m.name}: the file is missing" for m in missing]
     tl.metadata[KEY]["manual"] = manual
     otio.adapters.write_to_file(tl, str(out))
+    xml = out.with_suffix(".xml")
+    otio.adapters.write_to_file(tl, str(xml), adapter_name="fcp_xml")  # otio-fcp-adapter
     counts = {cast(str, t.name): sum(isinstance(c, otio.schema.Clip) for c in t) for t in tl.tracks}
-    return OtioResult(out, counts, manual, round(time.perf_counter() - t0, 2), baked=bake, media=files)
+    return OtioResult(out, counts, manual, round(time.perf_counter() - t0, 2), baked=bake, media=files, xml=xml)
 
 
 def _gather_media(tl: Any, folder: Path, *, copy: bool) -> tuple[list[Path], list[Path]]:

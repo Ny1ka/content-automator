@@ -189,5 +189,6 @@ where it came from and what Claude already verified, so the human test is the la
   import `Renders/<job>/<timeline>_otio/<timeline>.otio` from that folder:
   - **Free DaVinci Resolve:** File › Import › Timeline. Nothing should be offline. Captions should be on
     V4, and sound effects on A2 at their hits.
-  - **Premiere Pro:** File › Import. It isn't installed here, so it's untested.
+  - **Premiere Pro:** File › Import the `.xml` beside it. Premiere isn't installed here, so this is
+    untested.
   - **Both:** compare the result against the printed "redo by hand" list.

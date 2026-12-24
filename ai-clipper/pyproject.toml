@@ -21,6 +21,7 @@ dependencies = [
     "yt-dlp>=2026.12.12",
     "certifi>=2026.11.20",
     "opentimelineio>=0.18.1",
+    "otio-fcp-adapter>=1.0.0",
 ]
 
 [dependency-groups]

@@ -24,6 +24,8 @@
   - **Picture:** when the edit has zooms, crops or a facecam, it's rendered as one file. Captions, inserts
     and sound stay as separate tracks.
   - **What it can't carry** comes back as a list to redo by hand.
+  - **Premiere:** an FCP 7 XML twin of the timeline is written beside it (M7.5, ADR 0039). A UXP panel is
+    planned.
 
 ## Unreleased: phase 6 (polish)
 
