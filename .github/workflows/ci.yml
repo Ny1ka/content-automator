@@ -26,9 +26,17 @@ jobs:
         run: uv run ruff format --check .
       - name: Typecheck
         run: uv run pyright
+      - name: FFmpeg
+        run: command -v ffmpeg > /dev/null || brew install ffmpeg
       - name: Unit tests
         # No models, no Resolve, no network in CI (master prompt §9).
-        run: uv run pytest -q -m "not integration and not resolve"
+        run: |
+          set +e
+          uv run pytest -q -m "not integration and not resolve" -p no:cacheprovider --tb=line -rfE > pytest.txt 2>&1
+          code=$?
+          tail -n 3 pytest.txt
+          uv run python ../.github/scripts/annotate_pytest.py pytest.txt macos
+          exit $code
 
   panel:
     runs-on: macos-26
@@ -80,12 +88,5 @@ jobs:
             --continue-on-collection-errors > pytest.txt 2>&1
           code=$?
           tail -n 3 pytest.txt
-          uv run python -c "
-          import re, pathlib
-          lines = pathlib.Path('pytest.txt').read_text(errors='replace').splitlines()
-          bad = [l for l in lines if l.startswith(('FAILED ', 'ERROR '))]
-          print('::notice title=windows summary::' + (lines[-1] if lines else 'no output'))
-          for i in range(0, min(len(bad), 360), 40):
-              print('::warning title=windows failures ' + str(i // 40 + 1) + '::' + '%0A'.join(b[:180] for b in bad[i:i + 40]))
-          "
+          uv run python ../.github/scripts/annotate_pytest.py pytest.txt windows
           exit $code
