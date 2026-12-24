@@ -26,6 +26,9 @@
   - **What it can't carry** comes back as a list to redo by hand.
   - **Premiere:** an FCP 7 XML twin of the timeline is written beside it (M7.5, ADR 0039). A UXP panel is
     planned.
+- A Windows spike (M7.4, ADR 0038). The unit tests run on a Windows CI runner: 336 pass. The rest come
+  down to fonts, the test harness and the macOS-only parts. The ADR maps each to its Windows answer.
+- CI installs again: it runs on macOS 26 runners. The engine job had failed at Install since phase 3.
 
 ## Unreleased: phase 6 (polish)
 
