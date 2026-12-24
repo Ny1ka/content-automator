@@ -55,3 +55,34 @@ jobs:
         run: pnpm build
       # Screenshot baselines and axe (pnpm e2e) run locally: pixels differ across machines and fonts.
 
+  windows:
+    # M7.4 spike (ADR 0038): what the unit tests say about a Windows port. Not a gate yet. The failing test
+    # ids come back as annotations, so they can be read without signing in.
+    runs-on: windows-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: ai-clipper
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --frozen
+      - name: Unit tests
+        run: |
+          set +e
+          uv run pytest -q -m "not integration and not resolve" -p no:cacheprovider --tb=line -rfE > pytest.txt 2>&1
+          code=$?
+          tail -n 3 pytest.txt
+          uv run python -c "
+          import re, pathlib
+          lines = pathlib.Path('pytest.txt').read_text(errors='replace').splitlines()
+          bad = [l for l in lines if l.startswith(('FAILED ', 'ERROR '))]
+          print('::notice title=windows summary::' + (lines[-1] if lines else 'no output'))
+          for i in range(0, min(len(bad), 360), 40):
+              print('::warning title=windows failures ' + str(i // 40 + 1) + '::' + '%0A'.join(b[:180] for b in bad[i:i + 40]))
+          "
+          exit $code
