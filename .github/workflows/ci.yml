@@ -71,10 +71,13 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --frozen
+      - name: FFmpeg
+        run: ffmpeg -version > /dev/null 2>&1 || choco install ffmpeg -y --no-progress
       - name: Unit tests
         run: |
           set +e
-          uv run pytest -q -m "not integration and not resolve" -p no:cacheprovider --tb=line -rfE > pytest.txt 2>&1
+          uv run pytest -q -m "not integration and not resolve" -p no:cacheprovider --tb=line -rfE \
+            --continue-on-collection-errors > pytest.txt 2>&1
           code=$?
           tail -n 3 pytest.txt
           uv run python -c "
