@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,9 @@ from passes import PHASE1_PASSES, PassContext, build_short, empty_ir
 from passes.layout import cover_crop, screen_crop
 from styles import builtin_slugs, load_pack
 
-HAS_FFMPEG = subprocess.run(["ffmpeg", "-version"], capture_output=True).returncode == 0
+HAS_FFMPEG = shutil.which("ffmpeg") is not None and (
+    subprocess.run(["ffmpeg", "-version"], capture_output=True).returncode == 0
+)
 
 
 def make_index(root: Path, vod: Path, *, dur: float = 20.0, kind: str = "corner_cam") -> IndexView:

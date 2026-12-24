@@ -9,7 +9,6 @@ holds `daemon.lock` (see `single_instance`), so launchd and a manual `engine dae
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import os
 import plistlib
 import subprocess
@@ -110,6 +109,18 @@ def kickstart() -> bool:
     return _launchctl("kickstart", f"{_domain()}/{LABEL}").returncode == 0
 
 
+def _lock(fh: BinaryIO) -> None:
+    """Take an exclusive lock on `fh` without waiting; raise OSError if another process holds it."""
+    if sys.platform == "win32":
+        import msvcrt
+
+        msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 @contextlib.contextmanager
 def single_instance(root: Path) -> Generator[bool]:
     """Hold `root/daemon.lock` for the daemon's life. Yields False when another daemon already holds it."""
@@ -117,8 +128,8 @@ def single_instance(root: Path) -> Generator[bool]:
     fh: BinaryIO = open(root / "daemon.lock", "ab")  # noqa: SIM115  # held open for the daemon's life
     try:
         try:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+            _lock(fh)
+        except OSError:  # BlockingIOError on macOS, PermissionError on Windows: someone else holds it
             yield False
             return
         yield True
