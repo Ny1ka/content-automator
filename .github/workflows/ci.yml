@@ -7,8 +7,9 @@ on:
 
 jobs:
   engine:
-    # Apple Silicon runner: the product targets macOS on M-series only.
-    runs-on: macos-15
+    # Apple Silicon on macOS 26: Tier 1's apple-foundation-models ships only macosx_26_0 wheels, and its
+    # source build needs the macOS 26 SDK (on macos-15 the Install step failed from phase 3 to M7.3).
+    runs-on: macos-26
     defaults:
       run:
         working-directory: ai-clipper
@@ -30,7 +31,7 @@ jobs:
         run: uv run pytest -q -m "not integration and not resolve"
 
   panel:
-    runs-on: macos-15
+    runs-on: macos-26
     defaults:
       run:
         working-directory: panel
@@ -53,3 +54,4 @@ jobs:
       - name: Build
         run: pnpm build
       # Screenshot baselines and axe (pnpm e2e) run locally: pixels differ across machines and fonts.
+
