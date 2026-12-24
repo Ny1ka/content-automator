@@ -20,6 +20,7 @@ dependencies = [
     "pillow>=11",
     "yt-dlp>=2026.12.12",
     "certifi>=2026.11.20",
+    "opentimelineio>=0.18.1",
 ]
 
 [dependency-groups]

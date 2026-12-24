@@ -247,6 +247,17 @@ class MediaPool:
             raise ResolveCallFailed("SetSetting", ("timelineFrameRate", fps_setting(fps)), got)
         return tl
 
+    def import_timeline_file(self, path: str | Path, *, name: str, media: Sequence[str | Path]) -> Timeline:
+        """Import an interchange file (OTIO, FCPXML, EDL, AAF) as a new timeline, linked to `media`.
+
+        The files go into a bin named after the timeline first, and the importer links to that bin.
+        Resolve's own `importSourceClips` looks only in the file's folder and blocks the call while it
+        walks it (ADR 0037), so it stays off."""
+        bin_ = self.folder(f"CA/Imported/{name}")
+        self.import_media(media, bin_)
+        opts = {"timelineName": name, "importSourceClips": False, "sourceClipsFolders": [bin_.raw]}
+        return Timeline(call(self.raw, "ImportTimelineFromFile", str(Path(path).resolve()), opts))
+
     def delete_timelines(self, timelines: Iterable[Timeline]) -> None:
         raws = [t.raw for t in timelines]
         if raws:

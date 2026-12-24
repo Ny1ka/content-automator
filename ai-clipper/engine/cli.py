@@ -2,6 +2,7 @@
 
 ca daemon start|stop|status
 ca agent install|uninstall|status
+ca export otio --job J --deliverable D [--version N] [--out PATH] [--copy-media]
 ca index <vod> [--transcript PATH] [--local] [--no-wait]
 ca jobs [--all] | ca jobs cancel <id>
 ca find <vod|hash> [-k 15] [--query TEXT] [--json]
@@ -589,6 +590,34 @@ def cmd_agent(a: argparse.Namespace, root: Path) -> int:
     return 0
 
 
+def cmd_export(a: argparse.Namespace, root: Path) -> int:
+    """Export a built version as OpenTimelineIO, for free Resolve, Premiere and other editors (M7.3)."""
+    from compile.otio import compile_otio
+    from edit_ir import VersionStore
+
+    from .settings import Settings
+
+    store = VersionStore(root / "edits")
+    version = a.version or store.current(a.job, a.deliverable)
+    if not version:
+        print(f"no versions of {a.job}/{a.deliverable}", file=sys.stderr)
+        return 1
+    ir = store.load(a.job, a.deliverable, int(version))
+    renders = Settings(root).folder("renders")
+    name = ir.timeline.name
+    out = Path(a.out).expanduser() if a.out else renders / ir.job / f"{name}_otio" / f"{name}.otio"
+    res = compile_otio(ir, out, work_dir=renders / ir.job / ".work" / f"{name}_otio",
+                       media="copy" if a.copy_media else "link")  # fmt: skip
+    print(f"wrote {res.out} ({', '.join(f'{k} {v}' for k, v in res.tracks.items())}) in {res.seconds:.1f} s")
+    how = "copied" if a.copy_media else "linked"
+    print(f"{len(res.media)} media files {how} into {res.out.parent / 'media'}; import the .otio from there")
+    if res.manual:
+        print("Redo by hand in the other editor (OTIO can't carry these):")
+        for m in res.manual:
+            print(f"  - {m}")
+    return 0
+
+
 def cmd_caps(a: argparse.Namespace, root: Path) -> int:
     from . import capabilities
 
@@ -607,6 +636,14 @@ def main(argv: list[str] | None = None) -> int:
 
     d = sub.add_parser("daemon", help="start/stop/status the engine daemon")
     d.add_argument("action", choices=["start", "stop", "status"])
+
+    ex = sub.add_parser("export", help="export a built version for other editors (OpenTimelineIO)")
+    ex.add_argument("format", choices=["otio"])
+    ex.add_argument("--job", required=True)
+    ex.add_argument("--deliverable", required=True)
+    ex.add_argument("--version", type=int, help="default: the current version")
+    ex.add_argument("--out", help="default: Renders/<job>/<timeline>_otio/<timeline>.otio")
+    ex.add_argument("--copy-media", action="store_true", help="copy the media instead of linking it (to move it)")
 
     ag = sub.add_parser("agent", help="install/uninstall/status the login agent (engine starts at login)")
     ag.add_argument("action", choices=["install", "uninstall", "status"])
@@ -751,6 +788,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_daemon(a, root)
     if a.cmd == "agent":
         return cmd_agent(a, root)
+    if a.cmd == "export":
+        return cmd_export(a, root)
     if a.cmd == "index":
         return cmd_index(a, root)
     if a.cmd == "jobs":

@@ -185,3 +185,9 @@ where it came from and what Claude already verified, so the human test is the la
   - **After a restart:** log out and back in. The engine should be running again.
 - [ ] First run on the installed copy: download the speech model and Qwen from the Models step. Then index
   a VOD: it shouldn't stop to download anything.
+- [ ] OTIO export (M7.3). Run `uv run python -m engine export otio --job <job> --deliverable <d>`, then
+  import `Renders/<job>/<timeline>_otio/<timeline>.otio` from that folder:
+  - **Free DaVinci Resolve:** File › Import › Timeline. Nothing should be offline. Captions should be on
+    V4, and sound effects on A2 at their hits.
+  - **Premiere Pro:** File › Import. It isn't installed here, so it's untested.
+  - **Both:** compare the result against the printed "redo by hand" list.

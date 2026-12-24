@@ -18,6 +18,12 @@
   - **Native shell:** waits on approving Rust for Tauri (ADR 0036).
 - An "I'm streaming" pause that works without OBS (`paused_by_hand`). The engine status says why it's
   paused.
+- OpenTimelineIO export for free Resolve and Premiere (M7.3, ADR 0037):
+  - **Command:** `engine export otio --job J --deliverable D [--copy-media]`.
+  - **Output:** one folder, the `.otio` plus a `media/` folder.
+  - **Picture:** when the edit has zooms, crops or a facecam, it's rendered as one file. Captions, inserts
+    and sound stay as separate tracks.
+  - **What it can't carry** comes back as a list to redo by hand.
 
 ## Unreleased: phase 6 (polish)
 
