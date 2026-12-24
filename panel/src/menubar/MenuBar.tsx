@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { CaHost } from '../api/host';
 import { discoverDaemon, host } from '../api/host';
 import { RpcClient } from '../api/rpc';
 import type { Deliverable, Job } from '../api/types';
@@ -20,6 +21,26 @@ export function MenuBarApp({ client }: { client?: RpcClient }) {
 
 const SHOWN_READY = 3;
 
+/**
+ * The popover fits its content, like a native one: report the header and body's height whenever they
+ * change. (The page itself is at least the window's height, so the document can't be measured.)
+ */
+function useFitHeight(h: CaHost | undefined): (el: HTMLDivElement | null) => void {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!el || !h?.fitHeight || typeof ResizeObserver === 'undefined') return;
+    const report = () => {
+      const total = Array.from(el.children).reduce((sum, c) => sum + c.getBoundingClientRect().height, 0);
+      void h.fitHeight?.(Math.ceil(total)).catch(() => undefined);
+    };
+    const ro = new ResizeObserver(report);
+    Array.from(el.children).forEach((c) => ro.observe(c));
+    report();
+    return () => ro.disconnect();
+  }, [el, h]);
+  return setEl;
+}
+
 export function MenuBar() {
   const { client, state } = useDaemon();
   const settings = useRpc('settings.get');
@@ -28,6 +49,7 @@ export function MenuBar() {
   const jobs = useRpc('jobs.list', { limit: 30 }, { onEvents: true, intervalMs: 5000 });
   const [error, setError] = useState<string>();
   const h = host();
+  const fit = useFitHeight(h);
 
   const act = useCallback(async (what: string, fn: () => Promise<unknown>) => {
     setError(undefined);
@@ -42,6 +64,11 @@ export function MenuBar() {
 
   const s = settings.data;
   const paused = engine.data?.paused ?? false;
+  const working = (jobs.data ?? []).some((j) => j.state === 'running');
+  const tray = state !== 'open' ? 'idle' : paused ? 'paused' : working ? 'working' : 'idle';
+  useEffect(() => {
+    void h?.setStatus?.(tray).catch(() => undefined);
+  }, [h, tray]);
   const connection: Connection = resolve.data?.state === 'connected' ? 'connected' : 'headless';
   const header = (
     <PanelHeader
@@ -52,7 +79,7 @@ export function MenuBar() {
 
   if (state !== 'open' && !s) {
     return (
-      <div className="ca-app ca-menubar">
+      <div className="ca-app ca-menubar" ref={fit}>
         {header}
         <main className="ca-app__body">
           <EmptyState title={state === 'connecting' ? 'Connecting to the engine' : 'The engine isn’t running'} icon="alert">
@@ -76,7 +103,7 @@ export function MenuBar() {
   }
 
   return (
-    <div className="ca-app ca-menubar">
+    <div className="ca-app ca-menubar" ref={fit}>
       {header}
       <main className="ca-app__body">
         {paused ? (

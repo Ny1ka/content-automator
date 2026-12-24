@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RpcClient } from '../api/rpc';
 import type { CaHost } from '../api/host';
@@ -47,6 +47,39 @@ describe('menu-bar app', () => {
     expect(openPath).toHaveBeenCalledWith('/r/short_v1.mp4');
     await userEvent.click(within(ready).getByRole('button', { name: 'Build the best moment' }));
     await waitFor(() => expect(calls(st, 'build.submit')[0]!.params).toEqual({ vod: '/m/old.mp4', candidate: 1, target: 'auto' }));
+  });
+
+  it('tells the shell what the menu-bar icon should show: working, then paused, then idle', async () => {
+    const setStatus = vi.fn(async () => {});
+    const st = busy();
+    mount(st, { setStatus });
+    await waitFor(() => expect(setStatus).toHaveBeenLastCalledWith('working'));
+    await userEvent.click(await screen.findByRole('switch', { name: 'I’m streaming' }));
+    await waitFor(() => expect(setStatus).toHaveBeenLastCalledWith('paused'));
+    await userEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    act(() => {
+      st.jobs = st.jobs.map((j) => (j.state === 'running' || j.state === 'queued' ? { ...j, state: 'done' } : j));
+    });
+    await waitFor(() => expect(setStatus).toHaveBeenLastCalledWith('idle'), { timeout: 8000 });
+  }, 12000);
+
+  it('asks the shell to fit the popover to its content, and stops watching when it unmounts', async () => {
+    const observed: Element[] = [];
+    let disconnected = 0;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private cb: () => void) {}
+      observe(el: Element) { observed.push(el); this.cb(); }
+      disconnect() { disconnected += 1; }
+    });
+    const fitHeight = vi.fn(async (_h: number) => {});
+    mount(busy(), { fitHeight });
+    await screen.findByRole('region', { name: 'Now' });
+    await waitFor(() => expect(fitHeight).toHaveBeenCalled());
+    expect(fitHeight.mock.calls.every(([h]) => Number.isInteger(h) && h >= 0)).toBe(true);
+    expect(observed.some((el) => el.tagName === 'MAIN')).toBe(true);
+    cleanup();
+    expect(disconnected).toBeGreaterThan(0);
+    vi.unstubAllGlobals();
   });
 
   it('pauses and resumes with the I’m streaming switch, even with OBS closed', async () => {

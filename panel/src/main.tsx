@@ -5,6 +5,9 @@ import { App } from './app/App';
 import { Gallery } from './gallery/Gallery';
 import { applyTheme } from './app/theme';
 import { MenuBarApp } from './menubar/MenuBar';
+import { installTauriHost } from './api/tauriHost';
+
+installTauriHost();
 
 function useHashRoute(): string {
   const [hash, setHash] = useState(window.location.hash);

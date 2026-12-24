@@ -15,7 +15,8 @@
 - The menu-bar app's popover (M7.2, design/proposals/MenuBar.md). It shows what's running, what's next
   and what's ready, plus Index a VOD and an "I'm streaming" switch.
   - **Themes:** it follows the Mac's light or dark appearance.
-  - **Native shell:** waits on approving Rust for Tauri (ADR 0036).
+  - **Native shell:** a Tauri menu-bar app, `Content Automator.app` (4.8 MB, ADR 0036). Build it with
+    `pnpm exec tauri build` in `panel/`. Its icon shows idle, working or paused.
 - An "I'm streaming" pause that works without OBS (`paused_by_hand`). The engine status says why it's
   paused.
 - OpenTimelineIO export for free Resolve and Premiere (M7.3, ADR 0037):

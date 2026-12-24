@@ -192,6 +192,13 @@ where it came from and what Claude already verified, so the human test is the la
   - **Premiere Pro:** File › Import the `.xml` beside it. Premiere isn't installed here, so this is
     untested.
   - **Both:** compare the result against the printed "redo by hand" list.
+- [ ] Menu-bar app (M7.2). Build it (`cd panel && pnpm exec tauri build`), then open
+  `panel/src-tauri/target/release/bundle/macos/Content Automator.app`. It has no Dock icon, only one in the
+  menu bar (⌘-drag it out from behind the notch if your menu bar is full).
+  - **Popover:** click the icon. Index a VOD should open a file picker, and Play on a ready render should
+    play it.
+  - **I'm streaming:** turn it on. The icon should change to pause bars.
+  - **Window and Quit:** Open the full window, close it (the icon stays), then Quit.
 - [ ] Windows (M7.4, ADR 0038): only a spike so far, so there's nothing to install. If you have a Windows PC
   with Resolve Studio, note its GPU (NVIDIA, Intel or AMD). That decides the video encoder the port
   targets first.

@@ -1,6 +1,12 @@
 import type { DaemonInfo } from './rpc';
 
-/** What the Workflow Integration plugin's preload exposes (panel/plugin/preload.js). */
+/** The menu-bar icon's state (idle, working, paused), each with its own icon. */
+export type TrayState = 'idle' | 'working' | 'paused';
+
+/**
+ * What the shell gives the page: the Workflow Integration plugin's preload (panel/plugin/preload.js) in
+ * Resolve, or the menu-bar app's commands (panel/src-tauri, via src/api/tauriHost.ts).
+ */
 export interface CaHost {
   daemonInfo(): Promise<{ ok: true; url: string; token: string; version?: string } | { ok: false; error: string }>;
   resolveStatus(): Promise<unknown>;
@@ -12,6 +18,10 @@ export interface CaHost {
   openPath?(path: string): Promise<void>;
   openWindow?(tab?: string): Promise<void>;
   quit?(): Promise<void>;
+  /** menu-bar app only: the tray icon follows the engine */
+  setStatus?(state: TrayState): Promise<void>;
+  /** menu-bar app only: size the popover to its content (CSS pixels; the shell clamps it) */
+  fitHeight?(height: number): Promise<void>;
 }
 
 declare global {

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { discoverDaemon } from '../api/host';
 import { RpcClient } from '../api/rpc';
 import type { SettingsPatch } from '../api/types';
@@ -20,6 +20,12 @@ const TABS = [
   { id: 'polish', label: 'Polish' },
 ];
 
+/** The tab a `#/window/<tab>` route asks for (the menu-bar app's "Review clips"), if it's a real tab. */
+export function windowTab(hash: string): string | null {
+  const id = /^#\/window\/(\w+)/.exec(hash)?.[1];
+  return id && TABS.some((t) => t.id === id) ? id : null;
+}
+
 export function App({ client }: { client?: RpcClient }) {
   const c = useMemo(() => client ?? new RpcClient(discoverDaemon), [client]);
   return (
@@ -33,8 +39,19 @@ function Shell() {
   const { client, state } = useDaemon();
   const settings = useRpc('settings.get');
   const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
-  const [tab, setTab] = useState('jobs');
+  const [tab, setTab] = useState(() => windowTab(window.location.hash) ?? 'jobs');
   const [view, setView] = useState<'tabs' | 'settings'>('tabs');
+  useEffect(() => {
+    const onHash = () => {
+      const t = windowTab(window.location.hash);
+      if (t) {
+        setTab(t);
+        setView('tabs');
+      }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const [saveError, setSaveError] = useState<string>();
 
   const onSettings = useCallback(

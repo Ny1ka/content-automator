@@ -1,6 +1,6 @@
 # ADR 0036: The menu-bar app's native shell
 
-- Status: proposed (2026-12-23). The shell build waits on Nyika approving the Rust toolchain (over 50 MB).
+- Status: accepted (2026-12-23). Nyika approved Rust, and the Tauri shell is built (`panel/src-tauri/`).
   M7.2 of the master prompt.
 - Done without the shell:
   - the popover screen (`panel/src/menubar/`, `#/menubar`), with tests and e2e in both themes;
@@ -40,3 +40,38 @@ through rustup with the minimal profile, about 1 GB. This Mac has 49 GB free (95
 
 If Nyika would rather not install Rust, the Swift shell is the fallback: same host functions, no new
 tools, macOS only. Windows would then need its own shell later.
+
+## As built (2026-12-23)
+
+- **Toolchain:** Rust 1.100.1 (rustup, minimal profile, plus clippy and rustfmt) and Tauri 2.
+- **Build:** `pnpm exec tauri build` in `panel/` makes a 4.8 MB `Content Automator.app`, from the same
+  `dist/` as the Resolve plugin.
+- **Bridge:** the page sees only the app's own commands (`src/host.rs`, `src/lib.rs`):
+  - `daemon_info`;
+  - `choose_file` and `choose_folder`;
+  - `open_path`: existing media files only, resolved through links, so never an app or a script;
+  - `open_window`: an allowlisted tab;
+  - `set_status`: idle, working or paused, each with its own template icon;
+  - `fit_popover`: the popover fits its content, 240–640 pt;
+  - `quit`.
+
+  The capability file grants no plugin permissions. `src/api/tauriHost.ts` installs `window.caHost`.
+- **Behaviour:**
+  - no Dock icon (`LSUIElement`);
+  - one copy at a time (a second launch opens the running one's popover);
+  - left click: the popover, centred under the icon; it hides when it loses focus;
+  - right click: Open the full window, Quit;
+  - closing the full window leaves the app running.
+- **Checked on this Mac with synthetic clicks.** All of these worked:
+  - the popover connects to the engine;
+  - clicking the icon toggles it;
+  - Review clips opens the window;
+  - the icon follows I'm streaming;
+  - Quit exits.
+
+  On this Mac the menu bar is full, so the notch half-covers the new icon. ⌘-drag it to the right.
+- **Not done yet:**
+  - start at login (the engine already starts at login on its own);
+  - putting the .app in the installer;
+  - signing (needs a Developer ID);
+  - a Windows build.
