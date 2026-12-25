@@ -71,6 +71,12 @@ function createWindow() {
     title: 'Content Automator',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
+  // The preload hands out the engine's token, so this window only ever shows the panel's own page:
+  // no pop-ups, and no navigating away (a stray link must never load a web page that could ask for it).
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) e.preventDefault();
+  });
   win.loadFile(path.join(__dirname, 'index.html'));
 }
 

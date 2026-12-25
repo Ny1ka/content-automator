@@ -19,6 +19,8 @@
     `pnpm exec tauri build` in `panel/`. Its icon shows idle, working or paused.
   - **Open at login:** a checkbox in the icon's right-click menu.
   - **Installer:** the .pkg puts the app in `/Applications`, turns on Open at login and opens it.
+- The Resolve plugin's window can't navigate away from the panel or open pop-ups (end-of-spec review,
+  docs/reviews/2026-12-24-end-of-spec.md).
 - An "I'm streaming" pause that works without OBS (`paused_by_hand`). The engine status says why it's
   paused.
 - OpenTimelineIO export for free Resolve and Premiere (M7.3, ADR 0037):
