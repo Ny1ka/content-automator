@@ -4,9 +4,9 @@ An on-device video editor for streamers. It turns a stream VOD into finished lon
 and short-form clips. The edits are built directly inside **DaVinci Resolve Studio** on macOS (Apple
 Silicon), and they follow **style presets** learned from reference videos you like.
 
-> **Status: prototype.** Phases 0–2 are done. Phase 3 (context and clip detection) is nearly done.
-> Presets learned from references, media inserts and chat polishing come next. Branding is
-> deliberately minimal until the core works. The full spec is [`docs/MASTER_PROMPT.md`](docs/MASTER_PROMPT.md).
+> **Status: the v2 spec is built.** All seven phases are done and merged (December 2026). Next comes
+> real-world testing on actual streams ([`docs/HUMAN_TEST_PLAN.md`](docs/HUMAN_TEST_PLAN.md)). Branding
+> is still deliberately minimal. The full spec is [`docs/MASTER_PROMPT.md`](docs/MASTER_PROMPT.md).
 
 ## The idea
 
@@ -25,9 +25,13 @@ What makes it different:
 - **It understands the stream, not just the silences.** Decisions draw on the transcript, Twitch chat
   replays, viewer clips, stream markers, loudness and reactions, on-screen text, and who or what is on
   screen.
-- **Edits match your style.** A preset ("9:16 funny short", "YT long-form", "1:1 GeoGuessr clip") is
-  learned from reference videos. The editor measures its own output (cut rate, zoom rate and size,
-  caption density, SFX and media inserts) against the references.
+- **Edits match the style you point it at.** A preset ("9:16 funny short", "YT long-form", "1:1
+  GeoGuessr clip") is learned only from reference videos you give it: one or two similar videos, or
+  many clips from one creator to capture what they always do. The editor measures cuts, zooms,
+  captions, sound effects, music and media inserts, then checks its own output against the references.
+- **External media, safely.** Memes, pictures and clips come from your own library first, then from
+  opt-in free sources (Wikimedia Commons, Pexels, Freesound) or links you paste. When it isn't confident
+  about an insert, it leaves a marked slot for you to fill rather than guessing.
 - **Polish, not redo.** Select a time range in Resolve and ask for a change in chat ("no zoom here,
   make the captions bigger"). Only that range changes, and every change is a new timeline version you
   can revert.
@@ -64,7 +68,7 @@ flowchart LR
    - layout and reframe
    - zooms
    - captions
-   - media inserts
+   - media inserts (and callbacks: chat cards, instant replays)
    - SFX
    - music (picked by mood, ducked under your voice)
    - color and loudness
@@ -72,39 +76,46 @@ flowchart LR
    The result is an **Edit IR**: a versioned, frame-exact description of the edit.
 5. **Compile:** the same IR becomes a Resolve timeline (bins, tracks, Fusion zooms, captions, SFX,
    music), or an FFmpeg render when Resolve is closed. Long edits render in parts and are joined at the
-   end.
-6. **Polish:** chat edits scoped to a range, as a diff against the IR applied to a duplicated timeline.
+   end. It can also export **OpenTimelineIO** (for free Resolve) with an **FCP 7 XML** twin (for
+   Premiere), as one folder with its media beside it.
+6. **Style check:** the finished edit is measured like a reference and scored against its preset. If it
+   drifts too far, the plan is retried before you see it.
+7. **Polish:** chat edits scoped to a range, as a diff against the IR applied to a duplicated timeline.
+   Phrases like "no zoom here" are handled by a grammar; the model only steps in for the rest, and asks
+   when unsure. Repeated fixes turn into a suggested preset update.
 
-The engine is a local Python daemon with a job queue. The Resolve panel and the CLI are both clients
-of it. Jobs keep running with the panel closed; Resolve can be driven headless, and you get a macOS
-notification when a build finishes.
+The engine is a local Python daemon with a job queue. It starts at login (a launchd agent), and the
+Resolve panel, the menu-bar app and the CLI are all clients of it. Jobs keep running with the panel
+closed, Resolve can be driven headless, and you get a macOS notification when a build finishes. An
+"I'm streaming" switch (or going live in OBS) pauses jobs so the stream gets the whole Mac.
 
 ## The Resolve panel
 
 A Workflow Integration plugin inside Resolve (React + TypeScript), built from the design system in
-[`design/system/`](design/system/). It works at 360 px wide.
+[`design/system/`](design/system/). It works at 360 px wide. Main actions come first and finer settings
+are folded away ("Fine-tune", "More settings"); see
+[`design/proposals/SimplerPanel.md`](design/proposals/SimplerPanel.md).
 
-**Built** (screenshots from the panel's own tests):
+Screenshots from the panel's own tests:
 
 | Jobs | Clips (review detected clips) | Segments (long-form) |
 |---|---|---|
 | ![Jobs tab](docs/images/panel-jobs-360.png) | ![Clips tab](docs/images/panel-clips-360.png) | ![Segments view](docs/images/panel-segments-360.png) |
 
-| Presets (learned styles) | Settings | First run |
+| Presets (learned styles) | Polish (chat edits on a range) | Settings |
 |---|---|---|
-| ![Presets tab](docs/images/panel-presets-360.png) | ![Settings](docs/images/panel-settings-360.png) | ![First run](docs/images/panel-firstrun-model-360.png) |
+| ![Presets tab](docs/images/panel-presets-360.png) | ![Polish tab](docs/images/panel-polish-360.png) | ![Settings](docs/images/panel-settings-360.png) |
 
-Main actions come first and finer settings are folded away ("Fine-tune", "More settings"); see
-[`design/proposals/SimplerPanel.md`](design/proposals/SimplerPanel.md).
+## The menu-bar app
 
-**Coming next** (a mockup from the design system, not built yet):
+A small Tauri app (`Content Automator.app`, about 5 MB) for when Resolve is closed or you're away from
+the desk. It uses the same screens: see what's running, index a VOD, review clips in the full window,
+play finished renders, and pause for a stream. It follows the Mac's light or dark appearance, and it can
+open at login.
 
-| Polish (chat edits on a range) |
-|---|
-| ![Polish mockup](docs/images/mockup-Polish.png) |
-
-Proposal mockups for screens the design system didn't cover are in
-[`design/proposals/mockups/`](design/proposals/mockups/).
+| Dark | Light | First run |
+|---|---|---|
+| ![Menu-bar popover, dark](docs/images/panel-menubar-dark-360.png) | ![Menu-bar popover, light](docs/images/panel-menubar-light-360.png) | ![First run](docs/images/panel-firstrun-model-360.png) |
 
 ## Progress
 
@@ -113,18 +124,38 @@ Proposal mockups for screens the design system didn't cover are in
 | 0 | Audit, tooling, Resolve spikes | Done |
 | 1 | Engine core: index, Edit IR, daemon, AI router, FFmpeg shorts | Done |
 | 2 | Resolve compiler, panel (Jobs, Settings, first run), headless mode | Done |
-| 3 | Twitch ingest, context and segments, Detect Clips, long-form segments, music, eval | In progress (eval) |
-| 4 | Style packs and Learn Style from reference videos, style check | Planned |
-| 5 | Media library and inserts (local first, opt-in Commons, Pexels, Freesound) | Planned |
-| 6 | Polish: range-scoped chat edits, versions, undo | Planned |
-| 7 | Packaging, menu-bar app, more editors | Planned |
+| 3 | Twitch ingest, context and segments, Detect Clips, long-form segments, music, eval | Done |
+| 4 | Style packs, Learn Style from reference videos (and creator presets), style check | Done |
+| 5 | Media library and inserts (local first, opt-in Commons, Pexels, Freesound, links), callbacks | Done |
+| 6 | Polish: range-scoped chat edits, versions, undo, drift, preset suggestions | Done |
+| 7 | Installer and login agent, menu-bar app, OTIO and Premiere XML export | Done |
 
-Each milestone is recorded in [`CHANGELOG.md`](CHANGELOG.md) and each decision in [`docs/adr/`](docs/adr/).
+Not done yet, and recorded in their ADRs:
+- **Signing and notarization:** the installer is unsigned until there's a Developer ID (ADR 0035).
+- **Windows:** a spike only; the unit tests run on Windows CI (ADR 0038).
+- **A Premiere panel:** Premiere gets an XML import for now (ADR 0039).
+
+Each milestone is recorded in [`CHANGELOG.md`](CHANGELOG.md), each decision in [`docs/adr/`](docs/adr/), the
+evals behind tuned numbers in [`ai-clipper/eval/results/`](ai-clipper/eval/results/), and the end-of-spec
+review in [`docs/reviews/`](docs/reviews/).
 
 ## Try it
 
-Requirements: macOS on Apple Silicon, Python with [uv](https://docs.astral.sh/uv/), Homebrew `ffmpeg`,
-and DaVinci Resolve **Studio** for the Resolve features. FFmpeg renders work without Resolve.
+Requirements: macOS 14+ on Apple Silicon, and DaVinci Resolve **Studio** for the Resolve features.
+FFmpeg renders and the OTIO export work without it.
+
+**Install** (one offline package: the engine with its own Python, the Resolve panel, the menu-bar app
+and the login agent):
+
+```sh
+cd ai-clipper && uv sync
+uv run python -m installer.build          # → dist/ContentAutomator-<version>.pkg (add --no-menubar to skip Rust)
+```
+
+Double-click the `.pkg`. It's unsigned for now, so macOS asks for your password. On first run the panel
+offers the speech model and the optional local Qwen model.
+
+**From source** (needs [uv](https://docs.astral.sh/uv/) and Homebrew `ffmpeg`):
 
 ```sh
 cd ai-clipper
@@ -135,11 +166,20 @@ uv run python -m engine detect "~/Movies/my stream.mp4"        # top moments, la
 uv run python -m engine segments "~/Movies/my stream.mp4" detected
 uv run python -m engine build "~/Movies/my stream.mp4" --candidate 1 --preset shorts_9x16
 uv run python -m engine build "~/Movies/my stream.mp4" --window 2144-2531 --preset longform_16x9 --resolve
-uv run python -m engine daemon start                           # the panel talks to this
+
+uv run python -m engine presets new --name "Funny short" --base shorts_9x16
+uv run python -m engine presets add-ref funny_short --ref "https://…"   # or a file; add as many as you like
+uv run python -m engine learn funny_short                             # learn the style from the references
+uv run python -m engine check --preset funny_short render.mp4         # score an edit against it
+
+uv run python -m engine polish request --job J --deliverable D --in 4 --out 19 -t "no zoom here"
+uv run python -m engine export otio --job J --deliverable D           # for free Resolve and Premiere
+uv run python -m engine daemon start                                  # or: agent install (start at login)
 ```
 
 The panel lives in `panel/`: run `pnpm install && pnpm package`, then the generated `install.sh`, and
-restart Resolve. See [`panel/README.md`](panel/README.md).
+restart Resolve. The menu-bar app builds with `pnpm exec tauri build` (needs Rust). See
+[`panel/README.md`](panel/README.md).
 
 Development commands (tests, lint, types) are in [`CLAUDE.md`](CLAUDE.md).
 
@@ -153,11 +193,16 @@ ai-clipper/          the engine (Python, uv)
   compile/             IR → Resolve timeline, IR → FFmpeg render
   resolve_api/         the only code that touches Resolve's scripting API
   ai/                  model router: Apple on-device, local Qwen, rules; opt-in cloud
-  styles/ twitch/      style packs; Twitch ingest
+  styles/              style packs, Learn Style, style check
+  media/               media library, search, opt-in sources, links
+  polish/              range-scoped chat edits and versions
+  twitch/              Twitch ingest
+  installer/           the macOS .pkg
   transcription/ cutting/ analysis/   the v1 layers, still in use
 panel/               the Resolve panel (React + TypeScript)
+  src-tauri/           the menu-bar app (Rust, Tauri)
 design/              design system (read-only) and proposals
-docs/                spec, ADRs, audit, test plan
+docs/                spec, ADRs, audit, test plan, reviews
 ```
 
 The original v1 pipeline (cloud-LLM Modes A–D, pause tightening, decision files) is documented in
