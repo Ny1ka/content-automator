@@ -18,9 +18,19 @@ user-defined **style presets** learned from reference videos, and they are built
 **DaVinci Resolve Studio** on macOS (Apple Silicon).
 
 You are working in the existing repo `github.com/Ny1ka/content-automator` (code in `ai-clipper/`).
-Evolve it; don't rewrite it from scratch. Work in the phases in §10, commit at the milestones listed
-there, and stop at every **CHECKPOINT** for the human to verify things you can't verify alone
-(anything that needs Resolve's UI open, real VODs, or taste judgment).
+Evolve it; don't rewrite it from scratch. Work in the phases in §10 and commit at the milestones listed
+there.
+
+> **Checkpoint policy (Nyika, 2026-12-19; overrides "stop at every checkpoint" wherever it appears
+> below).** A **CHECKPOINT** is a **progress report**, not a stop. At each one, report what was built,
+> what you tested yourself and how (keep testing everything you can: real VODs, Resolve via the
+> scripting API and headless, screenshots, evals), and what only a human can verify. Then continue to
+> the next phase without waiting. Don't ask Nyika to test anything mid-spec. Add every human-only
+> check to `docs/HUMAN_TEST_PLAN.md`; Nyika tests the whole spec once, when it's finished.
+> "Mockup first" screens still get a static mockup in `design/proposals/`, but you decide and build;
+> the mockup goes in the report. Phase branches stack on each other and are pushed at every
+> milestone; they merge to `main` after Nyika's final test, unless Nyika says otherwise. The
+> "Ask Nyika before…" rules (§10.1 and `CLAUDE.md`) still apply.
 
 ---
 
@@ -550,8 +560,9 @@ tracked metric regresses > 20%.
   `docs(…)`, `perf(…)`, `chore(…)`. The body explains *why* and notes any eval/bench changes.
 - **Commit at every milestone listed below**, and whenever tests go green after a meaningful step.
   Never commit with failing tests on the main branch.
-- **Branches:** `phase-N/<short-name>` per phase. Merge to `main` at the phase checkpoint after Nyika
-  approves. Tag `v0.N.0` at each phase end. Push only at phase checkpoints unless Nyika asks.
+- **Branches:** `phase-N/<short-name>` per phase, each stacked on the previous one and pushed at every
+  milestone. Tag `v0.N.0` at each phase end. Merge to `main` after Nyika's final test of the whole
+  spec (see the checkpoint policy at the top).
 - **Tooling:** `ruff` (lint + format), `pyright` (strict on new modules), `pytest`, `hypothesis`,
   `pre-commit` hooks. Panel: `eslint`, `prettier`, `tsc --noEmit`, `vitest`.
 - **ADRs:** any non-obvious decision (model choice, Resolve API approach, caption method, IR changes)

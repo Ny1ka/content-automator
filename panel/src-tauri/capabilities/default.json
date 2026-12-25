@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The popover and the full window call only the app's own commands (src/host.rs); no plugin is exposed to the page.",
+  "windows": ["popover", "main"],
+  "permissions": []
+}

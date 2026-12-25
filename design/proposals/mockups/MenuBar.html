@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- Static mockup for Nyika's review (M7.2, Phase 7 menu-bar app). Not product code. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Menu-bar app: mockup</title>
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="../../system/components/bundle.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var C = window.CA, h = React.createElement;
+
+function Header(conn) {
+  return h(C.PanelHeader, { connection: conn, actions: h(C.IconButton, { icon: 'sliders', label: 'Settings' }) });
+}
+function Section(title, children, action) {
+  return h('div', { className: 'mock-section' },
+    h('div', { className: 'ca-section-head' }, h('span', { className: 'heading' }, title), h('span', { className: 'ca-spacer' }), action || null),
+    children);
+}
+function Running() {
+  return h(C.JobRow, { title: 'Index \u00b7 2026-12-22 stream.mp4', status: 'running', progress: 62, stage: 'Reading the video', eta: '6 min left',
+    actions: h(C.Button, { size: 'sm', variant: 'ghost' }, 'Cancel') });
+}
+function Done(title, meta) {
+  return h(C.JobRow, { title: title, meta: meta, status: 'done',
+    actions: h('div', { className: 'ca-row' }, h(C.Button, { size: 'sm', variant: 'ghost' }, 'Show in Finder'), h(C.Button, { size: 'sm' }, 'Play')) });
+}
+function Popover(opts) {
+  return h('div', { className: 'ca-screen', 'data-theme': opts.theme },
+    Header(opts.conn),
+    h('div', { className: 'mock-step' },
+      opts.paused
+        ? h(C.Banner, { tone: 'warn', icon: 'pause', compact: true, action: h(C.Button, { size: 'sm' }, 'Resume') }, 'Paused while you\u2019re live. Jobs pick up when the stream ends.')
+        : null,
+      opts.noResolve
+        ? h(C.Banner, { tone: 'neutral', icon: 'info', compact: true }, 'Resolve is closed: builds render straight to files.')
+        : null,
+      h('div', { className: 'mock-actions' },
+        h(C.Button, { variant: 'primary', size: 'lg', icon: 'plus' }, 'Index a VOD'),
+        h(C.Button, { size: 'lg', icon: 'search' }, 'Review clips')),
+      Section('Now', h('div', { className: 'ca-stack', style: { gap: 'var(--space-2)' } },
+        opts.idle ? h('p', { className: 'caption ca-muted', style: { margin: 0 } }, 'Nothing running.') : Running(),
+        opts.idle ? null : h('p', { className: 'caption ca-muted', style: { margin: 0 } }, 'Then: build 4 shorts with Funny short.'))),
+      Section('Ready', h('div', { className: 'ca-stack', style: { gap: 'var(--space-2)' } },
+        Done('Short \u00b7 \u201cThat\u2019s not a real place\u201d', '0:38 \u00b7 9:16 \u00b7 Funny short'),
+        Done('Short \u00b7 \u201cWait, the tier list\u201d', '0:52 \u00b7 9:16 \u00b7 Funny short')),
+        h(C.Button, { size: 'sm', variant: 'ghost' }, 'All renders')),
+      h('div', { className: 'ca-stack', style: { gap: 'var(--space-1)' } },
+        h(C.Toggle, { label: 'I\u2019m streaming', checked: !!opts.paused }),
+        h('span', { className: 'caption ca-muted' }, 'Pauses jobs so the stream gets the whole Mac. It turns on by itself when OBS goes live.')),
+      h('div', { className: 'ca-row' },
+        h(C.Button, { size: 'sm', variant: 'ghost', icon: 'layers' }, 'Open the full window'),
+        h('span', { className: 'ca-spacer' }),
+        h(C.Button, { size: 'sm', variant: 'ghost' }, 'Quit'))));
+}
+function Window() {
+  return h('div', { className: 'ca-screen', 'data-theme': 'light' },
+    Header('headless'),
+    h(C.Tabs, { value: 'jobs', items: [{ id: 'jobs', label: 'Jobs', count: 2 }, { id: 'clips', label: 'Clips', count: 12 }, { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }),
+    h('div', { className: 'mock-step' },
+      h('p', { className: 'caption ca-muted', style: { margin: 0 } }, 'The same Jobs, Clips and Presets screens as the Resolve panel, from the same components. Polish needs Resolve for the range; here it lists versions and renders a revert.'),
+      Running(),
+      h(C.JobRow, { title: 'Build \u00b7 4 shorts', meta: 'Funny short \u00b7 queued', status: 'queued' }),
+      Done('Short \u00b7 \u201cThat\u2019s not a real place\u201d', '0:38 \u00b7 9:16 \u00b7 Funny short')));
+}
+function Icons() {
+  function one(label, badge) {
+    return h('div', { className: 'ca-row', style: { gap: 'var(--space-2)' } },
+      h('span', { className: 'ca-card', style: { padding: 'var(--space-1) var(--space-2)' } }, h(C.Icon, { name: 'film', size: 16 })),
+      badge, h('span', { className: 'caption ca-muted' }, label));
+  }
+  return h('div', { className: 'ca-card mock-group', style: { width: '360px', boxSizing: 'border-box' } },
+    h('span', { className: 'heading' }, 'Menu-bar icon'),
+    one('Idle: no badge', null),
+    one('Working: a dot, plus progress in the tooltip', h(C.Badge, { tone: 'signal', dot: true }, '62%')),
+    one('Paused while live', h(C.Badge, { tone: 'warn', icon: 'pause' }, 'Paused')),
+    one('Something finished: a notification, as now', h(C.Badge, { tone: 'signal', icon: 'check' }, '2 ready')));
+}
+function Frame(note, el, wide) {
+  return h('div', { className: 'mock-frame' + (wide ? ' is-wide' : '') }, h('p', { className: 'caption ca-muted mock-note' }, note), el);
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'mock-page' },
+    h('div', { className: 'mock-intro' },
+      h('h1', { className: 'title', style: { margin: 0 } }, 'Menu-bar app'),
+      h('p', { className: 'body ca-muted' }, 'For when Resolve is closed: start work, watch it, and get the results. The engine already keeps running as a login agent; this is a window onto it. It uses the same panel components and follows the Mac\u2019s light or dark appearance.')),
+    h('div', { className: 'mock-strip' },
+      Frame('Popover, dark: a job running', Popover({ theme: 'dark', conn: 'headless' })),
+      Frame('Popover, light: Resolve closed', Popover({ theme: 'light', conn: 'headless', noResolve: true, idle: true })),
+      Frame('Popover, dark: paused while live', Popover({ theme: 'dark', conn: 'connected', paused: true }))),
+    h('div', { className: 'mock-strip' },
+      Frame('Full window, light, 560 px', Window(), true),
+      h('div', { className: 'mock-frame' }, h('p', { className: 'caption ca-muted mock-note' }, 'Icon states'), Icons()))));
+</script>
+</body>
+</html>

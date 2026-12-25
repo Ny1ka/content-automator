@@ -1,0 +1,18 @@
+.ca-presets__list { list-style: none; margin: 0; padding: 0; }
+.ca-presets__item { display: block; }
+.ca-presets__detail { gap: var(--space-4); }
+.ca-presets__actions { flex-wrap: wrap; gap: var(--space-2); }
+.ca-presets__refs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.ca-presets__refs li { min-height: var(--space-8); }
+.ca-presets__values { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.ca-presets__slider { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0; }
+.ca-learn { gap: var(--space-3); }
+.ca-learn__val { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-1) 0; }
+.ca-learn__valtext { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.ca-learn__num { flex: none; color: var(--ink); }
+.ca-learn__rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.ca-learn__rule { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.ca-learn__arrow { color: var(--ink-faint); }
+.ca-learn__media { color: var(--ink); }
+.ca-check { gap: var(--space-3); }
+.ca-check__rows { gap: var(--space-3); }

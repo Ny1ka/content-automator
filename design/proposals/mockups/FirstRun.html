@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Static mockup for Nyika's review (M2.4 / CHECKPOINT 2a). Not product code. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>First run: mockup</title>
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="../../system/components/bundle.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var C = window.CA, h = React.createElement;
+var NAMES = ['Resolve', 'Folders', 'On-device model'];
+
+function steps(active) {
+  return NAMES.map(function (n, i) { return { name: n, status: i < active ? 'done' : i === active ? 'active' : 'pending' }; });
+}
+function Screen(conn, active, title, children) {
+  return h('div', { className: 'ca-screen' },
+    h(C.PanelHeader, { connection: conn }),
+    h('div', { className: 'mock-step' },
+      active < NAMES.length ? h('div', { className: 'ca-stack', style: { gap: 'var(--space-2)' } },
+        h('span', { className: 'caption ca-muted' }, 'Step ' + (active + 1) + ' of ' + NAMES.length),
+        h(C.Stages, { stages: steps(active) })) : null,
+      h('h1', { className: 'title' }, title),
+      children));
+}
+function Actions(p) { return h('div', { className: 'mock-actions' }, p.children); }
+function Folder(id, label, path, hint) {
+  return h(C.Field, { id: id, label: label, hint: hint },
+    h('div', { className: 'ca-row', style: { flexWrap: 'nowrap' } },
+      h(C.TextField, { id: id, mono: true, readOnly: true, defaultValue: path, style: { flex: '1 1 auto', minWidth: 0 } }),
+      h(C.Button, { size: 'sm' }, 'Choose')));
+}
+
+var s1ok = Screen('connected', 0, 'Connect to DaVinci Resolve', [
+  h('p', { key: 'p', className: 'body ca-muted' }, 'Content Automator builds your edits as Resolve timelines, in the project you have open.'),
+  h('div', { key: 'c', className: 'ca-card mock-group' },
+    h('div', { className: 'ca-row' }, h(C.Badge, { tone: 'signal', icon: 'check' }, 'Connected'), h('span', { className: 'body' }, 'DaVinci Resolve Studio 21.0.3')),
+    h('span', { className: 'caption ca-muted' }, 'Scripting is on. Project: Stream edits')),
+  h(Actions, { key: 'a' }, h(C.Button, { variant: 'primary', size: 'lg' }, 'Continue')),
+]);
+var s1bad = Screen('offline', 0, 'Connect to DaVinci Resolve', [
+  h('p', { key: 'p', className: 'body ca-muted' }, 'Content Automator builds your edits as Resolve timelines, in the project you have open.'),
+  h(C.Banner, { key: 'b', tone: 'danger', icon: 'alert', title: 'Can\u2019t reach DaVinci Resolve' },
+    'Open Resolve Studio 21.1 or later and check that Preferences \u203a System \u203a General \u203a External scripting is set to Local. Or keep going headless: jobs still run and you can build timelines later.'),
+  h(Actions, { key: 'a' }, h(C.Button, { variant: 'primary', size: 'lg', icon: 'refresh' }, 'Check again'), h(C.Button, { size: 'lg', variant: 'ghost' }, 'Keep going headless')),
+]);
+var s2 = Screen('connected', 1, 'Choose your folders', [
+  h('p', { key: 'p', className: 'body ca-muted' }, 'You can change these later in Settings.'),
+  h('div', { key: 'f', className: 'ca-stack' },
+    Folder('vods', 'VODs', '~/Movies', 'Found 14 recordings here'),
+    Folder('lib', 'Media library', '~/Movies/Content Automator/Library', 'Your SFX, images and music for edits'),
+    Folder('out', 'Renders', '~/Movies/Content Automator/Renders')),
+  h(Actions, { key: 'a' }, h(C.Button, { size: 'lg', variant: 'ghost' }, 'Back'), h(C.Button, { variant: 'primary', size: 'lg' }, 'Continue')),
+]);
+function s3(state) {
+  return Screen('connected', 2, 'Add the on-device model', [
+    h(C.Banner, { key: 'b', tone: 'signal', icon: 'check', compact: true }, 'Apple on-device model: available. Most tasks already work.'),
+    h('div', { key: 'c', className: 'ca-card mock-group' },
+      h('div', { className: 'ca-row' }, h('span', { className: 'heading' }, 'Qwen3.5 2B'), h('span', { className: 'ca-spacer' }), h('span', { className: 'timecode' }, '2.4 GB')),
+      h('span', { className: 'body ca-muted' }, 'Lets the editor read video frames and screenshots, and backs up the Apple model. One-time download. It stays on this Mac and never sends your video anywhere.'),
+      state === 'downloading' ? h(C.Progress, { value: 38, label: 'Downloading', detail: '0.9 of 2.4 GB \u00b7 3 min left' }) : null),
+    state === 'downloading'
+      ? h(Actions, { key: 'a' }, h(C.Button, { size: 'lg', variant: 'ghost' }, 'Cancel download'), h(C.Button, { variant: 'primary', size: 'lg' }, 'Continue in background'))
+      : h(Actions, { key: 'a' }, h(C.Button, { size: 'lg', variant: 'ghost' }, 'Skip for now'), h(C.Button, { variant: 'primary', size: 'lg', icon: 'download' }, 'Download 2.4 GB')),
+  ]);
+}
+var s4 = Screen('connected', 3, 'Make your first preset', [
+  h('p', { key: 'p', className: 'body ca-muted' }, 'A preset is a style for your edits: aspect, zooms, captions, pacing. Start from a built-in one, learn one from videos you like, or import one.'),
+  h('div', { key: 'g', className: 'ca-stack', style: { gap: 'var(--space-2)' } },
+    h(C.PresetCard, { name: 'Shorts 9:16', aspect: '9:16', refs: 0, learned: 'Built in', selected: true }),
+    h(C.PresetCard, { name: 'Shorts 1:1', aspect: '1:1', refs: 0, learned: 'Built in' })),
+  h(Actions, { key: 'a' }, h(C.Button, { variant: 'primary', size: 'lg' }, 'Use Shorts 9:16')),
+  h(Actions, { key: 'b' }, h(C.Button, { size: 'lg' }, 'Learn from videos'), h(C.Button, { size: 'lg' }, 'Import preset')),
+]);
+
+function Frame(note, el) { return h('div', { className: 'mock-frame' }, h('p', { className: 'caption ca-muted mock-note' }, note), el); }
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'mock-page' },
+    h('div', { className: 'mock-intro' },
+      h('h1', { className: 'title', style: { margin: 0 } }, 'First run'),
+      h('p', { className: 'body ca-muted' }, 'Shown once, in place of the tabs, until it\u2019s finished or skipped. Three steps, then a preset to start from. Every step can be redone from Settings.')),
+    h('div', { className: 'mock-strip' },
+      Frame('1a. Resolve found', s1ok),
+      Frame('1b. Resolve not found', s1bad),
+      Frame('2. Folders', s2)),
+    h('div', { className: 'mock-strip' },
+      Frame('3a. Model offered', s3('offer')),
+      Frame('3b. Downloading', s3('downloading')),
+      Frame('4. First preset (after the steps)', s4))));
+</script>
+</body>
+</html>

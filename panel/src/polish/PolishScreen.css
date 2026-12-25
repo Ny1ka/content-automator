@@ -1,0 +1,8 @@
+.ca-polish { gap: var(--space-4); }
+.ca-polish__chips { gap: var(--space-2); }
+.ca-polish__chat { gap: var(--space-3); }
+.ca-polish__msg { gap: var(--space-2); }
+.ca-polish__note { margin: 0; }
+.ca-polish__applied { gap: var(--space-2); }
+.ca-polish__review { gap: var(--space-2); }
+.ca-polish__versions { gap: var(--space-1); }

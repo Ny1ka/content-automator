@@ -13,6 +13,8 @@ from collections.abc import Iterator
 
 import pytest
 
+LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
+
 
 class NetworkBlockedError(RuntimeError):
     pass
@@ -25,9 +27,11 @@ def _block_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
         return
 
     def guard(self: socket.socket, address: object) -> None:
-        # Unix-domain sockets are local IPC, not network.
+        # Unix-domain sockets and loopback (the engine daemon) are local IPC, not network.
         if self.family == socket.AF_UNIX:
             return original_connect(self, address)  # type: ignore[arg-type]
+        if isinstance(address, tuple) and address and address[0] in LOOPBACK:  # pyright: ignore[reportUnknownArgumentType]
+            return original_connect(self, address)  # pyright: ignore[reportUnknownArgumentType]
         raise NetworkBlockedError(f"network access attempted in a unit test: {address!r}")
 
     original_connect = socket.socket.connect

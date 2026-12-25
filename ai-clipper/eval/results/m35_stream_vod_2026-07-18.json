@@ -1,0 +1,399 @@
+{
+  "vod": "stream_vod_2026-07-18",
+  "input": "transcript only (medium)",
+  "k": 15,
+  "tiers": [
+    "tier1"
+  ],
+  "segments": {
+    "seconds": 0.8,
+    "gold_changes": [
+      2942.0,
+      3911.0
+    ],
+    "segments": 12,
+    "segment_change_error_s": [
+      76.9,
+      52.7
+    ],
+    "activities": [
+      {
+        "start": 0.0,
+        "end": 287.94,
+        "title": "Starting a stream",
+        "activity": "setup"
+      },
+      {
+        "start": 287.94,
+        "end": 1106.64,
+        "title": "Watching a video",
+        "activity": "reacting"
+      },
+      {
+        "start": 1106.64,
+        "end": 1734.35,
+        "title": "Just chatting",
+        "activity": "just_chatting"
+      },
+      {
+        "start": 1734.35,
+        "end": 2094.29,
+        "title": "Reacting to a video",
+        "activity": "reacting"
+      },
+      {
+        "start": 2094.29,
+        "end": 2465.82,
+        "title": "Gameplay",
+        "activity": "gameplay"
+      },
+      {
+        "start": 2465.82,
+        "end": 3018.88,
+        "title": "Chatting",
+        "activity": "just_chatting"
+      },
+      {
+        "start": 3018.88,
+        "end": 3400.46,
+        "title": "Pokemon",
+        "activity": "reacting"
+      },
+      {
+        "start": 3400.46,
+        "end": 3963.72,
+        "title": "Streamer discusses game mechanics.",
+        "activity": "just_chatting"
+      },
+      {
+        "start": 3963.72,
+        "end": 5624.43,
+        "title": "Game Mechanics Discussion",
+        "activity": "gameplay"
+      },
+      {
+        "start": 5624.43,
+        "end": 6488.03,
+        "title": "Programming",
+        "activity": "creative"
+      },
+      {
+        "start": 6488.03,
+        "end": 6878.72,
+        "title": "fine, defuser, attic, window",
+        "activity": "other"
+      },
+      {
+        "start": 6878.72,
+        "end": 7687.42,
+        "title": "Playing a game and reacting to the gameplay",
+        "activity": "reacting"
+      }
+    ],
+    "activity_change_error_s": [
+      76.9,
+      52.7
+    ],
+    "mode_a_change_error_s": [
+      79.5,
+      124.6
+    ],
+    "activity_agreement": 0.35,
+    "mode_a_activity_agreement": 0.97
+  },
+  "detect": {
+    "seconds": 1.1,
+    "tiers_used": {
+      "tier0": 4,
+      "tier1": 11
+    },
+    "coverage": {
+      "found": 2,
+      "of": 4,
+      "first_rank": {
+        "OperaGX Browser": null,
+        "Favorite Fortnite skin": null,
+        "Valorant agent ability (the guy who made it)": 6,
+        "Riot Games internships": 6
+      },
+      "returned": 15,
+      "on_topic": 1
+    },
+    "recall_at_k": {
+      "5": 0,
+      "10": 2,
+      "15": 2,
+      "25": 2,
+      "50": 3
+    },
+    "judged": {
+      "judged": 15,
+      "of": 15,
+      "worthy": 4,
+      "precision": 0.27
+    },
+    "clips": [
+      {
+        "start": 2429.84,
+        "end": 2461.0,
+        "type": "cool",
+        "title": "Holy fucking shit.",
+        "score": 1.0,
+        "snippet": "Holy fucking shit. Oh my god. I killed him. We killed each other. No way. Oh, he's insane. I almost just 1v3'd. I would've been the last - Oh my god. Yeah. Wow, we just commit - we just fucking just traded. Yeah, that's the strategy. What the fuck? RIP bro. Like, holy. I was in s"
+      },
+      {
+        "start": 6208.0,
+        "end": 6238.4,
+        "type": "funny",
+        "title": "bro I wish you could hard breach this",
+        "score": 0.6,
+        "snippet": "bro I wish you could hard breach this bro that's like 45 seconds bro I'm gonna run in I guess I'm just gonna fucking run in alright wait wait wait wait watch out 3, 2, 1 go I'm about to yeah I can't send out another call it's the last one we don't know either I'm planting no idea"
+      },
+      {
+        "start": 4486.88,
+        "end": 4524.0,
+        "type": "funny",
+        "title": "Bro, I can't yo yo!",
+        "score": 0.57,
+        "snippet": "in storage now but we'll know he's hard you know yeah just just yellow pink him bro i can't yo yo don't let him once they let him ace yeah so we're just like i should have ran i was gonna be like to your right like hard with hard right oh we have been eliminated oh no bro you jus"
+      },
+      {
+        "start": 5958.11,
+        "end": 5990.79,
+        "type": "wholesome",
+        "title": "Oh no, she's inside!",
+        "score": 0.51,
+        "snippet": "behind the ah she's inside no way I missed him right? why the fuck am I blocked out of sight bro? why did we castle that? wait on fire thing on fire thing no time why did we castle this though? bro I don't know how I missed that I didn't kill him there bro let's not castle the on"
+      },
+      {
+        "start": 5656.0,
+        "end": 5686.0,
+        "type": "crazy",
+        "title": "Crazy",
+        "score": 0.51,
+        "snippet": "oh my god yo next up bro i had to lock in bro three three bro how are we used to these shedders bro uh that's crazy i was like they're the only way bro could possibly get down here faster"
+      },
+      {
+        "start": 3414.71,
+        "end": 3446.0,
+        "type": "crazy",
+        "title": "Mix's ability is crazy!",
+        "score": 0.51,
+        "snippet": "Someone that actually made this ability in the game, like what? That's fucking crazy. Yeah, no. I saw the fucking post of the dude. That's why I mentioned Mix. He posted, he's like, I'm glad that I made this ability and it got pushed abroad. That's so cool. Imagine creating like "
+      },
+      {
+        "start": 2322.7,
+        "end": 2353.0,
+        "type": "cool",
+        "title": "Dev, dev.",
+        "score": 0.5,
+        "snippet": "Dev, dev. Over. Here. Take this trip. Mini. Thank you. Pop this too. Pop the quacks. The quacks. I don't even know what the fuck that is. Do you even have your shotgun ammo? Got you. Splitting. Good luck. Good luck. I'm buying a... I'm buying a medkit. I'm buying a big. Wait, I d"
+      },
+      {
+        "start": 2570.84,
+        "end": 2602.0,
+        "type": "funny",
+        "title": "Aaron's Surprise",
+        "score": 0.46,
+        "snippet": "Uh, let's go, like - What's up, Aaron? What's up, Aaron? What's up, Aaron? Oh, here, yeah. Yo, what's good? Aaron in the stream. Yaredo. You think you're in the call, bro? No. I didn't even peep that you were in the call. Nah, I peeped it, like, when he joined mid, like, randomly"
+      },
+      {
+        "start": 5407.73,
+        "end": 5444.97,
+        "type": "funny",
+        "title": "Ron's Surprise",
+        "score": 0.46,
+        "snippet": "all right i'll call lucian bro i was watching freaking su and every time ron saw us she's like hey are you the girl that she's gonna go up in our theater oh my god she was actually sent him off but what the fuck are they doing right now they had a party i think yeah they had a pa"
+      },
+      {
+        "start": 7022.58,
+        "end": 7053.08,
+        "type": "cool",
+        "title": "I got the wall",
+        "score": 0.42,
+        "snippet": "I got the wall they might drop in through the pin they're coming in through one ping a lot of them oh my god, they opened it what the fuck they had the hatch open bro yo yo I'm dead they have door"
+      },
+      {
+        "start": 4299.88,
+        "end": 4342.06,
+        "type": "wholesome",
+        "title": "World Cup Final",
+        "score": 0.41,
+        "snippet": "oh world world cup final tomorrow oh yeah no world final happened today bro the game that i watched today was the world cup final bro i the game i watched today was not real that game was insane don't be like that don't be like that i mean don't be like that did you see the game "
+      },
+      {
+        "start": 3798.24,
+        "end": 3829.64,
+        "type": "cool",
+        "title": "just bring it back for like two seconds",
+        "score": 0.4,
+        "snippet": "just bring it back for like two seconds bro so i can get my custom profile picture bro those were the days like in college when people could like customize their banners like people were so creative with them like like there were some artists off 5000 kkk members bro like that's "
+      },
+      {
+        "start": 6368.0,
+        "end": 6402.72,
+        "type": "informational",
+        "title": "Discord on D&D",
+        "score": 0.4,
+        "snippet": "oh my god wait do I have cavy elite on this account I think I do I don't remember I don't remember I swear I'm about to put my discord on D &D bro I keep hearing discord pings bro ok yeah I'm doing it yeah you gotta put discord on D &D it's actually I think I've had discord on D "
+      },
+      {
+        "start": 3654.45,
+        "end": 3689.52,
+        "type": "funny",
+        "title": "Eric Bro the Trader",
+        "score": 0.38,
+        "snippet": "uh yes yeah it's eric bro the trader holy fries oh that dude i know him yeah he got like a he got like something like related to trading or like finance i guess because he trades it's not like a sweet bro it's not like yeah it's not like a sweet holy moly it needs like yeah uh wa"
+      },
+      {
+        "start": 1527.0,
+        "end": 1567.06,
+        "type": "funny",
+        "title": "Kids are sneaky",
+        "score": 0.37,
+        "snippet": "yeah I just don't like being on low ground against like randos oh my god kids here you just popped a big gonna carry us on my guzzle juice hold on hold on wait wait wait you're sneaking yeah I'm almost 35 I tend like a whole bunch I'm like 35 and 50"
+      }
+    ]
+  },
+  "mode_b": {
+    "coverage": {
+      "found": 2,
+      "of": 4,
+      "first_rank": {
+        "OperaGX Browser": 7,
+        "Favorite Fortnite skin": null,
+        "Valorant agent ability (the guy who made it)": null,
+        "Riot Games internships": 3
+      },
+      "returned": 11,
+      "on_topic": 3
+    },
+    "judged": {
+      "judged": 11,
+      "of": 11,
+      "worthy": 9,
+      "precision": 0.82
+    },
+    "clips": [
+      {
+        "start": 4538.7,
+        "end": 4595.0,
+        "type": "informational",
+        "confidence": 0.95,
+        "reason": "The streamer explains how they used Claude AI to code their custom stream overlay and dynamic sub counter widget."
+      },
+      {
+        "start": 2141.0,
+        "end": 2193.0,
+        "type": "funny",
+        "confidence": 0.92,
+        "reason": "A hilarious and highly relatable gaming moment where a teammate frantically claims an enemy is 'literally one HP' only for the player to find they have full shields."
+      },
+      {
+        "start": 3185.0,
+        "end": 3224.5,
+        "type": "informational",
+        "confidence": 0.9,
+        "reason": "The streamer shares insider gossip about the grueling experience of interning on the Riot Games Valorant team compared to other departments."
+      },
+      {
+        "start": 3362.3,
+        "end": 3382.8,
+        "type": "funny",
+        "confidence": 0.9,
+        "reason": "The streamer rants about how every single person in tech he meets is from Waterloo and begs them to leave him alone."
+      },
+      {
+        "start": 2943.0,
+        "end": 2986.5,
+        "type": "funny",
+        "confidence": 0.85,
+        "reason": "The streamer delivers a hilarious, highly relatable rant comparing the frustrations of Fortnite's RNG shields with Rainbow Six Siege's tactical gameplay."
+      },
+      {
+        "start": 5821.0,
+        "end": 5857.5,
+        "type": "funny",
+        "confidence": 0.85,
+        "reason": "An in-game 'wall bang' leading to a bathtub grenade leads to a hilarious double-entendre exchange among the team."
+      },
+      {
+        "start": 1136.3,
+        "end": 1193.5,
+        "type": "informational",
+        "confidence": 0.8,
+        "reason": "The streamer and his friend discuss migrating from Chrome to Opera, explaining that Opera uses substantially less RAM and makes password migration extremely easy."
+      },
+      {
+        "start": 1719.0,
+        "end": 1750.0,
+        "type": "wholesome",
+        "confidence": 0.8,
+        "reason": "A wholesome and high-energy moment where a discussion about gaming achievements instantly turns into pure excitement over an invite to play Rainbow Six Siege."
+      },
+      {
+        "start": 3805.7,
+        "end": 3829.6,
+        "type": "funny",
+        "confidence": 0.8,
+        "reason": "The streamer hilariously contrasts the 'creative artists' of old custom gaming banners with the reality of what players actually created."
+      },
+      {
+        "start": 6884.1,
+        "end": 6899.4,
+        "type": "funny",
+        "confidence": 0.75,
+        "reason": "The streamer rants in disbelief about an opponent's extreme and illogical loyalty to playing the operator Kali."
+      },
+      {
+        "start": 7645.0,
+        "end": 7665.0,
+        "type": "funny",
+        "confidence": 0.6,
+        "reason": "The player realizes they lost the match due to a teammate disconnecting at the absolute worst possible moment."
+      }
+    ]
+  },
+  "find": {
+    "at_1": 3,
+    "at_3": 4,
+    "of": 4,
+    "rows": [
+      {
+        "topic": "OperaGX Browser",
+        "hit_rank": 1,
+        "hits": [
+          1140.0,
+          1100.0
+        ]
+      },
+      {
+        "topic": "Favorite Fortnite skin",
+        "hit_rank": 1,
+        "hits": [
+          1820.0,
+          2500.0,
+          2460.0
+        ]
+      },
+      {
+        "topic": "Valorant agent ability (the guy who made it)",
+        "hit_rank": 2,
+        "hits": [
+          3380.0,
+          3440.0,
+          1780.0
+        ]
+      },
+      {
+        "topic": "Riot Games internships",
+        "hit_rank": 1,
+        "hits": [
+          3220.0,
+          4280.0,
+          3420.0
+        ]
+      }
+    ]
+  }
+}

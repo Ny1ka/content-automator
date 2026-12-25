@@ -1,0 +1,19 @@
+.ca-tl { --tl-gutter: 64px; background: var(--bg-0); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; user-select: none; }
+.ca-tl__ruler { display: flex; height: 20px; border-bottom: 1px solid var(--line); }
+.ca-tl__gutter { width: var(--tl-gutter); flex: none; }
+.ca-tl__scale { position: relative; flex: 1; }
+.ca-tl__tick { position: absolute; top: 2px; transform: translateX(-50%); font-size: 11px; line-height: 16px; color: var(--ink-faint); }
+.ca-tl__body { position: relative; padding: var(--space-1) 0; }
+.ca-tl__lane { display: flex; height: var(--lane-h); align-items: center; }
+.ca-tl__name { width: var(--tl-gutter); flex: none; box-sizing: border-box; padding-left: var(--space-2); color: var(--ink-faint); }
+.ca-tl__track { position: relative; flex: 1; height: 18px; }
+.ca-tl__item { appearance: none; position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; align-items: center; padding: 0 5px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--bg-3); color: var(--ink); font: inherit; font-size: 11px; line-height: 14px; cursor: pointer; overflow: hidden; z-index: 1; }
+.ca-tl__item:hover { background: var(--bg-4); }
+.ca-tl__item.is-selected { border-color: var(--signal); background: var(--signal-soft); }
+.ca-tl__item.is-locked { opacity: .5; cursor: default; }
+.ca-tl__overlay { position: absolute; top: 0; bottom: 0; left: var(--tl-gutter); right: 0; pointer-events: none; z-index: 2; }
+.ca-tl__range { position: absolute; top: 0; bottom: 0; background: var(--range-soft); }
+.ca-tl__in, .ca-tl__out { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--range); }
+.ca-tl__in { left: 0; }
+.ca-tl__out { right: 0; }
+.ca-tl__playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); }

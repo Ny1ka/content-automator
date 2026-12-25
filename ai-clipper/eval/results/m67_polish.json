@@ -1,0 +1,2537 @@
+{
+ "date": "2026-12-22",
+ "git": "cd935aa",
+ "prompt": "polish_intent_v2",
+ "main": {
+  "summary": {
+   "cases": 52,
+   "grammar": {
+    "matched": 51,
+    "right": 51,
+    "accuracy": 0.981
+   },
+   "tier1": {
+    "model_alone": 0.423,
+    "grammar_then_model": 1.0,
+    "median_s": 0.0,
+    "model": "apple-fm-system"
+   },
+   "tier2": {
+    "model_alone": 0.481,
+    "grammar_then_model": 1.0,
+    "median_s": 1.2,
+    "model": "mlx-community/Qwen3.5-2B-4bit"
+   }
+  },
+  "rows": [
+   {
+    "id": "remove_zoom",
+    "request": "no zoom here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "none",
+      "target": "zoom",
+      "item": "",
+      "word": "zoom",
+      "value": "",
+      "question": "Is there any zoom?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 5.06,
+     "intent": {
+      "action": "none",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "No zoom here",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_zoom_kill",
+    "request": "kill the zoom",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "none",
+      "question": "What zoom level should I use?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.31,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_zoom_too_much_paraphrase",
+    "request": "get rid of that zoom-in, it's distracting",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "zoom",
+      "value": "remove",
+      "question": "Remove the zoom-in?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.36,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "that",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "less_zoom",
+    "request": "less zoom",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "",
+      "value": "less",
+      "question": "How much less?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.22,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "zoom_too_much",
+    "request": "the zoom is too much",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "",
+      "value": "less",
+      "question": "How much zoom?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.17,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "more_zoom",
+    "request": "zoom in more",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "more",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "",
+      "value": "more",
+      "question": "How much more?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item': 'zoom_0001', 'key': 'scale', 'value_gt': 1.25}; ops [{'op': 'set_param', 'item': 'zoom_0001', 'key': 'scale', 'value': 1.17}]",
+     "s": 1.23,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "zoom_exact",
+    "request": "zoom to 1.5x",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "none",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "",
+      "value": "1.5x",
+      "question": "What is the zoom level?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.29,
+     "intent": null
+    }
+   },
+   {
+    "id": "zoom_smooth",
+    "request": "make the zoom smooth instead of snapping",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "smooth",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "",
+      "value": "smooth",
+      "question": "What type of zoom would you like?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.34,
+     "intent": {
+      "action": "smooth",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "Neymar",
+      "value": "1.40\u00d7",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "add_zoom_word",
+    "request": "zoom in on 'wall'",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "punch",
+      "target": "zoom",
+      "item": "media_0001",
+      "word": "wall",
+      "value": "in",
+      "question": "How much?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.21,
+     "intent": null
+    }
+   },
+   {
+    "id": "add_zoom_here",
+    "request": "add a zoom here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "more",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "harder",
+      "question": "How hard should the zoom be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.13,
+     "intent": {
+      "action": "add",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_bigger_yellow",
+    "request": "captions bigger and yellow",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'fill', 'value': '#FFD400', 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0005', 'key': 'size_px', 'value': 100}]",
+     "s": 0.0,
+     "intent": {
+      "action": "bigger",
+      "target": "captions",
+      "item": "cap_0005",
+      "word": "",
+      "value": "bigger and yellow",
+      "question": "What size and color should the captions be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.29,
+     "intent": null
+    }
+   },
+   {
+    "id": "captions_smaller",
+    "request": "smaller subtitles",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "smaller",
+      "target": "captions",
+      "item": "cap_0012",
+      "word": "",
+      "value": "smaller",
+      "question": "Can you make the subtitles smaller?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.15,
+     "intent": {
+      "action": "smaller",
+      "target": "captions",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_red",
+    "request": "make the text red",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'fill', 'value': '#FF3B30', 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0001', 'key': 'fill', 'value': 'red'}, {'op': 'set_param', 'item': 'cap_0002', 'key': 'fill', 'value': 'red'}, {'op': 'set_param', 'item': 'cap_0003', 'key': 'fill', 'value': 'red'}]",
+     "s": 0.0,
+     "intent": {
+      "action": "color",
+      "target": "captions",
+      "item": "cap_0001",
+      "word": "",
+      "value": "red",
+      "question": "What color should the captions be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.15,
+     "intent": null
+    }
+   },
+   {
+    "id": "captions_highlight",
+    "request": "highlighted words in pink",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "cap_0010",
+      "word": "highlighted",
+      "value": "highlighted",
+      "question": "Highlighted words in pink?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.21,
+     "intent": {
+      "action": "color",
+      "target": "media",
+      "item": "",
+      "word": "insane",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_upper",
+    "request": "all caps captions",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "cap_0001",
+      "word": "all caps",
+      "value": "all caps",
+      "question": "What should the captions be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.16,
+     "intent": {
+      "action": "uppercase",
+      "target": "captions",
+      "item": "",
+      "word": "ranking",
+      "value": "every",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_higher",
+    "request": "move the captions up a bit",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "cut_pauses",
+      "target": "captions",
+      "item": "cap_0007",
+      "word": "",
+      "value": "move up",
+      "question": "How much?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'position_y', 'value_lt': 0.7, 'many': True}; ops [{'op': 'set_effect', 'start': 378, 'end': 546, 'effect': 'bw', 'amount': None, 'path': None}]",
+     "s": 1.23,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_captions",
+    "request": "no captions here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "captions",
+      "item": "cap_0012",
+      "word": "",
+      "value": "remove",
+      "question": "Can you remove the captions from the video?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.21,
+     "intent": {
+      "action": "remove",
+      "target": "captions",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_hard_to_read",
+    "request": "I can barely read the subtitles",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "bigger",
+      "target": "captions",
+      "item": "cap_0005",
+      "word": "",
+      "value": "bigger",
+      "question": "Can you make the subtitles bigger?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'size_px', 'value_gt': 80, 'many': True}; ops [{'op': 'remove', 'item': 'cap_0005'}, {'op': 'remove', 'item': 'cap_0006'}, {'op': 'remove', 'item': 'cap_0007'}]",
+     "s": 1.21,
+     "intent": {
+      "action": "remove",
+      "target": "captions",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "swap_meme_funnier",
+    "request": "swap the meme for something funnier",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "swap",
+      "target": "media",
+      "item": "media_0001",
+      "word": "meme",
+      "value": "something funnier",
+      "question": "What should I swap the meme for?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.21,
+     "intent": {
+      "action": "swap",
+      "target": "media",
+      "item": "",
+      "word": "meme",
+      "value": "funnier",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "swap_meme_query",
+    "request": "replace the image with a picture of an owl",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "add",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "",
+      "value": "owl",
+      "question": "What picture should I use?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.2,
+     "intent": {
+      "action": "swap",
+      "target": "media",
+      "item": "",
+      "word": "owl",
+      "value": "owl",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "fill_slot",
+    "request": "fill this slot with a picture of neymar",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "add",
+      "target": "media",
+      "item": "media_0002",
+      "word": "neymar",
+      "value": "neymar",
+      "question": "Show a picture of Neymar.",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.17,
+     "intent": {
+      "action": "swap",
+      "target": "media",
+      "item": "",
+      "word": "",
+      "value": "neymar",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_meme",
+    "request": "lose the meme",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'remove', 'item': 'media_0001'}; ops [{'op': 'remove', 'item': 'music_0001'}]",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "music_0001",
+      "word": "lose",
+      "value": "music_0001",
+      "question": "What is the name of the music?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'remove', 'item': 'media_0001'}; ops [{'op': 'remove', 'item': 'music_0001'}]",
+     "s": 1.19,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_meme_paraphrase",
+    "request": "get the cat picture out of here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "media",
+      "item": "media_0001",
+      "word": "cat",
+      "value": "cat",
+      "question": "What picture is the cat?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.34,
+     "intent": {
+      "action": "remove",
+      "target": "media",
+      "item": "media_0001",
+      "word": "cat",
+      "value": "",
+      "question": "remove the picture",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "show_whole_picture",
+    "request": "show the whole picture, don't crop it",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "fit_whole",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "",
+      "value": "fit_whole",
+      "question": "Show the whole picture, don't crop it.",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item': 'media_0001', 'key': 'fit', 'value': 'contain'}; ops [{'op': 'set_effect', 'start': 360, 'end': 540, 'effect': 'bw', 'amount': None, 'path': None}]",
+     "s": 1.22,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "add_picture",
+    "request": "add a picture of a brick wall on 'wall'",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "add",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "",
+      "value": "brick wall",
+      "question": "What picture should I add?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.16,
+     "intent": {
+      "action": "add",
+      "target": "media",
+      "item": "",
+      "word": "wall",
+      "value": "brick wall",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "cut_pause",
+    "request": "cut the pause before the punchline",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "cut",
+      "target": "captions",
+      "item": "cap_0003",
+      "word": "",
+      "value": "cut_pauses",
+      "question": "Cut the pause before the punchline?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.31,
+     "intent": {
+      "action": "cut",
+      "target": "sfx",
+      "item": "",
+      "word": "punch",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "kill_dead_air",
+    "request": "kill the dead air",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'start_s': 14.37, 'end_s': 14.73}; ops [{'op': 'remove', 'item': 'cap_0014'}]",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "captions",
+      "item": "cap_0014",
+      "word": "",
+      "value": "kill the dead air",
+      "question": "Can you remove the dead air from the captions?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.1,
+     "intent": {
+      "action": "cut",
+      "target": "sfx",
+      "item": "",
+      "word": "dead",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "tighten_all",
+    "request": "tighten this up",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'many': True}; ops [{'op': 'set_param', 'item': 'zoom_0001', 'key': 'scale', 'value': 1.38}]",
+     "s": 0.0,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "",
+      "value": "bigger",
+      "question": "How much bigger?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'many': True}; ops [{'op': 'set_param', 'item': 'zoom_0001', 'key': 'style', 'value': 'smooth'}]",
+     "s": 1.28,
+     "intent": {
+      "action": "smooth",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "cut_this",
+    "request": "cut this",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "cut",
+      "target": "footage",
+      "item": "clip_0002",
+      "word": "",
+      "value": "clip_0002",
+      "question": "Cut this clip?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.13,
+     "intent": {
+      "action": "cut",
+      "target": "footage",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "cut_section_paraphrase",
+    "request": "this part is boring, take it out",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "footage",
+      "item": "clip_0002",
+      "word": "",
+      "value": "",
+      "question": "What part of the footage is boring?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.15,
+     "intent": {
+      "action": "remove",
+      "target": "footage",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "extend_start",
+    "request": "start a bit earlier",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "earlier",
+      "target": "zoom",
+      "item": "clip_0001",
+      "word": "",
+      "value": "earlier",
+      "question": "How much earlier?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.14,
+     "intent": {
+      "action": "earlier",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "extend_end",
+    "request": "don't cut it off so early",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'extend', 'item': 'clip_0002', 'side': 'tail'}; ops [{'op': 'trim', 'start': 690, 'end': 750}]",
+     "s": 0.0,
+     "intent": {
+      "action": "cut",
+      "target": "footage",
+      "item": "clip_0002",
+      "word": "",
+      "value": "clip_0002",
+      "question": "Don't cut it off so early.",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.18,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "extend_end_breathe",
+    "request": "let it breathe a second longer after this",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "extend_end",
+      "target": "zoom",
+      "item": "clip_0002",
+      "word": "",
+      "value": "longer",
+      "question": "How long?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.14,
+     "intent": {
+      "action": "extend_end",
+      "target": "sfx",
+      "item": "",
+      "word": "breathe",
+      "value": "a second",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "add_vine_boom",
+    "request": "add a vine boom on 'what'",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "add",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "vine",
+      "value": "vine boom",
+      "question": "What type of vine boom?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.15,
+     "intent": {
+      "action": "add",
+      "target": "sfx",
+      "item": "",
+      "word": "vine",
+      "value": "boom",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "add_ding_word",
+    "request": "put a ding on \"better\"",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "cap_0012",
+      "word": "ding",
+      "value": "is way better trust",
+      "question": "Is there a caption for 'better'?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.13,
+     "intent": {
+      "action": "add",
+      "target": "sfx",
+      "item": "",
+      "word": "ding",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_sfx",
+    "request": "no sound effects here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'remove', 'item': 'sfx_0002'}; ops [{'op': 'remove', 'item': 'music_0001'}]",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "music_0001",
+      "word": "",
+      "value": "none",
+      "question": "What sound effects are there?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.25,
+     "intent": {
+      "action": "remove",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "sfx_quieter",
+    "request": "the boom is too loud",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A2', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A3', 'start': 570, 'end': 660, 'db': 4.0, 'mute': False}]",
+     "s": 0.0,
+     "intent": {
+      "action": "louder",
+      "target": "music",
+      "item": "music_0001",
+      "word": "",
+      "value": "louder",
+      "question": "How loud should the music be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A2', 'db_sign': '-'}; ops [{'op': 'remove', 'item': 'sfx_0002'}]",
+     "s": 1.23,
+     "intent": {
+      "action": "remove",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "boom",
+      "value": "loud",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "whoosh_later",
+    "request": "move the whoosh a bit later",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'retime', 'item': 'sfx_0001'}; ops [{'op': 'regenerate', 'pass_name': 'zoom', 'start': 120, 'end': 270, 'overrides': {}}]",
+     "s": 0.0,
+     "intent": {
+      "action": "regenerate",
+      "target": "zoom",
+      "item": "sfx_0001",
+      "word": "whoosh",
+      "value": "later",
+      "question": "Move the whoosh a bit later.",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.42,
+     "intent": {
+      "action": "earlier",
+      "target": "sfx",
+      "item": "sfx_0001",
+      "word": "whoosh",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "bw",
+    "request": "make this black and white",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "",
+      "value": "black and white",
+      "question": "Is this the picture you want to make black and white?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.19,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "this guy he",
+      "value": "black and white",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "bw_dramatic",
+    "request": "give it a dramatic b&w look",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "b&w",
+      "value": "bw",
+      "question": "What color should the picture be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.19,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "dramatic",
+      "value": "b&w",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "back_to_color",
+    "request": "back to color here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "color",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "back",
+      "value": "color",
+      "question": "What color would you like to change the picture to?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_effect', 'effect': 'none'}; ops [{'op': 'set_effect', 'start': 360, 'end': 600, 'effect': 'bw', 'amount': None, 'path': None}]",
+     "s": 1.15,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "here",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "music_quieter",
+    "request": "music quieter",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "quieter",
+      "target": "music",
+      "item": "music_0001",
+      "word": "",
+      "value": "quieter",
+      "question": "How quiet would you like the music to be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A3', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A3', 'start': 0, 'end': 300, 'db': 0.0, 'mute': True}]",
+     "s": 1.24,
+     "intent": {
+      "action": "mute",
+      "target": "music",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "music_off_paraphrase",
+    "request": "can we not have music during this bit",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "music_0001",
+      "word": "",
+      "value": "none",
+      "question": "Can we not have music during this bit?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.21,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "mute_music",
+    "request": "mute the music",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "mute",
+      "target": "music",
+      "item": "music_0001",
+      "word": "",
+      "value": "mute",
+      "question": "Is the music muted?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A3', 'mute': True}; ops [{'op': 'remove', 'item': 'music_0001'}]",
+     "s": 1.19,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "voice_louder",
+    "request": "I can't hear myself, turn my voice up",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "louder",
+      "target": "voice",
+      "item": "cap_0005",
+      "word": "",
+      "value": "louder",
+      "question": "Can you turn my voice up?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 0.93,
+     "intent": {
+      "action": "louder",
+      "target": "voice",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "too_loud_bare",
+    "request": "this is too loud",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A1', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A1', 'start': 540, 'end': 660, 'db': 4.0, 'mute': False}]",
+     "s": 0.0,
+     "intent": {
+      "action": "louder",
+      "target": "voice",
+      "item": "music_0001",
+      "word": "",
+      "value": "louder",
+      "question": "Can you make the voice louder?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.11,
+     "intent": {
+      "action": "quieter",
+      "target": "voice",
+      "item": "",
+      "word": "bro",
+      "value": "insane",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "regenerate_captions",
+    "request": "redo the captions here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: Can you redo the captions here?",
+     "s": 0.0,
+     "intent": {
+      "action": "ask",
+      "target": "captions",
+      "item": "cap_0005",
+      "word": "",
+      "value": "redo",
+      "question": "Can you redo the captions here?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'regenerate', 'pass_name': 'captions'}; ops [{'op': 'remove', 'item': 'cap_0005'}, {'op': 'remove', 'item': 'cap_0006'}, {'op': 'remove', 'item': 'cap_0007'}]",
+     "s": 1.22,
+     "intent": {
+      "action": "remove",
+      "target": "captions",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "ambiguous_bigger",
+    "request": "make it bigger",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted ask, got plan: ['set_param']",
+     "s": 0.0,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "",
+      "value": "bigger",
+      "question": "How big?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted ask, got plan: ['set_param']",
+     "s": 1.32,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "today",
+      "value": "1.25\u00d7",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "ambiguous_swap_none",
+    "request": "swap the meme",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted say, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "swap",
+      "target": "media",
+      "item": "music_0001",
+      "word": "meme",
+      "value": "meme",
+      "question": "What is the meme?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted say, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.09,
+     "intent": {
+      "action": "swap",
+      "target": "media",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "nothing_zoom_here",
+    "request": "less zoom",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted say, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.0,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "less",
+      "question": "How much less?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted say, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 0.9,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "vague_dramatic",
+    "request": "make this feel more dramatic",
+    "grammar": {
+     "matched": false,
+     "ok": false,
+     "why": "grammar: no match"
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 0.0,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "clip_0002",
+      "word": "zoom",
+      "value": "bigger",
+      "question": "How big should the zoom be to make the scene feel more dramatic?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.2,
+     "intent": {
+      "action": "ask",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "More dramatic how: a zoom, music, or black and white?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "targets_chip",
+    "request": "delete it",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.99,
+     "intent": {
+      "action": "remove",
+      "target": "media",
+      "item": "media_0001",
+      "word": "delete",
+      "value": "media_0001",
+      "question": "Delete what?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.15,
+     "intent": {
+      "action": "remove",
+      "target": "media",
+      "item": "media_0001",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   }
+  ]
+ },
+ "holdout": {
+  "summary": {
+   "cases": 16,
+   "grammar": {
+    "matched": 14,
+    "right": 14,
+    "accuracy": 0.875
+   },
+   "tier1": {
+    "model_alone": 0.375,
+    "grammar_then_model": 0.938,
+    "median_s": 1.79,
+    "model": "apple-fm-system"
+   },
+   "tier2": {
+    "model_alone": 0.5,
+    "grammar_then_model": 0.938,
+    "median_s": 1.18,
+    "model": "mlx-community/Qwen3.5-2B-4bit"
+   }
+  },
+  "rows": [
+   {
+    "id": "h_zoom_subtler",
+    "request": "can the zoom be a little subtler",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 2.44,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "",
+      "word": "zoom",
+      "value": "subtler",
+      "question": "Can the zoom be a little subtler?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.81,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "",
+      "word": "subtler",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_zoom_away",
+    "request": "take the zoom out",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'remove', 'item': 'zoom_0002'}; ops [{'op': 'set_param', 'item': 'zoom_0002', 'key': 'scale', 'value': 1.27}]",
+     "s": 1.75,
+     "intent": {
+      "action": "less",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "",
+      "question": "How much?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.27,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_punch_in_word",
+    "request": "punch in on \"insane\"",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.75,
+     "intent": {
+      "action": "punch",
+      "target": "zoom",
+      "item": "",
+      "word": "insane",
+      "value": "",
+      "question": "What is the action to punch in on?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.2,
+     "intent": {
+      "action": "punch",
+      "target": "zoom",
+      "item": "",
+      "word": "insane",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_caption_bigger_much",
+    "request": "way bigger captions",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'size_px', 'value_gt': 100, 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0001', 'key': 'size_px', 'value': 100}]",
+     "s": 1.88,
+     "intent": {
+      "action": "bigger",
+      "target": "captions",
+      "item": "cap_0001",
+      "word": "captions",
+      "value": "",
+      "question": "How much bigger?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'size_px', 'value_gt': 100, 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0001', 'key': 'size_px', 'value': 100}, {'op': 'set_param', 'item': 'cap_0002', 'key': 'size_px', 'value': 100}, {'op': 'set_param', 'item': 'cap_0003', 'key': 'size_px', 'value': 100}]",
+     "s": 1.17,
+     "intent": {
+      "action": "bigger",
+      "target": "captions",
+      "item": "",
+      "word": "ranking",
+      "value": "every",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_caption_green",
+    "request": "green subtitles",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.91,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "cap_0012",
+      "word": "subtitles",
+      "value": "green",
+      "question": "What color should the subtitles be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'fill', 'value': '#34C759', 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0012', 'key': 'fill', 'value': 'next'}, {'op': 'set_param', 'item': 'cap_0013', 'key': 'fill', 'value': 'next'}]",
+     "s": 1.11,
+     "intent": {
+      "action": "color",
+      "target": "captions",
+      "item": "",
+      "word": "anyway",
+      "value": "next",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_caption_lower",
+    "request": "captions lower please",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.79,
+     "intent": {
+      "action": "lower",
+      "target": "captions",
+      "item": "cap_0007",
+      "word": "captions",
+      "value": "",
+      "question": "Lower captions?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.13,
+     "intent": {
+      "action": "lower",
+      "target": "captions",
+      "item": "",
+      "word": "worst",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_meme_other",
+    "request": "use a different reaction image",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: What reaction image would you like to use?",
+     "s": 1.87,
+     "intent": {
+      "action": "ask",
+      "target": "media",
+      "item": "",
+      "word": "image",
+      "value": "reaction",
+      "question": "What reaction image would you like to use?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.17,
+     "intent": {
+      "action": "swap",
+      "target": "media",
+      "item": "",
+      "word": "",
+      "value": "sad frog",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_meme_dog",
+    "request": "show a confused dog instead",
+    "grammar": {
+     "matched": false,
+     "ok": false,
+     "why": "grammar: no match"
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: Can you show a different dog instead?",
+     "s": 1.79,
+     "intent": {
+      "action": "ask",
+      "target": "any",
+      "item": "",
+      "word": "dog",
+      "value": "different dog",
+      "question": "Can you show a different dog instead?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'replace_media', 'item': 'media_0001', 'query': 'confused dog'}; ops [{'op': 'replace_media', 'item': 'media_0001', 'query': 'confused', 'asset': None}]",
+     "s": 1.18,
+     "intent": {
+      "action": "swap",
+      "target": "media",
+      "item": "",
+      "word": "dog",
+      "value": "confused",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_pause_remove",
+    "request": "remove the silence",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'start_s': 3.67, 'end_s': 4.33}; ops [{'op': 'trim', 'start': 180, 'end': 300}]",
+     "s": 1.74,
+     "intent": {
+      "action": "cut",
+      "target": "footage",
+      "item": "",
+      "word": "silence",
+      "value": "",
+      "question": "Is there any silence in the video?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.24,
+     "intent": {
+      "action": "remove",
+      "target": "sfx",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_end_later",
+    "request": "end this a little later",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.63,
+     "intent": {
+      "action": "later",
+      "target": "zoom",
+      "item": "",
+      "word": "later",
+      "value": "",
+      "question": "How much later?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.15,
+     "intent": {
+      "action": "extend_end",
+      "target": "sfx",
+      "item": "",
+      "word": "later",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_bruh",
+    "request": "throw in a bruh sound on 'wall'",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.7,
+     "intent": {
+      "action": "add",
+      "target": "sfx",
+      "item": "",
+      "word": "wall",
+      "value": "bruh",
+      "question": "What sound should I add?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.11,
+     "intent": {
+      "action": "add",
+      "target": "sfx",
+      "item": "",
+      "word": "bruh",
+      "value": "sound",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_greyscale",
+    "request": "greyscale this moment",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: I'm not sure what to change here. Could you say it another way, like \u201cno zoom here\u201d or \u201cmusic quieter\u201d?",
+     "s": 1.88,
+     "intent": {
+      "action": "color",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "greyscale",
+      "value": "black and white",
+      "question": "What is the current color scheme of the video?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.16,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "this moment",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_music_down",
+    "request": "turn the music down a lot",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A3', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A3', 'start': 0, 'end': 300, 'db': 4.0, 'mute': False}]",
+     "s": 1.75,
+     "intent": {
+      "action": "louder",
+      "target": "music",
+      "item": "music_0001",
+      "word": "music",
+      "value": "louder",
+      "question": "How loud should the music be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A3', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A3', 'start': 0, 'end': 300, 'db': 0.0, 'mute': True}]",
+     "s": 1.28,
+     "intent": {
+      "action": "mute",
+      "target": "music",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_no_music",
+    "request": "no music in this part",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.67,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "",
+      "word": "music",
+      "value": "",
+      "question": "Is there any music in this part?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.23,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_sfx_earlier",
+    "request": "the boom should hit a bit earlier",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.63,
+     "intent": {
+      "action": "earlier",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "boom",
+      "value": "earlier",
+      "question": "Should the boom hit a bit earlier?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.27,
+     "intent": {
+      "action": "earlier",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "boom",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_vague_better",
+    "request": "make this part better",
+    "grammar": {
+     "matched": false,
+     "ok": false,
+     "why": "grammar: no match"
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.89,
+     "intent": {
+      "action": "ask",
+      "target": "any",
+      "item": "",
+      "word": "this",
+      "value": "More epic how: a zoom, music, or black and white?",
+      "question": "What can I do to make this part better?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.12,
+     "intent": {
+      "action": "ask",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "Make this part better",
+      "many": false
+     }
+    }
+   }
+  ]
+ }
+}

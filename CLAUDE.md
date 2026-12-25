@@ -27,13 +27,19 @@ uv run pyright                            # strict on v2 packages + tests
 uv run pre-commit install                 # once per clone; hooks mirror CI
 ```
 
+Panel (from `panel/`): `pnpm install`, `pnpm test` (units + token guard), `pnpm typecheck`, `pnpm e2e`
+(screenshots, axe; installed Chrome), `pnpm package` (Workflow Integration plugin). See `panel/README.md`.
+
 Legacy CLIs still run as modules, e.g. `uv run python -m cli.transcribe_cli <vod>`.
 
 ## Conventions
 
 - Conventional Commits (`feat(index): …`). One concern per commit. Commit at each milestone and push the
-  phase branch `phase-N/<name>` (Nyika asked for pushes at milestones). Merge to `main` only at an
-  approved checkpoint. Never commit with failing tests.
+  phase branch `phase-N/<name>` (Nyika asked for pushes at milestones). Never commit with failing tests.
+- **Checkpoints are progress reports, not stops** (Nyika, 2026-12-19). Report what was built, what you
+  tested yourself, and what only a human can verify; then continue to the next phase. Don't ask Nyika
+  to test anything mid-spec: add human-only checks to `docs/HUMAN_TEST_PLAN.md` for the final test
+  of the whole spec. Phase branches stack; merge to `main` after that final test.
 - Pytest markers: `integration` (ffmpeg/models), `resolve` (Resolve open), `network` (opt out of the
   socket block). CI runs only the rest.
 - Ask Nyika before: a dependency > 50 MB or any PyTorch, a new model, a new network call, an IR major

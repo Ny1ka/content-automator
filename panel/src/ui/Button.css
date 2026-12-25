@@ -1,0 +1,12 @@
+.ca-btn { appearance: none; font: inherit; font-size: 13px; font-weight: 500; line-height: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--control-md); padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--bg-3); color: var(--ink); cursor: pointer; white-space: nowrap; transition: background var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard); }
+.ca-btn:hover { background: var(--bg-4); }
+.ca-btn--primary { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
+.ca-btn--primary:hover { background: var(--signal-strong); border-color: var(--signal-strong); }
+.ca-btn--ghost { background: transparent; border-color: transparent; color: var(--ink-muted); }
+.ca-btn--ghost:hover { background: var(--bg-3); color: var(--ink); }
+.ca-btn--danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+.ca-btn--danger:hover { background: var(--danger-soft); border-color: var(--danger); }
+.ca-btn--sm { height: var(--control-sm); padding: 0 var(--space-2); font-size: 12px; gap: var(--space-1); }
+.ca-btn--lg { height: var(--control-lg); padding: 0 var(--space-4); }
+.ca-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ca-btn.is-loading { opacity: 1; cursor: progress; }

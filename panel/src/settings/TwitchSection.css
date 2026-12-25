@@ -1,0 +1,6 @@
+.ca-twitch-code {
+  margin: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+  user-select: all;
+}

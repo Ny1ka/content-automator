@@ -1,0 +1,7 @@
+.ca-preset { appearance: none; display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.ca-preset:hover { background: var(--bg-3); }
+.ca-preset__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.ca-preset__score { display: flex; flex-direction: column; align-items: flex-end; }
+.ca-aspect { display: inline-flex; align-items: center; justify-content: center; width: var(--space-8); height: var(--space-8); flex: none; }
+.ca-aspect__frame { box-sizing: border-box; border: 1.5px solid var(--ink-muted); border-radius: 3px; }
+.ca-preset.is-selected .ca-aspect__frame { border-color: var(--signal); }

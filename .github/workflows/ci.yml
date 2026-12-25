@@ -7,8 +7,9 @@ on:
 
 jobs:
   engine:
-    # Apple Silicon runner: the product targets macOS on M-series only.
-    runs-on: macos-15
+    # Apple Silicon on macOS 26: Tier 1's apple-foundation-models ships only macosx_26_0 wheels, and its
+    # source build needs the macOS 26 SDK (on macos-15 the Install step failed from phase 3 to M7.3).
+    runs-on: macos-26
     defaults:
       run:
         working-directory: ai-clipper
@@ -25,6 +26,67 @@ jobs:
         run: uv run ruff format --check .
       - name: Typecheck
         run: uv run pyright
+      - name: FFmpeg
+        run: command -v ffmpeg > /dev/null || brew install ffmpeg
       - name: Unit tests
         # No models, no Resolve, no network in CI (master prompt §9).
-        run: uv run pytest -q -m "not integration and not resolve"
+        run: |
+          set +e
+          uv run pytest -q -m "not integration and not resolve" -p no:cacheprovider --tb=line -rfE > pytest.txt 2>&1
+          code=$?
+          tail -n 3 pytest.txt
+          uv run python ../.github/scripts/annotate_pytest.py pytest.txt macos
+          exit $code
+
+  panel:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: panel/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Unit tests and token guard
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+      # Screenshot baselines and axe (pnpm e2e) run locally: pixels differ across machines and fonts.
+
+  windows:
+    # M7.4 spike (ADR 0038): what the unit tests say about a Windows port. Not a gate yet. The failing test
+    # ids come back as annotations, so they can be read without signing in.
+    runs-on: windows-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: ai-clipper
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --frozen
+      - name: FFmpeg
+        run: ffmpeg -version > /dev/null 2>&1 || choco install ffmpeg -y --no-progress
+      - name: Unit tests
+        run: |
+          set +e
+          uv run pytest -q -m "not integration and not resolve" -p no:cacheprovider --tb=line -rfE \
+            --continue-on-collection-errors > pytest.txt 2>&1
+          code=$?
+          tail -n 3 pytest.txt
+          uv run python ../.github/scripts/annotate_pytest.py pytest.txt windows
+          exit $code

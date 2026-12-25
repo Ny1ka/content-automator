@@ -1,0 +1,9 @@
+.ca-iconbtn { appearance: none; display: inline-flex; align-items: center; justify-content: center; width: var(--control-md); height: var(--control-md); padding: 0; border-radius: var(--radius-md); border: 1px solid transparent; background: transparent; color: var(--ink-muted); cursor: pointer; transition: background var(--dur-fast) var(--ease-standard); }
+.ca-iconbtn:hover { background: var(--bg-3); color: var(--ink); }
+.ca-iconbtn--sm { width: var(--control-sm); height: var(--control-sm); border-radius: var(--radius-sm); }
+.ca-iconbtn--secondary { background: var(--bg-3); border-color: var(--line-strong); color: var(--ink); }
+.ca-iconbtn--secondary:hover { background: var(--bg-4); }
+.ca-iconbtn--primary { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
+.ca-iconbtn--primary:hover { background: var(--signal-strong); color: var(--on-signal); }
+.ca-iconbtn.is-active { background: var(--signal-soft); border-color: var(--signal); color: var(--signal); }
+.ca-iconbtn:disabled { opacity: .45; cursor: not-allowed; }

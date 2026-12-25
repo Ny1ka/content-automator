@@ -1,0 +1,257 @@
+{
+ "commons": true,
+ "ai": false,
+ "lookups": 6,
+ "errors": [],
+ "shorts": [
+  {
+   "window": [
+    4223.0,
+    4253.0
+   ],
+   "seconds": 95.2,
+   "video": "/Users/nyikawachira/nyikacode/content-automator/ai-clipper/eval/cache/m53/renders/m53/c01_c1_m53_commentary_v1.mp4",
+   "summary": {
+    "placed": 1,
+    "slots": [],
+    "credits": [],
+    "budget": 3,
+    "dropped": [],
+    "source_errors": []
+   },
+   "inserts": [
+    {
+     "at_s": 11.85,
+     "role": "reaction",
+     "asset": "laughing.png",
+     "slot": false,
+     "confidence": 1.0,
+     "source": "library",
+     "line": "it shows your overall like your favorite restaurant",
+     "query": "laughing",
+     "fit": "contain",
+     "score": 0.1524
+    }
+   ]
+  },
+  {
+   "window": [
+    4827.0,
+    4860.0
+   ],
+   "seconds": 153.6,
+   "video": "/Users/nyikawachira/nyikacode/content-automator/ai-clipper/eval/cache/m53/renders/m53/c02_c2_m53_commentary_v1.mp4",
+   "summary": {
+    "placed": 1,
+    "slots": [],
+    "credits": [],
+    "budget": 3,
+    "dropped": [
+     {
+      "line": "Oh Man, this one's hard",
+      "role": "reaction",
+      "query": "screaming shocked",
+      "why": "already shown in this short"
+     }
+    ],
+    "source_errors": []
+   },
+   "inserts": [
+    {
+     "at_s": 4.62,
+     "role": "reaction",
+     "asset": "shocked.png",
+     "slot": false,
+     "confidence": 0.9,
+     "source": "library",
+     "line": "Hi day. Hi day",
+     "query": "shocked surprised",
+     "fit": "contain",
+     "score": 0.1524
+    }
+   ]
+  },
+  {
+   "window": [
+    5977.7,
+    6014.7
+   ],
+   "seconds": 150.3,
+   "video": "/Users/nyikawachira/nyikacode/content-automator/ai-clipper/eval/cache/m53/renders/m53/c03_c3_m53_commentary_v1.mp4",
+   "summary": {
+    "placed": 0,
+    "slots": [],
+    "credits": [],
+    "budget": 3,
+    "dropped": [],
+    "source_errors": []
+   },
+   "inserts": []
+  },
+  {
+   "window": [
+    4159.2,
+    4193.7
+   ],
+   "seconds": 116.1,
+   "video": "/Users/nyikawachira/nyikacode/content-automator/ai-clipper/eval/cache/m53/renders/m53/c04_c4_m53_commentary_v1.mp4",
+   "summary": {
+    "placed": 2,
+    "slots": [],
+    "credits": [],
+    "budget": 3,
+    "dropped": [],
+    "source_errors": []
+   },
+   "inserts": [
+    {
+     "at_s": 10.7,
+     "role": "reaction",
+     "asset": "shocked.png",
+     "slot": false,
+     "confidence": 0.9,
+     "source": "library",
+     "line": "era too you know the australian the first Australian players not gonna lie i'm",
+     "query": "screaming shocked",
+     "fit": "contain",
+     "score": 0.1524
+    },
+    {
+     "at_s": 25.98,
+     "role": "reaction",
+     "asset": "laughing.png",
+     "slot": false,
+     "confidence": 1.0,
+     "source": "library",
+     "line": "is high bro this is like oh it's it's near it's near these two",
+     "query": "laughing",
+     "fit": "contain",
+     "score": 0.1524
+    }
+   ]
+  },
+  {
+   "window": [
+    3350.0,
+    3395.0
+   ],
+   "seconds": 170.3,
+   "video": "/Users/nyikawachira/nyikacode/content-automator/ai-clipper/eval/cache/m53/renders/m53/c05_c5_m53_commentary_v1.mp4",
+   "summary": {
+    "placed": 1,
+    "slots": [],
+    "credits": [
+     "Bryan Berlin, CC BY-SA 4.0, via Wikimedia Commons"
+    ],
+    "budget": 4,
+    "dropped": [
+     {
+      "line": "-Strike and One reacts to his uh like his Counter -Strike inventory I know",
+      "role": "referential",
+      "query": "Counter Strike",
+      "why": "best 0.50 < 0.7"
+     },
+     {
+      "line": "his inventory and Counter -Strike is like crazy but like he's Neymar so like",
+      "role": "referential",
+      "query": "Counter Strike",
+      "why": "best 0.50 < 0.7"
+     },
+     {
+      "line": "Neymar stream I didn't even know he streamed but obviously I know who Neymar",
+      "role": "referential",
+      "query": "Neymar",
+      "why": "already shown in this short"
+     },
+     {
+      "line": "Neon bro Neon's up there Neon's a bro he's a him and Fousey bro",
+      "role": "referential",
+      "query": "Neon",
+      "why": "best 0.68 < 0.7"
+     },
+     {
+      "line": "are hilarious him and Fousey are funny",
+      "role": "referential",
+      "query": "Fousey",
+      "why": "best 0.55 < 0.7"
+     },
+     {
+      "line": "here now we got Neymar all I know about Neymar is he plays Counter",
+      "role": "referential",
+      "query": "Neymar",
+      "why": "already shown in this short"
+     }
+    ],
+    "source_errors": [],
+    "credits_file": "/Users/nyikawachira/nyikacode/content-automator/ai-clipper/eval/cache/m53/renders/m53/c05_c5_m53_commentary_v1.credits.txt"
+   },
+   "inserts": [
+    {
+     "at_s": 16.73,
+     "role": "referential",
+     "asset": "Neymar Junior Brazil V Morocco 13 June 2026-40 [Neymar Junior Brazil V M].jpg",
+     "slot": false,
+     "confidence": 0.9,
+     "source": "commons",
+     "line": "I'd never watched a Neymar stream I feel like we put him here now",
+     "query": "Neymar",
+     "fit": "contain",
+     "score": 0.3333
+    }
+   ]
+  },
+  {
+   "window": [
+    7300.0,
+    7345.0
+   ],
+   "seconds": 175.5,
+   "video": "/Users/nyikawachira/nyikacode/content-automator/ai-clipper/eval/cache/m53/renders/m53/c06_c6_m53_commentary_v1.mp4",
+   "summary": {
+    "placed": 0,
+    "slots": [],
+    "credits": [],
+    "budget": 4,
+    "dropped": [
+     {
+      "line": "I Love Archie, bro.",
+      "role": "referential",
+      "query": "Archie",
+      "why": "best 0.52 < 0.7"
+     },
+     {
+      "line": "He's not gonna be a big drama guy like I Want to put Archie",
+      "role": "referential",
+      "query": "Archie",
+      "why": "best 0.52 < 0.7"
+     },
+     {
+      "line": "Tim Tim yeah, Tim goes to the OG's here",
+      "role": "referential",
+      "query": "Tim",
+      "why": "best 0.55 < 0.7"
+     }
+    ],
+    "source_errors": []
+   },
+   "inserts": []
+  },
+  {
+   "window": [
+    450.0,
+    495.0
+   ],
+   "seconds": 221.7,
+   "video": "/Users/nyikawachira/nyikacode/content-automator/ai-clipper/eval/cache/m53/renders/m53/c07_c7_m53_commentary_v1.mp4",
+   "summary": {
+    "placed": 0,
+    "slots": [],
+    "credits": [],
+    "budget": 4,
+    "dropped": [],
+    "source_errors": []
+   },
+   "inserts": []
+  }
+ ]
+}

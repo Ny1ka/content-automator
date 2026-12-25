@@ -1,0 +1,6 @@
+.ca-tabs { display: flex; gap: 2px; padding: 0 var(--space-2); border-bottom: 1px solid var(--line); background: var(--bg-1); overflow-x: auto; }
+.ca-tab { appearance: none; position: relative; display: inline-flex; align-items: center; gap: 6px; height: var(--control-lg); padding: 0 var(--space-2); border: 0; background: none; font: inherit; font-weight: 500; color: var(--ink-muted); cursor: pointer; white-space: nowrap; }
+.ca-tab:hover { color: var(--ink); }
+.ca-tab[aria-selected="true"] { color: var(--ink); }
+.ca-tab[aria-selected="true"]::after { content: ""; position: absolute; left: var(--space-2); right: var(--space-2); bottom: -1px; height: 2px; border-radius: 2px; background: var(--signal); }
+.ca-tab__count { font-family: var(--font-mono); font-size: 11px; line-height: 16px; padding: 0 5px; border-radius: var(--radius-full); background: var(--bg-3); color: var(--ink-muted); }

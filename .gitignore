@@ -4,3 +4,6 @@ content-automator-design-system.zip
 
 # Orchestratr task worktrees
 /.orx/worktrees/
+
+# installer output (ai-clipper/installer/build.py)
+/dist/

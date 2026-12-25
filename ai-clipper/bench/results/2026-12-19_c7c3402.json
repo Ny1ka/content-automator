@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-19",
+  "git": "c7c3402",
+  "machine": {
+    "chip": "Apple M3 Pro",
+    "cores": 11,
+    "ram_gb": 36,
+    "macos": "26.5.2"
+  },
+  "metrics": {
+    "synth.index_s": 3.722,
+    "synth.index_stages": {
+      "proxy": 0.89,
+      "audio": 0.05,
+      "transcript": 0.0,
+      "silences": 0.06,
+      "loudness": 0.09,
+      "shots": 0.07,
+      "vision": 2.52,
+      "layout": 0.0
+    },
+    "synth.find_s": 0.002,
+    "synth.passes_s": 0.027,
+    "synth.render_s": 10.569,
+    "synth.short_s": 34.6,
+    "daemon.idle_rss_mb": 49.2,
+    "real.vod_s": 8498.7,
+    "real.index_stages_s": {
+      "proxy": 121.8,
+      "audio": 6.9,
+      "transcript": 0.2,
+      "silences": 11.1,
+      "loudness": 5.9,
+      "shots": 10.4,
+      "vision": 8.3,
+      "layout": 0.1
+    },
+    "real.index_total_s": 164.7,
+    "real.find_s": 0.199,
+    "real.passes_s": 0.005,
+    "real.render_s": 24.926,
+    "real.short_s": 30.85
+  }
+}

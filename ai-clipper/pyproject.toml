@@ -15,6 +15,13 @@ dependencies = [
     # Router (M1.4) makes cloud opt-in. See docs/AUDIT.md §3.
     "anthropic>=0.117",
     "google-genai>=2.13",
+    "websockets>=15",
+    "apple-foundation-models>=0.2.2 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
+    "pillow>=11",
+    "yt-dlp>=2026.12.12",
+    "certifi>=2026.11.20",
+    "opentimelineio>=0.18.1",
+    "otio-fcp-adapter>=1.0.0",
 ]
 
 [dependency-groups]
@@ -40,6 +47,7 @@ markers = [
     "integration: needs ffmpeg and/or downloads models; not run in CI",
     "resolve: needs DaVinci Resolve Studio running locally; never run in CI",
     "network: allowed to open sockets (unit tests are network-blocked by default)",
+    "agent: installs the real launchd login agent; runs only with CA_TEST_AGENT=1",
 ]
 
 # ---------------------------------------------------------------- ruff
@@ -83,9 +91,9 @@ venv = ".venv"
 # v2 packages only. Legacy modules have 19 basic-mode findings (TypedDict list
 # invariance, the untyped Resolve module) recorded in docs/AUDIT.md §4; each
 # legacy file joins this list when it is next changed for a real reason.
-include = ["tests"]  # add each v2 package here as it lands
+include = ["tests", "edit_ir", "polish", "engine", "index", "ai", "passes", "styles", "compile", "resolve_api", "twitch", "context", "media", "installer"]  # add each v2 package here as it lands
 exclude = [".venv", "eval/cache", "execution/resolve_scripts", "spikes", "**/__pycache__"]
 typeCheckingMode = "basic"
 # Strict for every v2 package as it lands (master prompt §10.1).
-strict = ["edit_ir", "ai", "engine", "index", "passes", "compile", "resolve_api", "styles", "polish", "tests"]
+strict = ["edit_ir", "ai", "engine", "index", "passes", "compile", "resolve_api", "styles", "polish", "media", "tests"]
 reportMissingModuleSource = false

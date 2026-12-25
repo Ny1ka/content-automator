@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- Static mockup for Nyika's review (M4.4). Not product code. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Learn Style: mockup</title>
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="../../system/components/bundle.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var C = window.CA, h = React.createElement;
+
+function screen(body) {
+  return h('div', { className: 'ca-screen' },
+    h(C.PanelHeader, { connection: 'connected', actions: h(C.IconButton, { icon: 'sliders', label: 'Settings' }) }),
+    h(C.Tabs, { value: 'presets', items: [{ id: 'jobs', label: 'Jobs', count: 1 }, { id: 'clips', label: 'Clips' }, { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }),
+    h('div', { className: 'ca-screen__body' }, body));
+}
+
+function head(action) {
+  return h('div', { className: 'ca-section-head' },
+    h('span', { className: 'title' }, 'Kai\u2019s reels'), h('span', { className: 'ca-spacer' }), action);
+}
+
+function ref(name, badge, tone) {
+  return h('div', { className: 'mock-ref' },
+    h('span', { className: 'mock-ref__name timecode' }, name),
+    h(C.Badge, { tone: tone }, badge));
+}
+
+function val(label, value, range) {
+  return h('div', { className: 'mock-val' },
+    h('div', { className: 'mock-val__text' }, h('span', { className: 'body' }, label), h('span', { className: 'caption ca-muted' }, range)),
+    h('span', { className: 'timecode mock-val__num' }, value));
+}
+
+function rule(trigger, media, share) {
+  return h('div', { className: 'mock-rule' },
+    h('span', null, trigger), h('span', { className: 'mock-rule__arrow' }, '\u2192'),
+    h('span', { className: 'mock-rule__media' }, media), h('span', { className: 'ca-spacer' }),
+    h(C.Badge, null, share));
+}
+
+var before = screen(h('div', { className: 'ca-card mock-group' },
+  head(h(C.Button, { size: 'sm', variant: 'primary', icon: 'sliders' }, 'Learn style')),
+  h('p', { className: 'caption ca-muted' }, '14 references. Learning measures each one on this Mac: about 2 minutes each the first time, seconds after that.'),
+  h('div', { className: 'mock-section' },
+    ref('reel_0412.mp4', 'Measured', 'signal'),
+    ref('reel_0419.mp4', 'Measured', 'signal'),
+    ref('reel_0503.mp4', 'New', 'neutral'),
+    ref('tiktok.com/@kai/video/73\u2026', 'Needs download', 'warn'),
+    h('p', { className: 'caption ca-muted' }, '+ 10 more')),
+  h(C.Banner, { tone: 'warn', compact: true, icon: 'download' }, 'Links need the downloader, which isn\u2019t installed yet. Files work now.')));
+
+var learning = screen(h('div', { className: 'ca-card mock-group' },
+  head(h(C.Button, { size: 'sm', variant: 'ghost' }, 'Cancel')),
+  h(C.Progress, { value: 0.43, label: '6 of 14', detail: 'About 14 min left' }),
+  h('p', { className: 'caption ca-muted' }, 'reel_0503.mp4: reading captions'),
+  h(C.Stages, { stages: [
+    { name: 'Measure references', status: 'active' }, { name: 'Combine', status: 'pending' },
+    { name: 'Effects across references', status: 'pending' }, { name: 'Write style notes', status: 'pending' },
+    { name: 'Report', status: 'pending' }] }),
+  h('p', { className: 'caption ca-muted' }, 'It also shows in Jobs. You can close the panel; it keeps going.')));
+
+var learned = screen(h('div', { className: 'ca-card mock-group' },
+  head(h(C.Button, { size: 'sm', icon: 'refresh' }, 'Re-learn')),
+  h('p', { className: 'caption ca-muted' }, 'Learned from 13 of 14 references, Dec 21. One link wasn\u2019t downloaded.'),
+  h('div', { className: 'mock-section' },
+    h('h3', { className: 'mock-sub title' }, 'Always the same'),
+    h('p', { className: 'caption ca-muted' }, 'What every reference does: the preset holds these tightly.'),
+    val('Punch zoom', '1.25\u00d7', 'References 1.22\u20131.28\u00d7'),
+    val('Words per caption', '3', 'References 3\u20133'),
+    val('Caption size', '84px', 'References 80\u201388px'),
+    h('p', { className: 'body' }, 'Impact, white with yellow emphasis, popping in \u00b7 whoosh on every zoom')),
+  h('div', { className: 'mock-section' },
+    h('h3', { className: 'mock-sub title' }, 'Changes from video to video'),
+    h('p', { className: 'caption ca-muted' }, 'The preset uses the middle value and allows the range.'),
+    val('Cuts per minute', '14', 'References 6\u201322'),
+    val('Media inserts per minute', '2.1', 'References 0.5\u20134')),
+  h('div', { className: 'mock-section' },
+    h('h3', { className: 'mock-sub title' }, 'Inserted media'),
+    rule('Names something', 'photo', '62%'), rule('A laugh or scream', 'meme', '71%'), rule('Says what it shows', 'screenshot', '80%')),
+  h('div', { className: 'mock-actions' },
+    h(C.Button, { size: 'sm', icon: 'image' }, 'Open style report'),
+    h(C.Button, { size: 'sm', variant: 'ghost' }, 'Edit values'))));
+
+function shot(label) { return h('div', { className: 'mock-shot' }, h(C.Thumb, { alt: label, aspect: '9 / 16' }), h('span', { className: 'caption ca-muted' }, label)); }
+var report = h('div', { className: 'ca-screen mock-report' },
+  h('div', { className: 'mock-step' },
+    h('h1', { className: 'heading' }, 'Kai\u2019s reels: style report'),
+    h('p', { className: 'caption ca-muted' }, '13 references measured Dec 21. Every number links to the frames it came from.'),
+    h('h2', { className: 'title' }, 'Zooms'),
+    h('p', null, 'Punch zooms on the facecam, 1.25\u00d7 (1.22\u20131.28), held 1.2 s, about 4 a minute, on laughs and loud moments. Same in every reference.'),
+    h('div', { className: 'mock-shots' }, shot('reel_0412 0:04 before'), shot('0:04 zoomed'), shot('reel_0503 0:11 zoomed')),
+    h('h2', { className: 'title' }, 'Captions'),
+    h('div', { className: 'mock-shots' }, shot('card'), shot('card'), shot('card')),
+    h('h2', { className: 'title' }, 'Inserted media'),
+    h('div', { className: 'mock-shots' }, shot('photo \u00b7 \u201cAustralia\u201d'), shot('meme \u00b7 laugh'), shot('screenshot')),
+    h('h2', { className: 'title' }, 'Style notes'),
+    h('p', { className: 'body' }, 'Fast cuts on dead air; punch in on every laugh; three-word Impact captions that pop\u2026')));
+
+ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'mock-page' },
+  h('div', { className: 'mock-intro' }, h('h1', { className: 'heading' }, 'Learn Style (M4.4)'),
+    h('p', { className: 'caption ca-muted' }, 'In the Presets tab, below a preset\u2019s values. Before, while learning, learned. The report opens in the browser.')),
+  h('div', { className: 'mock-strip' },
+    h('div', { className: 'mock-frame' }, before, h('p', { className: 'caption ca-muted mock-note' }, '1. Ready. Each reference says if it\u2019s measured, new, or needs a download.')),
+    h('div', { className: 'mock-frame' }, learning, h('p', { className: 'caption ca-muted mock-note' }, '2. Learning runs as a job with stages.')),
+    h('div', { className: 'mock-frame' }, learned, h('p', { className: 'caption ca-muted mock-note' }, '3. Learned: what\u2019s always the same, what changes, and the insert rules.')),
+    h('div', { className: 'mock-frame is-wide' }, report, h('p', { className: 'caption ca-muted mock-note' }, '4. The style report, with the frames behind each number.')))));
+</script>
+</body>
+</html>

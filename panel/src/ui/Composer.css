@@ -1,0 +1,7 @@
+.ca-composer { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--bg-0); }
+.ca-composer:focus-within { border-color: var(--signal); }
+.ca-composer__ctx { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.ca-composer__row { display: flex; align-items: flex-end; gap: var(--space-2); }
+.ca-composer__input { flex: 1; min-height: 40px; max-height: 120px; resize: none; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 2px var(--space-1); }
+.ca-composer__input::placeholder { color: var(--ink-faint); }
+.ca-composer__input:focus-visible { outline: none; }

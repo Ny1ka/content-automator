@@ -1,0 +1,2505 @@
+{
+ "date": "2026-12-22",
+ "git": "cd935aa",
+ "prompt": "polish_intent_v1",
+ "main": {
+  "summary": {
+   "cases": 52,
+   "grammar": {
+    "matched": 51,
+    "right": 51,
+    "accuracy": 0.981
+   },
+   "tier1": {
+    "model_alone": 0.365,
+    "grammar_then_model": 0.981,
+    "median_s": 1.65,
+    "model": "apple-fm-system"
+   },
+   "tier2": {
+    "model_alone": 0.346,
+    "grammar_then_model": 0.981,
+    "median_s": 1.34,
+    "model": "mlx-community/Qwen3.5-2B-4bit"
+   }
+  },
+  "rows": [
+   {
+    "id": "remove_zoom",
+    "request": "no zoom here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 2.52,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "here",
+      "value": "",
+      "question": "Is there anything else I should remove?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: I couldn't turn that into an edit. Try \u201cno zoom here\u201d, \u201ccaptions bigger\u201d or \u201ccut the pause\u201d.",
+     "s": 5.21,
+     "intent": {
+      "action": "none",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_zoom_kill",
+    "request": "kill the zoom",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.55,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "zoom",
+      "question": "what should be changed?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'remove', 'item': 'zoom_0002'}; ops [{'op': 'set_param', 'item': 'zoom_0002', 'key': 'scale', 'value': 1.4}]",
+     "s": 1.42,
+     "intent": {
+      "action": "smaller",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "1.40",
+      "question": "None",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_zoom_too_much_paraphrase",
+    "request": "get rid of that zoom-in, it's distracting",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.72,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "zoom",
+      "value": "remove",
+      "question": "Is there a zoom in the clip?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.36,
+     "intent": {
+      "action": "remove",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "that",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "less_zoom",
+    "request": "less zoom",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item': 'zoom_0002', 'key': 'scale', 'value_lt': 1.4, 'value_gt': 1.0}; ops [{'op': 'trim', 'start': 870, 'end': 1020}]",
+     "s": 1.62,
+     "intent": {
+      "action": "cut",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "smaller",
+      "question": "how much zoom?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item': 'zoom_0002', 'key': 'scale', 'value_lt': 1.4, 'value_gt': 1.0}; ops [{'op': 'set_param', 'item': 'zoom_0002', 'key': 'scale', 'value': 1.4}]",
+     "s": 1.39,
+     "intent": {
+      "action": "smaller",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "1.40",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "zoom_too_much",
+    "request": "the zoom is too much",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item': 'zoom_0001', 'key': 'scale', 'value_lt': 1.25, 'value_gt': 1.0}; ops [{'op': 'trim', 'start': 120, 'end': 270}]",
+     "s": 1.63,
+     "intent": {
+      "action": "cut",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "",
+      "value": "smaller",
+      "question": "how much zoom?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item': 'zoom_0001', 'key': 'scale', 'value_lt': 1.25, 'value_gt': 1.0}; ops [{'op': 'set_param', 'item': 'zoom_0001', 'key': 'scale', 'value': 1.3}]",
+     "s": 1.37,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "zoom",
+      "value": "1.3",
+      "question": "None",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "more_zoom",
+    "request": "zoom in more",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no cut in this range to end later at. Put In/Out around the cut.",
+     "s": 1.68,
+     "intent": {
+      "action": "extend_end",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "more",
+      "value": "1.5",
+      "question": "how much?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.43,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "zoom",
+      "value": "1.3",
+      "question": "None",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "zoom_exact",
+    "request": "zoom to 1.5x",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no cut in this range to end later at. Put In/Out around the cut.",
+     "s": 1.61,
+     "intent": {
+      "action": "extend_end",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "",
+      "value": "1.5x",
+      "question": "What is the zoom scale?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.39,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "1.5",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "zoom_smooth",
+    "request": "make the zoom smooth instead of snapping",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.53,
+     "intent": {
+      "action": "smooth",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "",
+      "value": "smooth",
+      "question": "What is the action?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.35,
+     "intent": {
+      "action": "smooth",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "1.40",
+      "question": "None",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "add_zoom_word",
+    "request": "zoom in on 'wall'",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no cut in this range to start earlier from. Put In/Out around the cut.",
+     "s": 1.59,
+     "intent": {
+      "action": "extend_start",
+      "target": "zoom",
+      "item": "",
+      "word": "wall",
+      "value": "1.5",
+      "question": "What zoom level should I use?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.24,
+     "intent": null
+    }
+   },
+   {
+    "id": "add_zoom_here",
+    "request": "add a zoom here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no cut in this range to start earlier from. Put In/Out around the cut.",
+     "s": 1.44,
+     "intent": {
+      "action": "extend_start",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "zoom",
+      "question": "What should I do?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.18,
+     "intent": null
+    }
+   },
+   {
+    "id": "captions_bigger_yellow",
+    "request": "captions bigger and yellow",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: I can't find \u201cand honestly this one is the worst\u201d in this range.",
+     "s": 1.87,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "cap_0005",
+      "word": "and honestly this one is the worst",
+      "value": "bigger yellow",
+      "question": "Are you sure you want to change the captions to bigger and yellow?",
+      "many": true
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'size_px', 'value_gt': 80, 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0005', 'key': 'fill', 'value': '#FFFF00'}, {'op': 'set_param', 'item': 'cap_0006', 'key': 'fill', 'value': '#FFFF00'}, {'op': 'set_param', 'item': 'cap_0007', 'key': 'fill', 'value': '#FFFF00'}]",
+     "s": 1.49,
+     "intent": {
+      "action": "color",
+      "target": "captions",
+      "item": "cap_0005",
+      "word": "and honestly this",
+      "value": "#FFFF00",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_smaller",
+    "request": "smaller subtitles",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'size_px', 'value_lt': 80, 'many': True}; ops [{'op': 'trim', 'start': 660, 'end': 792}]",
+     "s": 1.76,
+     "intent": {
+      "action": "cut",
+      "target": "captions",
+      "item": "cap_0012",
+      "word": "anyway next one is way better",
+      "value": "smaller",
+      "question": "how much smaller?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'size_px', 'value_lt': 80, 'many': True}; ops [{'op': 'trim', 'start': 660, 'end': 792}]",
+     "s": 1.24,
+     "intent": {
+      "action": "cut",
+      "target": "captions",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_red",
+    "request": "make the text red",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'fill', 'value': '#FF3B30', 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0001', 'key': 'fill', 'value': 'red'}, {'op': 'set_param', 'item': 'cap_0002', 'key': 'fill', 'value': 'red'}, {'op': 'set_param', 'item': 'cap_0003', 'key': 'fill', 'value': 'red'}]",
+     "s": 1.72,
+     "intent": {
+      "action": "color",
+      "target": "captions",
+      "item": "cap_0001",
+      "word": "okay",
+      "value": "red",
+      "question": "What color should the text be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.38,
+     "intent": null
+    }
+   },
+   {
+    "id": "captions_highlight",
+    "request": "highlighted words in pink",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: I can't find \u201chighlighted\u201d in this range.",
+     "s": 1.56,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "",
+      "word": "highlighted",
+      "value": "pink",
+      "question": "what should the highlighted words be?",
+      "many": true
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.31,
+     "intent": null
+    }
+   },
+   {
+    "id": "captions_upper",
+    "request": "all caps captions",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: I can't find \u201ccaptions\u201d in this range.",
+     "s": 1.64,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "",
+      "word": "captions",
+      "value": "all caps",
+      "question": "what should the captions be?",
+      "many": true
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'uppercase', 'value': True, 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0001', 'key': 'fill', 'value': '#000000'}, {'op': 'set_param', 'item': 'cap_0002', 'key': 'fill', 'value': '#000000'}, {'op': 'set_param', 'item': 'cap_0003', 'key': 'fill', 'value': '#000000'}]",
+     "s": 1.43,
+     "intent": {
+      "action": "color",
+      "target": "captions",
+      "item": "cap_0001",
+      "word": "okay",
+      "value": "#000000",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_higher",
+    "request": "move the captions up a bit",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no cut in this range to start earlier from. Put In/Out around the cut.",
+     "s": 1.7,
+     "intent": {
+      "action": "extend_start",
+      "target": "captions",
+      "item": "cap_0007",
+      "word": "look",
+      "value": "up",
+      "question": "how much?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'position_y', 'value_lt': 0.7, 'many': True}; ops [{'op': 'trim', 'start': 378, 'end': 380}]",
+     "s": 1.29,
+     "intent": {
+      "action": "cut_pauses",
+      "target": "captions",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_captions",
+    "request": "no captions here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.65,
+     "intent": {
+      "action": "remove",
+      "target": "captions",
+      "item": "",
+      "word": "captions",
+      "value": "remove",
+      "question": "how do i remove captions?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: I couldn't turn that into an edit. Try \u201cno zoom here\u201d, \u201ccaptions bigger\u201d or \u201ccut the pause\u201d.",
+     "s": 1.23,
+     "intent": {
+      "action": "none",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "captions_hard_to_read",
+    "request": "I can barely read the subtitles",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'size_px', 'value_gt': 80, 'many': True}; ops [{'op': 'extend', 'item': 'clip_0002', 'side': 'head', 'frames': 30}]",
+     "s": 1.86,
+     "intent": {
+      "action": "extend_start",
+      "target": "captions",
+      "item": "cap_0005",
+      "word": "and honestly this one is the worst",
+      "value": "bigger",
+      "question": "Can you make the subtitles bigger?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: Can you make the subtitles larger?",
+     "s": 1.26,
+     "intent": {
+      "action": "ask",
+      "target": "captions",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "Can you make the subtitles larger?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "swap_meme_funnier",
+    "request": "swap the meme for something funnier",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.74,
+     "intent": {
+      "action": "swap",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "meme",
+      "value": "something funnier",
+      "question": "what should I swap?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: cap_0007 isn't a media insert.",
+     "s": 1.4,
+     "intent": {
+      "action": "swap",
+      "target": "picture",
+      "item": "cap_0007",
+      "word": "worst",
+      "value": "",
+      "question": "What would be a funnier caption for this?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "swap_meme_query",
+    "request": "replace the image with a picture of an owl",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.69,
+     "intent": {
+      "action": "swap",
+      "target": "picture",
+      "item": "",
+      "word": "owl",
+      "value": "owl",
+      "question": "what picture should replace the owl?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: Which picture of an owl do you want to replace the image with?",
+     "s": 1.34,
+     "intent": {
+      "action": "ask",
+      "target": "picture",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "Which picture of an owl do you want to replace the image with?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "fill_slot",
+    "request": "fill this slot with a picture of neymar",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: Add what: a zoom, a sound or an insert?",
+     "s": 1.65,
+     "intent": {
+      "action": "add",
+      "target": "picture",
+      "item": "",
+      "word": "neymar",
+      "value": "neymar",
+      "question": "what should I search for?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: Which picture of Neymar should be used?",
+     "s": 1.27,
+     "intent": {
+      "action": "ask",
+      "target": "picture",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "Which picture of Neymar should be used?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_meme",
+    "request": "lose the meme",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.65,
+     "intent": {
+      "action": "remove",
+      "target": "media",
+      "item": "",
+      "word": "meme",
+      "value": "meme",
+      "question": "what should be removed?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.36,
+     "intent": {
+      "action": "remove",
+      "target": "media",
+      "item": "media_0001",
+      "word": "meme",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_meme_paraphrase",
+    "request": "get the cat picture out of here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no picture in this range.",
+     "s": 1.68,
+     "intent": {
+      "action": "remove",
+      "target": "picture",
+      "item": "",
+      "word": "cat",
+      "value": "media_0001",
+      "question": "what is the cat picture?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.37,
+     "intent": {
+      "action": "remove",
+      "target": "picture",
+      "item": "media_0001",
+      "word": "cat",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "show_whole_picture",
+    "request": "show the whole picture, don't crop it",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.67,
+     "intent": {
+      "action": "fit_whole",
+      "target": "picture",
+      "item": "",
+      "word": "wall",
+      "value": "wall",
+      "question": "Is there a picture of a wall?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.29,
+     "intent": {
+      "action": "fit_whole",
+      "target": "picture",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "add_picture",
+    "request": "add a picture of a brick wall on 'wall'",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: Add what: a zoom, a sound or an insert?",
+     "s": 1.59,
+     "intent": {
+      "action": "add",
+      "target": "picture",
+      "item": "",
+      "word": "wall",
+      "value": "brick wall",
+      "question": "what picture should I add?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: Add what: a zoom, a sound or an insert?",
+     "s": 1.32,
+     "intent": {
+      "action": "add",
+      "target": "picture",
+      "item": "cap_0010",
+      "word": "wall",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "cut_pause",
+    "request": "cut the pause before the punchline",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'start_s': 3.67, 'end_s': 4.33}; ops [{'op': 'trim', 'start': 180, 'end': 300}]",
+     "s": 1.68,
+     "intent": {
+      "action": "cut",
+      "target": "footage",
+      "item": "",
+      "word": "was",
+      "value": "cut_pauses",
+      "question": "Is the pause before the punchline?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'start_s': 3.67, 'end_s': 4.33}; ops [{'op': 'trim', 'start': 180, 'end': 300}]",
+     "s": 1.25,
+     "intent": {
+      "action": "cut",
+      "target": "sfx",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "kill_dead_air",
+    "request": "kill the dead air",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'start_s': 14.37, 'end_s': 14.73}; ops [{'op': 'trim', 'start': 810, 'end': 930}]",
+     "s": 1.72,
+     "intent": {
+      "action": "cut",
+      "target": "footage",
+      "item": "",
+      "word": "neymar would",
+      "value": "clip_0003",
+      "question": "what should be cut?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'start_s': 14.37, 'end_s': 14.73}; ops [{'op': 'trim', 'start': 810, 'end': 930}]",
+     "s": 1.25,
+     "intent": {
+      "action": "cut",
+      "target": "sfx",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "tighten_all",
+    "request": "tighten this up",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'many': True}; ops [{'op': 'extend', 'item': 'clip_0001', 'side': 'tail', 'frames': 30}]",
+     "s": 1.81,
+     "intent": {
+      "action": "extend_end",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "today",
+      "value": "longer",
+      "question": "how much longer?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.36,
+     "intent": null
+    }
+   },
+   {
+    "id": "cut_this",
+    "request": "cut this",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.6,
+     "intent": {
+      "action": "cut",
+      "target": "footage",
+      "item": "",
+      "word": "clip_0002",
+      "value": "clip_0002",
+      "question": "what is the clip id?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.16,
+     "intent": {
+      "action": "cut",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "cut_section_paraphrase",
+    "request": "this part is boring, take it out",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'start_s': 10.5, 'end_s': 11.0}; ops [{'op': 'trim', 'start': 634, 'end': 656}]",
+     "s": 1.57,
+     "intent": {
+      "action": "cut_pauses",
+      "target": "footage",
+      "item": "",
+      "word": "",
+      "value": "pauses",
+      "question": "Is there a pause in the video?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.15,
+     "intent": {
+      "action": "remove",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "extend_start",
+    "request": "start a bit earlier",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no footage in this range.",
+     "s": 1.59,
+     "intent": {
+      "action": "earlier",
+      "target": "footage",
+      "item": "",
+      "word": "",
+      "value": "earlier",
+      "question": "how much earlier?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: media_0001 ends after the range, so its end can't move.",
+     "s": 1.19,
+     "intent": {
+      "action": "earlier",
+      "target": "any",
+      "item": "",
+      "word": "the",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "extend_end",
+    "request": "don't cut it off so early",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.63,
+     "intent": {
+      "action": "extend_end",
+      "target": "footage",
+      "item": "",
+      "word": "next",
+      "value": "longer",
+      "question": "how much longer?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: What should I do with the footage?",
+     "s": 1.26,
+     "intent": {
+      "action": "ask",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "What should I do with the footage?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "extend_end_breathe",
+    "request": "let it breathe a second longer after this",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'extend', 'item': 'clip_0002', 'side': 'tail'}; ops [{'op': 'trim', 'start': 690, 'end': 750}]",
+     "s": 1.68,
+     "intent": {
+      "action": "cut",
+      "target": "footage",
+      "item": "",
+      "word": "second",
+      "value": "a second",
+      "question": "how much longer?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.26,
+     "intent": {
+      "action": "extend_end",
+      "target": "sfx",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "add_vine_boom",
+    "request": "add a vine boom on 'what'",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'add', 'kind': 'sfx', 'start_s': 2.7}; ops [{'op': 'add', 'kind': 'media', 'start': 162, 'end': 240, 'params': {'query': 'vine boom', 'fit': 'contain'}}]",
+     "s": 1.64,
+     "intent": {
+      "action": "add",
+      "target": "media",
+      "item": "",
+      "word": "what",
+      "value": "vine boom",
+      "question": "what should be added?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no sound called '1.1' in the sound library.",
+     "s": 1.42,
+     "intent": {
+      "action": "add",
+      "target": "sfx",
+      "item": "sfx_0001",
+      "word": "what",
+      "value": "1.1",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "add_ding_word",
+    "request": "put a ding on \"better\"",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: Add what: a zoom, a sound or an insert?",
+     "s": 1.61,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "cap_0013",
+      "word": "better",
+      "value": "ding",
+      "question": "what should be added?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: Which sound?",
+     "s": 1.27,
+     "intent": {
+      "action": "add",
+      "target": "sfx",
+      "item": "",
+      "word": "better",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "remove_sfx",
+    "request": "no sound effects here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.65,
+     "intent": {
+      "action": "remove",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "vine boom",
+      "value": "vine boom",
+      "question": "what should be removed?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: I couldn't turn that into an edit. Try \u201cno zoom here\u201d, \u201ccaptions bigger\u201d or \u201ccut the pause\u201d.",
+     "s": 1.25,
+     "intent": {
+      "action": "none",
+      "target": "sfx",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "sfx_quieter",
+    "request": "the boom is too loud",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A2', 'db_sign': '-'}; ops [{'op': 'trim', 'start': 570, 'end': 660}]",
+     "s": 1.63,
+     "intent": {
+      "action": "cut",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "boom",
+      "value": "louder",
+      "question": "how loud is the boom?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A2', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A2', 'start': 570, 'end': 660, 'db': 90.0, 'mute': False}]",
+     "s": 1.39,
+     "intent": {
+      "action": "louder",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "boom",
+      "value": "90db",
+      "question": "Is the boom volume too high?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "whoosh_later",
+    "request": "move the whoosh a bit later",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.68,
+     "intent": {
+      "action": "later",
+      "target": "sfx",
+      "item": "sfx_0001",
+      "word": "whoosh",
+      "value": "later",
+      "question": "how much later?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.41,
+     "intent": {
+      "action": "earlier",
+      "target": "sfx",
+      "item": "sfx_0001",
+      "word": "whoosh",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "bw",
+    "request": "make this black and white",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.68,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "picture",
+      "value": "bw",
+      "question": "Is this a picture?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.29,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "bw_dramatic",
+    "request": "give it a dramatic b&w look",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.64,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "look",
+      "value": "bw",
+      "question": "what should be changed?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.29,
+     "intent": {
+      "action": "bw",
+      "target": "picture",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "back_to_color",
+    "request": "back to color here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_effect', 'effect': 'none'}; ops [{'op': 'remove', 'item': 'cap_0007'}]",
+     "s": 1.72,
+     "intent": {
+      "action": "remove",
+      "target": "captions",
+      "item": "cap_0007",
+      "word": "worst",
+      "value": "worst look at",
+      "question": "what should be changed?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: Only captions take a colour here.",
+     "s": 1.56,
+     "intent": {
+      "action": "color",
+      "target": "media",
+      "item": "media_0001",
+      "word": "shocked cat",
+      "value": "#FF0000",
+      "question": "What color do you want for the shocked cat?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "music_quieter",
+    "request": "music quieter",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.67,
+     "intent": {
+      "action": "quieter",
+      "target": "music",
+      "item": "music_0001",
+      "word": "music",
+      "value": "quieter",
+      "question": "how much quieter?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A3', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A3', 'start': 0, 'end': 300, 'db': 0.0, 'mute': True}]",
+     "s": 1.42,
+     "intent": {
+      "action": "mute",
+      "target": "music",
+      "item": "music_0001",
+      "word": "music",
+      "value": "6db",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "music_off_paraphrase",
+    "request": "can we not have music during this bit",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: I couldn't turn that into an edit. Try \u201cno zoom here\u201d, \u201ccaptions bigger\u201d or \u201ccut the pause\u201d.",
+     "s": 1.64,
+     "intent": {
+      "action": "none",
+      "target": "music",
+      "item": "",
+      "word": "music",
+      "value": "none",
+      "question": "Can we not have music during this bit?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: Can we turn off the music during this bit?",
+     "s": 1.31,
+     "intent": {
+      "action": "ask",
+      "target": "music",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "Can we turn off the music during this bit?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "mute_music",
+    "request": "mute the music",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.64,
+     "intent": {
+      "action": "mute",
+      "target": "music",
+      "item": "music_0001",
+      "word": "music",
+      "value": "mute",
+      "question": "Is the music muted?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.35,
+     "intent": {
+      "action": "mute",
+      "target": "music",
+      "item": "music_0001",
+      "word": "music",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "voice_louder",
+    "request": "I can't hear myself, turn my voice up",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A1', 'db_sign': '+'}; ops [{'op': 'set_volume', 'track': 'A1', 'start': 240, 'end': 360, 'db': 0.0, 'mute': True}]",
+     "s": 1.63,
+     "intent": {
+      "action": "mute",
+      "target": "voice",
+      "item": "",
+      "word": "voice",
+      "value": "louder",
+      "question": "Can you turn my voice up?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.25,
+     "intent": {
+      "action": "louder",
+      "target": "voice",
+      "item": "",
+      "word": "I",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "too_loud_bare",
+    "request": "this is too loud",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A1', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A3', 'start': 540, 'end': 660, 'db': 4.0, 'mute': False}]",
+     "s": 1.55,
+     "intent": {
+      "action": "louder",
+      "target": "music",
+      "item": "music_0001",
+      "word": "music",
+      "value": "louder",
+      "question": "how loud is the music?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A1', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A2', 'start': 540, 'end': 660, 'db': -6.0, 'mute': False}]",
+     "s": 1.34,
+     "intent": {
+      "action": "quieter",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "sfx",
+      "value": "90",
+      "question": "None",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "regenerate_captions",
+    "request": "redo the captions here",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got ask: Add what: a zoom, a sound or an insert?",
+     "s": 1.73,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "cap_0005",
+      "word": "worst",
+      "value": "and honestly this one is the worst",
+      "question": "what should the captions be?",
+      "many": true
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.43,
+     "intent": null
+    }
+   },
+   {
+    "id": "ambiguous_bigger",
+    "request": "make it bigger",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted ask, got plan: ['set_param']",
+     "s": 1.7,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "",
+      "value": "bigger",
+      "question": "how much bigger?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted ask, got plan: ['set_param']",
+     "s": 1.43,
+     "intent": {
+      "action": "bigger",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "today",
+      "value": "1.3",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "ambiguous_swap_none",
+    "request": "swap the meme",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.6,
+     "intent": {
+      "action": "swap",
+      "target": "picture",
+      "item": "music_0001",
+      "word": "meme",
+      "value": "meme",
+      "question": "what should be swapped?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.38,
+     "intent": {
+      "action": "swap",
+      "target": "picture",
+      "item": "cap_0011",
+      "word": "meme",
+      "value": "",
+      "question": "Which meme do you want to swap?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "nothing_zoom_here",
+    "request": "less zoom",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted say, got plan: ['trim']",
+     "s": 1.55,
+     "intent": {
+      "action": "cut",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "smaller",
+      "question": "how much zoom?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.2,
+     "intent": {
+      "action": "smaller",
+      "target": "zoom",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "vague_dramatic",
+    "request": "make this feel more dramatic",
+    "grammar": {
+     "matched": false,
+     "ok": false,
+     "why": "grammar: no match"
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted ask, got plan: ['extend']",
+     "s": 1.8,
+     "intent": {
+      "action": "extend_start",
+      "target": "zoom",
+      "item": "",
+      "word": "zoom",
+      "value": "1.5",
+      "question": "how much should the zoom be increased?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted ask, got say: Only captions take a colour here.",
+     "s": 1.49,
+     "intent": {
+      "action": "color",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "sfx",
+      "value": "#FF0000",
+      "question": "What color should the vine boom be?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "targets_chip",
+    "request": "delete it",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.69,
+     "intent": {
+      "action": "remove",
+      "target": "media",
+      "item": "media_0001",
+      "word": "media_0001",
+      "value": "media_0001",
+      "question": "Are you sure you want to delete the media 'shocked cat'?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.19,
+     "intent": {
+      "action": "remove",
+      "target": "media",
+      "item": "media_0001",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   }
+  ]
+ },
+ "holdout": {
+  "summary": {
+   "cases": 16,
+   "grammar": {
+    "matched": 14,
+    "right": 14,
+    "accuracy": 0.875
+   },
+   "tier1": {
+    "model_alone": 0.375,
+    "grammar_then_model": 0.875,
+    "median_s": 1.7,
+    "model": "apple-fm-system"
+   },
+   "tier2": {
+    "model_alone": 0.25,
+    "grammar_then_model": 0.875,
+    "median_s": 1.36,
+    "model": "mlx-community/Qwen3.5-2B-4bit"
+   }
+  },
+  "rows": [
+   {
+    "id": "h_zoom_subtler",
+    "request": "can the zoom be a little subtler",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item': 'zoom_0001', 'key': 'scale', 'value_lt': 1.25, 'value_gt': 1.0}; ops [{'op': 'trim', 'start': 120, 'end': 270}]",
+     "s": 2.31,
+     "intent": {
+      "action": "cut",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "zoom",
+      "value": "1.2",
+      "question": "Can the zoom be a little subtler?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.88,
+     "intent": {
+      "action": "smaller",
+      "target": "zoom",
+      "item": "zoom_0001",
+      "word": "zoom",
+      "value": "1.1",
+      "question": "Can the zoom be a little subtler?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_zoom_away",
+    "request": "take the zoom out",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'remove', 'item': 'zoom_0002'}; ops [{'op': 'trim', 'start': 870, 'end': 1020}]",
+     "s": 1.7,
+     "intent": {
+      "action": "cut",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "zoom",
+      "value": "1.0",
+      "question": "What zoom level should I use?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'remove', 'item': 'zoom_0002'}; ops [{'op': 'set_param', 'item': 'zoom_0002', 'key': 'scale', 'value': 1.27}]",
+     "s": 1.36,
+     "intent": {
+      "action": "smaller",
+      "target": "zoom",
+      "item": "zoom_0002",
+      "word": "this map no",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_punch_in_word",
+    "request": "punch in on \"insane\"",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no zoom in this range.",
+     "s": 1.86,
+     "intent": {
+      "action": "punch",
+      "target": "footage",
+      "item": "",
+      "word": "insane",
+      "value": "clip_0002",
+      "question": "Is there a clip with the name 'clip_0002'?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: cap_0011: can't set 'style' on a caption (it takes animation, emphasis_fill, fill, position_y, size_px, stroke_color, stroke_px, uppercase).",
+     "s": 1.31,
+     "intent": {
+      "action": "punch",
+      "target": "picture",
+      "item": "cap_0011",
+      "word": "insane",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_caption_bigger_much",
+    "request": "way bigger captions",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'size_px', 'value_gt': 100, 'many': True}; ops [{'op': 'extend', 'item': 'clip_0001', 'side': 'head', 'frames': 30}]",
+     "s": 1.76,
+     "intent": {
+      "action": "extend_start",
+      "target": "captions",
+      "item": "",
+      "word": "captions",
+      "value": "bigger",
+      "question": "how much bigger?",
+      "many": true
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.43,
+     "intent": null
+    }
+   },
+   {
+    "id": "h_caption_green",
+    "request": "green subtitles",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: I can't find \u201csubtitles\u201d in this range.",
+     "s": 1.66,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "",
+      "word": "subtitles",
+      "value": "green",
+      "question": "what should the subtitles be?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_param', 'item_prefix': 'cap_', 'key': 'fill', 'value': '#34C759', 'many': True}; ops [{'op': 'set_param', 'item': 'cap_0012', 'key': 'fill', 'value': ''}, {'op': 'set_param', 'item': 'cap_0013', 'key': 'fill', 'value': ''}]",
+     "s": 1.25,
+     "intent": {
+      "action": "color",
+      "target": "captions",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_caption_lower",
+    "request": "captions lower please",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.67,
+     "intent": {
+      "action": "lower",
+      "target": "captions",
+      "item": "",
+      "word": "captions",
+      "value": "lower",
+      "question": "what captions should I change?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: fallback: budget exhausted",
+     "s": 1.39,
+     "intent": null
+    }
+   },
+   {
+    "id": "h_meme_other",
+    "request": "use a different reaction image",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.75,
+     "intent": {
+      "action": "swap",
+      "target": "picture",
+      "item": "",
+      "word": "reaction image",
+      "value": "different reaction image",
+      "question": "what should I use?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: Which image should be used for the caption?",
+     "s": 1.34,
+     "intent": {
+      "action": "ask",
+      "target": "picture",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "Which image should be used for the caption?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_meme_dog",
+    "request": "show a confused dog instead",
+    "grammar": {
+     "matched": false,
+     "ok": false,
+     "why": "grammar: no match"
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: I can't find \u201cdog\u201d in this range.",
+     "s": 1.68,
+     "intent": {
+      "action": "add",
+      "target": "picture",
+      "item": "",
+      "word": "dog",
+      "value": "confused dog",
+      "question": "what should I change?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got ask: What should the dog look like?",
+     "s": 1.31,
+     "intent": {
+      "action": "ask",
+      "target": "media",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "What should the dog look like?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_pause_remove",
+    "request": "remove the silence",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'trim', 'start_s': 3.67, 'end_s': 4.33}; ops [{'op': 'trim', 'start': 180, 'end': 300}]",
+     "s": 1.69,
+     "intent": {
+      "action": "remove",
+      "target": "footage",
+      "item": "",
+      "word": "was",
+      "value": "pause",
+      "question": "Is there a pause in the video?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.27,
+     "intent": {
+      "action": "cut_pauses",
+      "target": "sfx",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_end_later",
+    "request": "end this a little later",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no footage in this range.",
+     "s": 1.67,
+     "intent": {
+      "action": "later",
+      "target": "footage",
+      "item": "",
+      "word": "is",
+      "value": "later",
+      "question": "how much later?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.22,
+     "intent": {
+      "action": "extend_end",
+      "target": "any",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_bruh",
+    "request": "throw in a bruh sound on 'wall'",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.69,
+     "intent": {
+      "action": "add",
+      "target": "sfx",
+      "item": "",
+      "word": "wall",
+      "value": "vine boom",
+      "question": "what sound should I add?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: There's no sound called '#FF0000' in the sound library.",
+     "s": 1.43,
+     "intent": {
+      "action": "add",
+      "target": "sfx",
+      "item": "fx_0001",
+      "word": "wall",
+      "value": "#FF0000",
+      "question": "What kind of sound do you want to add to the wall?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_greyscale",
+    "request": "greyscale this moment",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.75,
+     "intent": {
+      "action": "bw",
+      "target": "media",
+      "item": "",
+      "word": "greyscale",
+      "value": "greyscale",
+      "question": "what is the greyscale effect?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: Only captions take a colour here.",
+     "s": 1.45,
+     "intent": {
+      "action": "color",
+      "target": "media",
+      "item": "media_0001",
+      "word": "shocked cat",
+      "value": "#808080",
+      "question": "Which color should the shocked cat be?",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_music_down",
+    "request": "turn the music down a lot",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A3', 'db_sign': '-'}; ops [{'op': 'trim', 'start': 0, 'end': 300}]",
+     "s": 1.77,
+     "intent": {
+      "action": "cut",
+      "target": "music",
+      "item": "music_0001",
+      "word": "music",
+      "value": "louder",
+      "question": "how much?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "no op matches {'op': 'set_volume', 'track': 'A3', 'db_sign': '-'}; ops [{'op': 'set_volume', 'track': 'A3', 'start': 0, 'end': 300, 'db': 0.0, 'mute': True}]",
+     "s": 1.37,
+     "intent": {
+      "action": "mute",
+      "target": "music",
+      "item": "music_0001",
+      "word": "music",
+      "value": "0",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_no_music",
+    "request": "no music in this part",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.64,
+     "intent": {
+      "action": "remove",
+      "target": "music",
+      "item": "",
+      "word": "music",
+      "value": "",
+      "question": "Is there any music in this part?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted plan, got say: I couldn't turn that into an edit. Try \u201cno zoom here\u201d, \u201ccaptions bigger\u201d or \u201ccut the pause\u201d.",
+     "s": 1.24,
+     "intent": {
+      "action": "none",
+      "target": "music",
+      "item": "",
+      "word": "",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_sfx_earlier",
+    "request": "the boom should hit a bit earlier",
+    "grammar": {
+     "matched": true,
+     "ok": true,
+     "why": ""
+    },
+    "tier1": {
+     "ok": true,
+     "why": "",
+     "s": 1.63,
+     "intent": {
+      "action": "earlier",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "boom",
+      "value": "earlier",
+      "question": "Should the boom be earlier?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": true,
+     "why": "",
+     "s": 1.29,
+     "intent": {
+      "action": "earlier",
+      "target": "sfx",
+      "item": "sfx_0002",
+      "word": "boom",
+      "value": "",
+      "question": "",
+      "many": false
+     }
+    }
+   },
+   {
+    "id": "h_vague_better",
+    "request": "make this part better",
+    "grammar": {
+     "matched": false,
+     "ok": false,
+     "why": "grammar: no match"
+    },
+    "tier1": {
+     "ok": false,
+     "why": "wanted ask, got say: I can't find \u201cworst\u201d in this range.",
+     "s": 1.77,
+     "intent": {
+      "action": "add",
+      "target": "captions",
+      "item": "cap_0007",
+      "word": "worst",
+      "value": "worst look at",
+      "question": "what should be changed?",
+      "many": false
+     }
+    },
+    "tier2": {
+     "ok": false,
+     "why": "wanted ask, got say: Only captions take a colour here.",
+     "s": 1.47,
+     "intent": {
+      "action": "color",
+      "target": "media",
+      "item": "media_0001",
+      "word": "shocked cat",
+      "value": "#FF0000",
+      "question": "What color should the shocked cat be?",
+      "many": false
+     }
+    }
+   }
+  ]
+ }
+}

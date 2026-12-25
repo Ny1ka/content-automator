@@ -1,0 +1,3 @@
+.ca-slider { display: flex; align-items: center; gap: var(--space-3); }
+.ca-slider input { flex: 1; accent-color: var(--signal); height: 16px; }
+.ca-slider__value { min-width: 44px; text-align: right; color: var(--ink); }

@@ -1,0 +1,1335 @@
+{
+  "$defs": {
+    "BwParams": {
+      "additionalProperties": false,
+      "properties": {
+        "strength": {
+          "default": 1.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strength",
+          "type": "number"
+        },
+        "type": {
+          "const": "bw",
+          "default": "bw",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "BwParams",
+      "type": "object"
+    },
+    "Caption": {
+      "additionalProperties": false,
+      "description": "One caption card on V4.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "caption",
+          "default": "caption",
+          "title": "Kind",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "record": {
+          "$ref": "#/$defs/Range"
+        },
+        "style": {
+          "$ref": "#/$defs/CaptionStyle"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "track": {
+          "const": "V4",
+          "default": "V4",
+          "title": "Track",
+          "type": "string"
+        },
+        "words": {
+          "items": {
+            "$ref": "#/$defs/CaptionWord"
+          },
+          "title": "Words",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "record",
+        "provenance",
+        "text",
+        "words",
+        "style"
+      ],
+      "title": "Caption",
+      "type": "object"
+    },
+    "CaptionStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "animation": {
+          "default": "pop",
+          "enum": [
+            "none",
+            "pop"
+          ],
+          "title": "Animation",
+          "type": "string"
+        },
+        "emphasis_fill": {
+          "default": "#FFD400",
+          "title": "Emphasis Fill",
+          "type": "string"
+        },
+        "fill": {
+          "default": "#FFFFFF",
+          "title": "Fill",
+          "type": "string"
+        },
+        "font": {
+          "title": "Font",
+          "type": "string"
+        },
+        "position_y": {
+          "default": 0.7,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Position Y",
+          "type": "number"
+        },
+        "size_px": {
+          "exclusiveMinimum": 0,
+          "title": "Size Px",
+          "type": "integer"
+        },
+        "stroke_color": {
+          "default": "#000000",
+          "title": "Stroke Color",
+          "type": "string"
+        },
+        "stroke_px": {
+          "default": 8,
+          "minimum": 0,
+          "title": "Stroke Px",
+          "type": "integer"
+        },
+        "uppercase": {
+          "default": false,
+          "title": "Uppercase",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "font",
+        "size_px"
+      ],
+      "title": "CaptionStyle",
+      "type": "object"
+    },
+    "CaptionWord": {
+      "additionalProperties": false,
+      "properties": {
+        "emphasis": {
+          "default": false,
+          "title": "Emphasis",
+          "type": "boolean"
+        },
+        "end": {
+          "title": "End",
+          "type": "integer"
+        },
+        "start": {
+          "title": "Start",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "start",
+        "end"
+      ],
+      "title": "CaptionWord",
+      "type": "object"
+    },
+    "Clip": {
+      "additionalProperties": false,
+      "description": "A source segment: A-roll on V1, facecam/PiP on V2.",
+      "properties": {
+        "audio": {
+          "default": true,
+          "title": "Audio",
+          "type": "boolean"
+        },
+        "background": {
+          "default": "none",
+          "enum": [
+            "none",
+            "blur"
+          ],
+          "title": "Background",
+          "type": "string"
+        },
+        "crop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Crop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fade": {
+          "$ref": "#/$defs/Fade",
+          "default": {
+            "in_frames": 0,
+            "out_frames": 0
+          }
+        },
+        "fit": {
+          "default": "cover",
+          "enum": [
+            "cover",
+            "contain"
+          ],
+          "title": "Fit",
+          "type": "string"
+        },
+        "gain_db": {
+          "default": 0.0,
+          "title": "Gain Db",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "clip",
+          "default": "clip",
+          "title": "Kind",
+          "type": "string"
+        },
+        "placement": {
+          "$ref": "#/$defs/Placement",
+          "default": {
+            "h": 1.0,
+            "w": 1.0,
+            "x": 0.0,
+            "y": 0.0
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "record": {
+          "$ref": "#/$defs/Range"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_in": {
+          "minimum": 0,
+          "title": "Source In",
+          "type": "integer"
+        },
+        "track": {
+          "default": "V1",
+          "enum": [
+            "V1",
+            "V2"
+          ],
+          "title": "Track",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "record",
+        "provenance",
+        "source_id",
+        "source_in"
+      ],
+      "title": "Clip",
+      "type": "object"
+    },
+    "Crop": {
+      "additionalProperties": false,
+      "description": "Normalized source crop rectangle (0-1), applied before scaling into the frame.",
+      "properties": {
+        "h": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "H",
+          "type": "number"
+        },
+        "w": {
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "W",
+          "type": "number"
+        },
+        "x": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "title": "Crop",
+      "type": "object"
+    },
+    "DuckParams": {
+      "additionalProperties": false,
+      "description": "Lower `target` (usually A3 music) while `trigger` tracks have signal.",
+      "properties": {
+        "attack_ms": {
+          "default": 80,
+          "minimum": 0,
+          "title": "Attack Ms",
+          "type": "integer"
+        },
+        "depth_db": {
+          "default": -8.0,
+          "maximum": 0,
+          "title": "Depth Db",
+          "type": "number"
+        },
+        "release_ms": {
+          "default": 300,
+          "minimum": 0,
+          "title": "Release Ms",
+          "type": "integer"
+        },
+        "trigger": {
+          "items": {
+            "enum": [
+              "V1",
+              "V2",
+              "V3",
+              "V4",
+              "V5",
+              "A1",
+              "A2",
+              "A3"
+            ],
+            "type": "string"
+          },
+          "title": "Trigger",
+          "type": "array"
+        },
+        "type": {
+          "const": "duck",
+          "default": "duck",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "DuckParams",
+      "type": "object"
+    },
+    "Effect": {
+      "additionalProperties": false,
+      "description": "Typed range effect applied to a track over `record` (never an opaque string).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "effect",
+          "default": "effect",
+          "title": "Kind",
+          "type": "string"
+        },
+        "params": {
+          "discriminator": {
+            "mapping": {
+              "bw": "#/$defs/BwParams",
+              "duck": "#/$defs/DuckParams",
+              "lut": "#/$defs/LutParams",
+              "saturation": "#/$defs/SaturationParams",
+              "volume": "#/$defs/VolumeParams"
+            },
+            "propertyName": "type"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/BwParams"
+            },
+            {
+              "$ref": "#/$defs/LutParams"
+            },
+            {
+              "$ref": "#/$defs/SaturationParams"
+            },
+            {
+              "$ref": "#/$defs/VolumeParams"
+            },
+            {
+              "$ref": "#/$defs/DuckParams"
+            }
+          ],
+          "title": "Params"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "record": {
+          "$ref": "#/$defs/Range"
+        },
+        "target": {
+          "default": "V1",
+          "enum": [
+            "V1",
+            "V2",
+            "V3",
+            "V4",
+            "V5",
+            "A1",
+            "A2",
+            "A3"
+          ],
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "record",
+        "provenance",
+        "params"
+      ],
+      "title": "Effect",
+      "type": "object"
+    },
+    "Fade": {
+      "additionalProperties": false,
+      "properties": {
+        "in_frames": {
+          "default": 0,
+          "minimum": 0,
+          "title": "In Frames",
+          "type": "integer"
+        },
+        "out_frames": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Out Frames",
+          "type": "integer"
+        }
+      },
+      "title": "Fade",
+      "type": "object"
+    },
+    "Graphic": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "title": "Asset",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "graphic",
+          "default": "graphic",
+          "title": "Kind",
+          "type": "string"
+        },
+        "placement": {
+          "$ref": "#/$defs/Placement",
+          "default": {
+            "h": 1.0,
+            "w": 1.0,
+            "x": 0.0,
+            "y": 0.0
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "record": {
+          "$ref": "#/$defs/Range"
+        },
+        "track": {
+          "const": "V5",
+          "default": "V5",
+          "title": "Track",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "record",
+        "provenance",
+        "asset"
+      ],
+      "title": "Graphic",
+      "type": "object"
+    },
+    "LutParams": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "strength": {
+          "default": 1.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strength",
+          "type": "number"
+        },
+        "type": {
+          "const": "lut",
+          "default": "lut",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "LutParams",
+      "type": "object"
+    },
+    "MediaInsert": {
+      "additionalProperties": false,
+      "description": "External media over the footage on V3 (pass 6, external-media plan \u00a73).\n\nA **slot** (`slot=True`) is an essential insert the planner couldn't fill with confidence (\u00a73.6). With\nan `asset` (a self-made text card) that card renders; with no asset nothing renders, and Resolve shows\na disabled placeholder and a marker to fill it by hand.",
+      "properties": {
+        "alternates": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Alternates",
+          "type": "array"
+        },
+        "asset": {
+          "default": "",
+          "title": "Asset",
+          "type": "string"
+        },
+        "background": {
+          "default": "blur",
+          "enum": [
+            "blur",
+            "none"
+          ],
+          "title": "Background",
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "credit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Credit"
+        },
+        "crop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Crop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fit": {
+          "default": "cover",
+          "enum": [
+            "cover",
+            "contain"
+          ],
+          "title": "Fit",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "media",
+          "default": "media",
+          "title": "Kind",
+          "type": "string"
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "License"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
+        },
+        "placement": {
+          "$ref": "#/$defs/Placement",
+          "default": {
+            "h": 1.0,
+            "w": 1.0,
+            "x": 0.0,
+            "y": 0.0
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "record": {
+          "$ref": "#/$defs/Range"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "referential",
+                "illustrative",
+                "reaction",
+                "callback"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "slot": {
+          "default": false,
+          "title": "Slot",
+          "type": "boolean"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "source_in": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Source In",
+          "type": "integer"
+        },
+        "track": {
+          "const": "V3",
+          "default": "V3",
+          "title": "Track",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "record",
+        "provenance"
+      ],
+      "title": "MediaInsert",
+      "type": "object"
+    },
+    "Music": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "title": "Asset",
+          "type": "string"
+        },
+        "fade": {
+          "$ref": "#/$defs/Fade",
+          "default": {
+            "in_frames": 0,
+            "out_frames": 0
+          }
+        },
+        "gain_db": {
+          "default": -18.0,
+          "title": "Gain Db",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "music",
+          "default": "music",
+          "title": "Kind",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "record": {
+          "$ref": "#/$defs/Range"
+        },
+        "source_in": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Source In",
+          "type": "integer"
+        },
+        "track": {
+          "const": "A3",
+          "default": "A3",
+          "title": "Track",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "record",
+        "provenance",
+        "asset"
+      ],
+      "title": "Music",
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "description": "Where a cropped source lands in the output frame, normalized (0-1).",
+      "properties": {
+        "h": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "H",
+          "type": "number"
+        },
+        "w": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "W",
+          "type": "number"
+        },
+        "x": {
+          "default": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "title": "Placement",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "additionalProperties": true,
+          "title": "Inputs",
+          "type": "object"
+        },
+        "pass_name": {
+          "title": "Pass Name",
+          "type": "string"
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rule"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Style"
+        },
+        "windows": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Windows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "pass_name"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "Range": {
+      "additionalProperties": false,
+      "description": "Record range on the timeline: [start, start + duration) in timeline frames.",
+      "properties": {
+        "duration": {
+          "exclusiveMinimum": 0,
+          "title": "Duration",
+          "type": "integer"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "duration"
+      ],
+      "title": "Range",
+      "type": "object"
+    },
+    "SaturationParams": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "maximum": 4,
+          "minimum": 0,
+          "title": "Amount",
+          "type": "number"
+        },
+        "type": {
+          "const": "saturation",
+          "default": "saturation",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount"
+      ],
+      "title": "SaturationParams",
+      "type": "object"
+    },
+    "Sfx": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "title": "Asset",
+          "type": "string"
+        },
+        "gain_db": {
+          "default": 0.0,
+          "title": "Gain Db",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "sfx",
+          "default": "sfx",
+          "title": "Kind",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "record": {
+          "$ref": "#/$defs/Range"
+        },
+        "track": {
+          "const": "A2",
+          "default": "A2",
+          "title": "Track",
+          "type": "string"
+        },
+        "trigger": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trigger"
+        }
+      },
+      "required": [
+        "id",
+        "record",
+        "provenance",
+        "asset"
+      ],
+      "title": "Sfx",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_frames": {
+          "exclusiveMinimum": 0,
+          "title": "Duration Frames",
+          "type": "integer"
+        },
+        "fps": {
+          "pattern": "^\\d+/\\d+$",
+          "title": "Fps",
+          "type": "string"
+        },
+        "has_audio": {
+          "default": true,
+          "title": "Has Audio",
+          "type": "boolean"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        },
+        "id": {
+          "pattern": "^src_[a-z0-9_]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "vod_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vod Hash"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "fps",
+        "duration_frames",
+        "width",
+        "height"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "TimelineSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "fps": {
+          "pattern": "^\\d+/\\d+$",
+          "title": "Fps",
+          "type": "string"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "sample_rate": {
+          "default": 48000,
+          "title": "Sample Rate",
+          "type": "integer"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "fps",
+        "width",
+        "height"
+      ],
+      "title": "TimelineSpec",
+      "type": "object"
+    },
+    "VolumeKey": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "minimum": 0,
+          "title": "Frame",
+          "type": "integer"
+        },
+        "gain_db": {
+          "title": "Gain Db",
+          "type": "number"
+        }
+      },
+      "required": [
+        "frame",
+        "gain_db"
+      ],
+      "title": "VolumeKey",
+      "type": "object"
+    },
+    "VolumeParams": {
+      "additionalProperties": false,
+      "description": "Volume automation; gain between keys is linear in dB.",
+      "properties": {
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/VolumeKey"
+          },
+          "minItems": 1,
+          "title": "Keys",
+          "type": "array"
+        },
+        "type": {
+          "const": "volume",
+          "default": "volume",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keys"
+      ],
+      "title": "VolumeParams",
+      "type": "object"
+    },
+    "Zoom": {
+      "additionalProperties": false,
+      "description": "Emphasis zoom over a record range of a video track (not an item on a track).",
+      "properties": {
+        "anchor_x": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Anchor X",
+          "type": "number"
+        },
+        "anchor_y": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Anchor Y",
+          "type": "number"
+        },
+        "easing": {
+          "default": "ease_in_out",
+          "enum": [
+            "linear",
+            "ease_in",
+            "ease_out",
+            "ease_in_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "in_frames": {
+          "default": 0,
+          "minimum": 0,
+          "title": "In Frames",
+          "type": "integer"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/ZoomKey"
+          },
+          "title": "Keys",
+          "type": "array"
+        },
+        "kind": {
+          "const": "zoom",
+          "default": "zoom",
+          "title": "Kind",
+          "type": "string"
+        },
+        "out_frames": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Out Frames",
+          "type": "integer"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "record": {
+          "$ref": "#/$defs/Range"
+        },
+        "scale": {
+          "exclusiveMinimum": 1.0,
+          "maximum": 4.0,
+          "title": "Scale",
+          "type": "number"
+        },
+        "style": {
+          "default": "smooth",
+          "enum": [
+            "punch",
+            "smooth"
+          ],
+          "title": "Style",
+          "type": "string"
+        },
+        "target": {
+          "default": "V1",
+          "enum": [
+            "V1",
+            "V2"
+          ],
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "record",
+        "provenance",
+        "scale"
+      ],
+      "title": "Zoom",
+      "type": "object"
+    },
+    "ZoomKey": {
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "minimum": 0,
+          "title": "Frame",
+          "type": "integer"
+        },
+        "scale": {
+          "maximum": 4.0,
+          "minimum": 1.0,
+          "title": "Scale",
+          "type": "number"
+        },
+        "x": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "required": [
+        "frame",
+        "scale"
+      ],
+      "title": "ZoomKey",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "deliverable": {
+      "title": "Deliverable",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "caption": "#/$defs/Caption",
+            "clip": "#/$defs/Clip",
+            "effect": "#/$defs/Effect",
+            "graphic": "#/$defs/Graphic",
+            "media": "#/$defs/MediaInsert",
+            "music": "#/$defs/Music",
+            "sfx": "#/$defs/Sfx",
+            "zoom": "#/$defs/Zoom"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Clip"
+          },
+          {
+            "$ref": "#/$defs/Zoom"
+          },
+          {
+            "$ref": "#/$defs/Caption"
+          },
+          {
+            "$ref": "#/$defs/Sfx"
+          },
+          {
+            "$ref": "#/$defs/MediaInsert"
+          },
+          {
+            "$ref": "#/$defs/Music"
+          },
+          {
+            "$ref": "#/$defs/Graphic"
+          },
+          {
+            "$ref": "#/$defs/Effect"
+          }
+        ]
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "job": {
+      "title": "Job",
+      "type": "string"
+    },
+    "loudness_lufs": {
+      "default": -14.0,
+      "title": "Loudness Lufs",
+      "type": "number"
+    },
+    "schema_version": {
+      "default": "1.1",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sources": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Source"
+      },
+      "title": "Sources",
+      "type": "object"
+    },
+    "style": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Style"
+    },
+    "timeline": {
+      "$ref": "#/$defs/TimelineSpec"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "job",
+    "deliverable",
+    "version",
+    "timeline",
+    "sources"
+  ],
+  "title": "EditIR",
+  "type": "object"
+}

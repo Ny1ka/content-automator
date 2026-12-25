@@ -1,0 +1,10 @@
+.ca-field { display: flex; flex-direction: column; gap: 6px; }
+.ca-field__label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-muted); }
+.ca-field__hint { font-size: 12px; line-height: 16px; color: var(--ink-faint); }
+.ca-field__error { display: flex; gap: var(--space-1); align-items: center; font-size: 12px; line-height: 16px; color: var(--danger); }
+.ca-input { box-sizing: border-box; width: 100%; height: var(--control-md); padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--bg-0); color: var(--ink); font: inherit; }
+.ca-input::placeholder { color: var(--ink-faint); }
+.ca-input:focus { border-color: var(--signal); }
+.ca-input.is-mono { font-family: var(--font-mono); font-size: 12px; }
+.ca-input[aria-invalid="true"] { border-color: var(--danger); }
+.ca-textarea { height: auto; min-height: 64px; padding: var(--space-2) var(--space-3); resize: vertical; line-height: 20px; }

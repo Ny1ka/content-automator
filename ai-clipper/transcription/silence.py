@@ -70,7 +70,7 @@ def detect_silences(
 ) -> list[Silence]:
     proc = subprocess.run(
         [
-            "ffmpeg", "-i", vod_path, "-af",
+            "ffmpeg", "-i", vod_path, "-vn", "-af",  # -vn: audio only (same result, no video decode)
             f"silencedetect=noise={noise_db}dB:d={min_duration}",
             "-f", "null", "-",
         ],

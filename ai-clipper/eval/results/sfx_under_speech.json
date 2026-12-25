@@ -1,0 +1,282 @@
+[
+ {
+  "effect": "pop",
+  "events": 3,
+  "db": 0.0,
+  "share": 1.0,
+  "method": "pairs"
+ },
+ {
+  "effect": "pop",
+  "events": 3,
+  "db": -6.0,
+  "share": 1.0,
+  "method": "pairs"
+ },
+ {
+  "effect": "pop",
+  "events": 3,
+  "db": -12.0,
+  "share": 1.0,
+  "method": "pairs"
+ },
+ {
+  "effect": "pop",
+  "events": 3,
+  "db": -18.0,
+  "share": 0.67,
+  "method": "pairs"
+ },
+ {
+  "effect": "pop",
+  "events": 3,
+  "db": null,
+  "share": 0.0,
+  "method": "pairs"
+ },
+ {
+  "effect": "pop",
+  "events": 5,
+  "db": 0.0,
+  "share": 0.8,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 5,
+  "db": -6.0,
+  "share": 0.8,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 5,
+  "db": -12.0,
+  "share": 0.6,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 5,
+  "db": -18.0,
+  "share": 0.2,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 5,
+  "db": null,
+  "share": 0.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 10,
+  "db": 0.0,
+  "share": 1.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 10,
+  "db": -6.0,
+  "share": 1.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 10,
+  "db": -12.0,
+  "share": 1.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 10,
+  "db": -18.0,
+  "share": 0.6,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 10,
+  "db": null,
+  "share": 0.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 20,
+  "db": 0.0,
+  "share": 0.95,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 20,
+  "db": -6.0,
+  "share": 0.9,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 20,
+  "db": -12.0,
+  "share": 0.65,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 20,
+  "db": -18.0,
+  "share": 0.4,
+  "method": "coherent"
+ },
+ {
+  "effect": "pop",
+  "events": 20,
+  "db": null,
+  "share": 0.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 3,
+  "db": 0.0,
+  "share": 1.0,
+  "method": "pairs"
+ },
+ {
+  "effect": "whoosh",
+  "events": 3,
+  "db": -6.0,
+  "share": 1.0,
+  "method": "pairs"
+ },
+ {
+  "effect": "whoosh",
+  "events": 3,
+  "db": -12.0,
+  "share": 1.0,
+  "method": "pairs"
+ },
+ {
+  "effect": "whoosh",
+  "events": 3,
+  "db": -18.0,
+  "share": 0.67,
+  "method": "pairs"
+ },
+ {
+  "effect": "whoosh",
+  "events": 3,
+  "db": null,
+  "share": 0.0,
+  "method": "pairs"
+ },
+ {
+  "effect": "whoosh",
+  "events": 5,
+  "db": 0.0,
+  "share": 0.8,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 5,
+  "db": -6.0,
+  "share": 0.8,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 5,
+  "db": -12.0,
+  "share": 0.8,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 5,
+  "db": -18.0,
+  "share": 0.2,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 5,
+  "db": null,
+  "share": 0.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 10,
+  "db": 0.0,
+  "share": 1.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 10,
+  "db": -6.0,
+  "share": 0.9,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 10,
+  "db": -12.0,
+  "share": 0.9,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 10,
+  "db": -18.0,
+  "share": 0.1,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 10,
+  "db": null,
+  "share": 0.0,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 20,
+  "db": 0.0,
+  "share": 0.95,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 20,
+  "db": -6.0,
+  "share": 0.9,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 20,
+  "db": -12.0,
+  "share": 0.6,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 20,
+  "db": -18.0,
+  "share": 0.35,
+  "method": "coherent"
+ },
+ {
+  "effect": "whoosh",
+  "events": 20,
+  "db": null,
+  "share": 0.0,
+  "method": "coherent"
+ }
+]

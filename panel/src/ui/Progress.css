@@ -1,0 +1,11 @@
+.ca-progress { display: flex; flex-direction: column; gap: 6px; }
+.ca-progress__row { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.ca-progress__detail { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ca-progress__track { position: relative; height: 4px; border-radius: var(--radius-full); background: var(--bg-4); overflow: hidden; }
+.ca-progress__fill { height: 100%; border-radius: inherit; background: var(--signal); transition: width var(--dur-base) var(--ease-standard); }
+.ca-progress__track.is-danger .ca-progress__fill { background: var(--danger); }
+.ca-progress__track.is-indeterminate .ca-progress__fill { width: 30%; animation: ca-indet 1.4s var(--ease-standard) infinite; }
+@keyframes ca-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) {
+  .ca-progress__track.is-indeterminate .ca-progress__fill { width: 100%; opacity: .35; transform: none; }
+}

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+build/
+src/styles/tokens.css
+test-results/
+playwright-report/

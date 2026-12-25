@@ -1,0 +1,14 @@
+.ca-banner { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--bg-3); color: var(--ink); }
+.ca-banner__icon { margin-top: 2px; color: var(--ink-muted); }
+.ca-banner--signal { background: var(--signal-soft); }
+.ca-banner--signal .ca-banner__icon { color: var(--signal); }
+.ca-banner--warn { background: var(--warn-soft); }
+.ca-banner--warn .ca-banner__icon { color: var(--warn); }
+.ca-banner--danger { background: var(--danger-soft); }
+.ca-banner--danger .ca-banner__icon { color: var(--danger); }
+.ca-banner__text { flex: 1; min-width: 0; }
+.ca-banner__title { font-weight: 600; }
+.ca-banner__body { color: var(--ink); font-size: 12px; line-height: 18px; }
+.ca-banner.is-compact { padding: 6px var(--space-2); font-size: 12px; line-height: 16px; }
+.ca-banner.is-compact .ca-banner__title { font-weight: 500; }
+.ca-banner__action { align-self: center; }

@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "slug": "shorts_9x16",
+  "name": "Vertical short",
+  "format": {"aspect": "9:16", "width": 1080, "height": 1920, "fps": 60, "layout": "facecam_top",
+             "facecam_share": 0.38, "min_len_s": 15, "max_len_s": 60},
+  "pacing": {"pause_mode": "tighten", "dead_air_gap": 2.5, "max_dead_air_s": 1.0},
+  "zoom": {"enabled": true, "triggers": ["loud_spike", "cue"], "scale": 1.2, "punch_scale": 1.3,
+           "in_s": 0.15, "out_s": 0.25, "hold_s": 1.6, "style": "smooth", "min_gap_s": 4.0, "max_per_min": 6},
+  "captions": {"enabled": true, "words_per_card": 3, "max_chars": 22,
+               "font": "/System/Library/Fonts/Supplemental/Arial Black.ttf", "size_px": 84,
+               "fill": "#FFFFFF", "emphasis_fill": "#FFD400", "stroke_px": 9, "stroke_color": "#000000",
+               "position_y": 0.7, "uppercase": true, "animation": "pop", "pause_break_s": 0.35},
+  "sfx": {"enabled": true, "on_zoom": "whoosh", "gain_db": -12, "min_gap_s": 3.0},
+  "color": {"saturation": 1.1, "lut": null},
+  "audio": {"loudness_lufs": -14, "true_peak_db": -1}
+}

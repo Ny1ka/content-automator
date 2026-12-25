@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "slug": "longform_16x9",
+  "name": "Long-form",
+  "format": {"aspect": "16:9", "width": 1920, "height": 1080, "fps": 60, "layout": "full",
+             "min_len_s": 120, "max_len_s": 10800},
+  "pacing": {"pause_mode": "tighten", "dead_air_gap": 2.5, "max_dead_air_s": 1.2},
+  "zoom": {"enabled": true, "triggers": ["loud_spike"], "scale": 1.12, "punch_scale": 1.2,
+           "in_s": 0.2, "out_s": 0.3, "hold_s": 1.4, "style": "smooth", "min_gap_s": 20.0, "max_per_min": 1.5},
+  "captions": {"enabled": false},
+  "sfx": {"enabled": false},
+  "color": {"saturation": 1.05, "lut": null},
+  "audio": {"loudness_lufs": -14, "true_peak_db": -1},
+  "structure": {"hook_first": false, "drop_activities": ["break", "setup"], "min_drop_s": 20},
+  "music": {"enabled": true, "gain_db": -24, "duck_db": -10, "fade_in_s": 2, "fade_out_s": 3, "beat_sync": false}
+}

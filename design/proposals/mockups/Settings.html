@@ -1,0 +1,129 @@
+<!doctype html>
+<!-- Static mockup for Nyika's review (M2.4 / CHECKPOINT 2a). Not product code. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Settings: mockup</title>
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="../../system/components/bundle.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var C = window.CA, h = React.createElement;
+
+function SheetHeader(title) {
+  // Proposed: PanelHeader gains onBack (and the icon set gains chevron-left). Mocked with a mirrored chevron.
+  return h('header', { className: 'ca-header' },
+    h('span', { className: 'mock-back' }, h(C.IconButton, { icon: 'chevron-right', label: 'Back to jobs' })),
+    h('span', { className: 'ca-header__name' }, title));
+}
+function Section(title, hint, children) {
+  return h('section', { className: 'mock-section' },
+    h('h2', { className: 'heading' }, title),
+    hint ? h('p', { className: 'caption ca-muted', style: { margin: 0 } }, hint) : null,
+    h('div', { className: 'ca-card mock-group' }, children));
+}
+function Setting(p) {
+  return h('div', { className: 'mock-setting' },
+    p.num ? h('span', { className: 'timecode mock-setting__num' }, p.num) : null,
+    h('div', { className: 'mock-setting__text' },
+      h('span', { className: 'body ca-truncate' }, p.label),
+      p.hint ? h('span', { className: 'caption ca-muted' }, p.hint) : null),
+    p.control);
+}
+var sep = function (k) { return h('div', { className: 'mock-rowsep', key: k }); };
+
+function Folder(id, label, path, hint) {
+  return h(C.Field, { id: id, label: label, hint: hint },
+    h('div', { className: 'ca-row', style: { flexWrap: 'nowrap' } },
+      h(C.TextField, { id: id, mono: true, readOnly: true, defaultValue: path, style: { flex: '1 1 auto', minWidth: 0 } }),
+      h(C.Button, { size: 'sm' }, 'Choose')));
+}
+
+function Settings(opts) {
+  return h('div', { className: 'ca-screen' }, SheetHeader('Settings'),
+    h('div', { className: 'ca-screen__body' },
+
+      Section('AI models', 'The editor tries these in order and moves down the list when one can\u2019t do a task. Everything here runs on this Mac.', [
+        h(Setting, { key: 1, num: '1', label: 'Rules', hint: 'Silence, loudness and layout rules', control: h(C.Badge, { tone: 'neutral' }, 'Always on') }),
+        sep('a'),
+        h(Setting, { key: 2, num: '2', label: 'Apple on-device model', hint: 'Available on this Mac',
+          control: h(C.Toggle, { defaultChecked: true }) }),
+        sep('b'),
+        h(Setting, { key: 3, num: '3', label: 'Qwen3.5 2B (local)', hint: 'Downloaded \u00b7 2.4 GB \u00b7 reads frames and screenshots',
+          control: h(C.Toggle, { defaultChecked: true }) }),
+        sep('c'),
+        h(Setting, { key: 4, num: '4', label: 'Cloud model', hint: 'Off \u00b7 set up under Cloud key',
+          control: h(C.Badge, { tone: 'neutral' }, 'Off') }),
+      ]),
+
+      Section('Resources', null, [
+        h(C.SegmentedControl, { key: 's', label: 'Resource mode', defaultValue: opts.mode,
+          options: [{ value: 'background', label: 'Background' }, { value: 'balanced', label: 'Balanced' }, { value: 'fast', label: 'Fast' }] }),
+        h('p', { key: 'h', className: 'caption ca-muted', style: { margin: 0 } },
+          opts.mode === 'background' ? 'Uses spare cores only. Jobs take longer and you won\u2019t notice them.'
+          : 'Uses about half the Mac\u2019s cores and memory. The default.'),
+        sep('a'),
+        h(Setting, { key: 'p', label: 'Pause while I\u2019m live', hint: 'Pauses jobs while OBS is streaming or recording',
+          control: h(C.Toggle, { defaultChecked: true }) }),
+      ]),
+
+      Section('Folders', null, [
+        Folder('f-vods', 'VODs', '~/Movies', 'Where OBS saves your recordings'),
+        Folder('f-lib', 'Media library', '~/Movies/Content Automator/Library'),
+        Folder('f-out', 'Renders', '~/Movies/Content Automator/Renders'),
+      ]),
+
+      Section('Twitch', 'Reads chat replays, markers and viewer clips from your own channel. Read-only.', [
+        h(Setting, { key: 't', label: opts.twitch ? 'Connected' : 'Not connected', hint: opts.twitch ? 'Chat replay and clips for your VODs' : 'Clip detection works without it, with fewer signals',
+          control: opts.twitch ? h(C.Button, { size: 'sm', variant: 'ghost' }, 'Disconnect') : h(C.Button, { size: 'sm' }, 'Connect Twitch') }),
+      ]),
+
+      Section('Media sources', 'Off until you turn one on. Each file keeps its source and license with it.', [
+        h(Setting, { key: 1, label: 'Wikimedia Commons', hint: 'Places and landmarks. Licenses vary per file; credits are saved.', control: h(C.Toggle, { defaultChecked: opts.wiki }) }),
+        sep('a'),
+        h(Setting, { key: 2, label: 'Pexels', hint: 'Stock video and photos under the Pexels license. Needs your free API key.', control: h(C.Toggle, {}) }),
+        sep('b'),
+        h(Setting, { key: 3, label: 'Freesound', hint: 'Sound effects. Licenses vary; non-commercial sounds are skipped.', control: h(C.Toggle, {}) }),
+      ]),
+
+      Section('Cloud key', null, [
+        h(C.Banner, { key: 'b', tone: 'neutral', icon: 'info', compact: true }, 'Never required. Everything works on this Mac without a key.'),
+        h(Setting, { key: 't', label: 'Use a cloud model', hint: 'Only for tasks the on-device models can\u2019t do. Off by default.',
+          control: h(C.Toggle, { defaultChecked: opts.cloud }) }),
+        opts.cloud ? h(C.Field, { key: 'k', id: 'key', label: 'API key', hint: 'Stored in your macOS Keychain' },
+          h(C.TextField, { id: 'key', mono: true, type: 'password', defaultValue: 'sk-xxxxxxxxxxxxxxxx' })) : null,
+      ]),
+
+      Section('Storage', null, [
+        h(Setting, { key: 1, label: 'VOD indexes', hint: 'Transcripts, audio and shot data', control: h('span', { className: 'timecode' }, '665 MB') }),
+        h(Setting, { key: 2, label: 'Proxies and frames', control: h('span', { className: 'timecode' }, '431 MB') }),
+        h(Setting, { key: 3, label: 'AI answers', control: h('span', { className: 'timecode' }, '12 KB') }),
+        sep('a'),
+        h('div', { key: 'c', className: 'ca-row' },
+          h('span', { className: 'caption ca-muted', style: { flex: '1 1 auto' } }, 'Clearing doesn\u2019t touch your VODs, renders or Resolve projects. Indexes rebuild when needed.'),
+          h(C.Button, { size: 'sm', icon: 'trash' }, 'Clear 1.1 GB')),
+      ])));
+}
+
+function Frame(note, el, wide) {
+  return h('div', { className: 'mock-frame' + (wide ? ' is-wide' : '') }, h('p', { className: 'caption ca-muted mock-note' }, note), el);
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  h('div', { className: 'mock-page' },
+    h('div', { className: 'mock-intro' },
+      h('h1', { className: 'title', style: { margin: 0 } }, 'Settings'),
+      h('p', { className: 'body ca-muted' }, 'Opened from the sliders button in the panel header. A full-height sheet that replaces the tabs; Back returns to the tab you were on. Changes apply at once; there is no Save button.')),
+    h('div', { className: 'mock-strip' },
+      Frame('360 px, defaults on a fresh install', Settings({ mode: 'balanced', twitch: false, wiki: false, cloud: false })),
+      Frame('360 px, Twitch connected, Commons and a cloud key on', Settings({ mode: 'background', twitch: true, wiki: true, cloud: true })),
+      Frame('560 px', Settings({ mode: 'balanced', twitch: false, wiki: false, cloud: false }), true))));
+</script>
+</body>
+</html>
