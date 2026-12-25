@@ -17,6 +17,8 @@
   - **Themes:** it follows the Mac's light or dark appearance.
   - **Native shell:** a Tauri menu-bar app, `Content Automator.app` (4.8 MB, ADR 0036). Build it with
     `pnpm exec tauri build` in `panel/`. Its icon shows idle, working or paused.
+  - **Open at login:** a checkbox in the icon's right-click menu.
+  - **Installer:** the .pkg puts the app in `/Applications`, turns on Open at login and opens it.
 - An "I'm streaming" pause that works without OBS (`paused_by_hand`). The engine status says why it's
   paused.
 - OpenTimelineIO export for free Resolve and Premiere (M7.3, ADR 0037):

@@ -1,7 +1,7 @@
 """Build the macOS installer (M7.1, ADR 0035): one .pkg with everything the engine needs, offline.
 
     uv run python -m installer.build [--out dist] [--sign-app "Developer ID Application: …"]
-        [--sign-installer "Developer ID Installer: …"] [--notary-profile NAME] [--no-panel]
+        [--sign-installer "Developer ID Installer: …"] [--notary-profile NAME] [--no-panel] [--no-menubar]
 
 What goes in (install location /):
 - `/Library/Application Support/Content Automator/runtime/python`: a standalone CPython 3.13 (uv's
@@ -10,9 +10,11 @@ What goes in (install location /):
 - `…/Content Automator/engine`: the engine's tracked source, minus tests, eval and spikes.
 - `…/Content Automator/bin/content-automator`: the CLI. `/usr/local/bin/content-automator` links to it.
 - The Resolve panel plugin, in Resolve's Workflow Integration Plugins folder.
+- The menu-bar app (M7.2, ADR 0036), `/Applications/Content Automator.app`, built with `tauri build`.
 
-The postinstall installs the login agent for the logged-in user (engine/agent.py). The panel's first run
-does the model downloads, as it does now.
+The postinstall, for the logged-in user: installs the engine's login agent (engine/agent.py), turns on the
+menu-bar app's "Open at login" (`--login-item on`, panel/src-tauri/src/login.rs) and opens it. The panel's
+first run does the model downloads, as it does now.
 
 Signing and notarization run only when given an identity and a notarytool keychain profile. Without them
 the .pkg is unsigned: fine on this Mac, refused by Gatekeeper elsewhere (ADR 0035).
@@ -34,6 +36,8 @@ ENGINE_DIR = Path(__file__).resolve().parent.parent
 REPO = ENGINE_DIR.parent
 APP_SUPPORT = Path("Library/Application Support/Content Automator")
 PLUGIN_DEST = Path("Library/Application Support/Blackmagic Design/DaVinci Resolve/Workflow Integration Plugins")
+MENUBAR_APP = "Content Automator.app"
+MENUBAR_BIN = "content-automator-menubar"  # panel/src-tauri/Cargo.toml's package name
 PKG_ID = "com.contentautomator.pkg"
 PYTHON = "3.13"
 # Not shipped: they're for development, and some hold large or private files.
@@ -69,6 +73,7 @@ exec "{root}/runtime/python/bin/python3" -m engine "$@"
 
 def postinstall() -> str:
     root = f"/{APP_SUPPORT}"
+    app = f"/Applications/{MENUBAR_APP}"
     return f"""#!/bin/sh
 # Runs as root once the payload is in place: link the CLI and start the engine for the logged-in user.
 mkdir -p /usr/local/bin
@@ -77,6 +82,10 @@ USER_NAME=$(stat -f%Su /dev/console)
 if [ -n "$USER_NAME" ] && [ "$USER_NAME" != "root" ]; then
   USER_ID=$(id -u "$USER_NAME")
   launchctl asuser "$USER_ID" sudo -u "$USER_NAME" "{root}/bin/content-automator" agent install || true
+  if [ -x "{app}/Contents/MacOS/{MENUBAR_BIN}" ]; then
+    launchctl asuser "$USER_ID" sudo -u "$USER_NAME" "{app}/Contents/MacOS/{MENUBAR_BIN}" --login-item on || true
+    launchctl asuser "$USER_ID" sudo -u "$USER_NAME" open "{app}" || true
+  fi
 fi
 exit 0
 """
@@ -126,7 +135,16 @@ def stage_runtime(dest: Path) -> None:
         shutil.rmtree(p, ignore_errors=True)
 
 
-def stage(root: Path, *, panel: bool = True) -> None:
+def stage_menubar(root: Path) -> None:
+    """The Tauri app, built from panel/ (needs Rust: `. ~/.cargo/env`)."""
+    if shutil.which("cargo") is None:
+        raise SystemExit("the menu-bar app needs Rust (cargo isn't on PATH); or pass --no-menubar")
+    _run(["pnpm", "exec", "tauri", "build"], cwd=REPO / "panel")
+    built = REPO / "panel" / "src-tauri" / "target" / "release" / "bundle" / "macos" / MENUBAR_APP
+    shutil.copytree(built, root / "Applications" / MENUBAR_APP, symlinks=True)
+
+
+def stage(root: Path, *, panel: bool = True, menubar: bool = True) -> None:
     """Lay out the payload under `root` (the future /)."""
     app = root / APP_SUPPORT
     tracked = subprocess.run(
@@ -160,6 +178,8 @@ def stage(root: Path, *, panel: bool = True) -> None:
         _run(["pnpm", "package"], cwd=REPO / "panel")
         shutil.copytree(REPO / "panel" / "build" / "com.contentautomator.panel",
                         root / PLUGIN_DEST / "com.contentautomator.panel")  # fmt: skip
+    if menubar:
+        stage_menubar(root)
 
 
 def _sign_binaries(root: Path, identity: str) -> None:
@@ -171,15 +191,18 @@ def _sign_binaries(root: Path, identity: str) -> None:
             magic = fh.read(4)
         if magic in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"):
             _run(["codesign", "--force", "--timestamp", "--options", "runtime", "--sign", identity, str(p)])
+    # Then each app bundle as a whole (its executable was signed above; the bundle seals its resources).
+    for app in sorted(root.glob("Applications/*.app")):
+        _run(["codesign", "--force", "--timestamp", "--options", "runtime", "--sign", identity, str(app)])
 
 
-def build(out_dir: Path, *, panel: bool = True, sign_app: str | None = None, sign_installer: str | None = None,
-          notary_profile: str | None = None) -> Path:  # fmt: skip
+def build(out_dir: Path, *, panel: bool = True, menubar: bool = True, sign_app: str | None = None,
+          sign_installer: str | None = None, notary_profile: str | None = None) -> Path:  # fmt: skip
     out_dir.mkdir(parents=True, exist_ok=True)
     pkg = out_dir / f"ContentAutomator-{version()}.pkg"
     with tempfile.TemporaryDirectory() as tmp:
         root, scripts = Path(tmp) / "root", Path(tmp) / "scripts"
-        stage(root, panel=panel)
+        stage(root, panel=panel, menubar=menubar)
         scripts.mkdir()
         (scripts / "postinstall").write_text(postinstall())
         (scripts / "postinstall").chmod(0o755)
@@ -207,11 +230,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="installer.build", description=__doc__.split("\n\n")[0] if __doc__ else None)
     ap.add_argument("--out", type=Path, default=REPO / "dist")
     ap.add_argument("--no-panel", action="store_true")
+    ap.add_argument("--no-menubar", action="store_true", help="leave out the menu-bar app (no Rust needed)")
     ap.add_argument("--sign-app", help="Developer ID Application identity for the binaries")
     ap.add_argument("--sign-installer", help="Developer ID Installer identity for the .pkg")
     ap.add_argument("--notary-profile", help="notarytool keychain profile (xcrun notarytool store-credentials)")
     a = ap.parse_args(argv)
-    build(a.out, panel=not a.no_panel, sign_app=a.sign_app, sign_installer=a.sign_installer,
+    build(a.out, panel=not a.no_panel, menubar=not a.no_menubar, sign_app=a.sign_app, sign_installer=a.sign_installer,
           notary_profile=a.notary_profile)  # fmt: skip
     return 0
 

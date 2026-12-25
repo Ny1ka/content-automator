@@ -182,7 +182,8 @@ where it came from and what Claude already verified, so the human test is the la
   /Library. Afterwards:
   - **CLI:** `content-automator agent status` should show it loaded with a pid.
   - **Panel:** restart Resolve. The panel should connect without you starting anything in Terminal.
-  - **After a restart:** log out and back in. The engine should be running again.
+  - **Menu-bar app:** it should open by itself after the install, from `/Applications`.
+  - **After a restart:** log out and back in. The engine and the menu-bar icon should both be back.
 - [ ] First run on the installed copy: download the speech model and Qwen from the Models step. Then index
   a VOD: it shouldn't stop to download anything.
 - [ ] OTIO export (M7.3). Run `uv run python -m engine export otio --job <job> --deliverable <d>`, then
@@ -199,6 +200,8 @@ where it came from and what Claude already verified, so the human test is the la
     play it.
   - **I'm streaming:** turn it on. The icon should change to pause bars.
   - **Window and Quit:** Open the full window, close it (the icon stays), then Quit.
+  - **Open at login:** right-click the icon and tick it. Log out and in: the icon should come back. Untick it,
+    and it shouldn't come back the next time.
 - [ ] Windows (M7.4, ADR 0038): only a spike so far, so there's nothing to install. If you have a Windows PC
   with Resolve Studio, note its GPU (NVIDIA, Intel or AMD). That decides the video encoder the port
   targets first.

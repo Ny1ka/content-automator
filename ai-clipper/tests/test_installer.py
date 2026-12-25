@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from installer.build import APP_SUPPORT, ENGINE_DIR, engine_files, launcher, postinstall
+from installer.build import APP_SUPPORT, ENGINE_DIR, MENUBAR_APP, MENUBAR_BIN, engine_files, launcher, postinstall
 
 
 def test_payload_ships_the_engine_but_not_tests_eval_or_media() -> None:
@@ -26,6 +26,16 @@ def test_launcher_and_postinstall_use_the_bundled_python_and_the_console_user() 
     post = postinstall()
     assert "stat -f%Su /dev/console" in post and "agent install" in post
     assert 'launchctl asuser "$USER_ID"' in post and post.rstrip().endswith("exit 0")  # never fails the install
+
+
+def test_postinstall_turns_on_the_menu_bar_app_at_login_and_opens_it() -> None:
+    post = postinstall()
+    exe = f"/Applications/{MENUBAR_APP}/Contents/MacOS/{MENUBAR_BIN}"
+    assert f'"{exe}" --login-item on || true' in post
+    assert f'open "/Applications/{MENUBAR_APP}" || true' in post
+    assert post.index("agent install") < post.index("--login-item on")  # the engine first
+    cargo = (ENGINE_DIR.parent / "panel" / "src-tauri" / "Cargo.toml").read_text()
+    assert f'name = "{MENUBAR_BIN}"' in cargo
 
 
 def test_an_installed_copy_finds_its_bundled_uv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

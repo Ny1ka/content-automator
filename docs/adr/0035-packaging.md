@@ -33,9 +33,10 @@ have worked the same SQLite queue.
 | `…/engine` | The engine's source (tracked and untracked-but-not-ignored files), minus tests, eval, spikes and bench. |
 | `…/bin/content-automator`, `…/bin/uv` | The CLI launcher, and uv for the Qwen download's environment. |
 | Resolve's Workflow Integration Plugins folder | The panel plugin. |
+| `/Applications/Content Automator.app` | The menu-bar app (ADR 0036), built with `tauri build`. Leave it out with `--no-menubar`, which needs no Rust. Added 2026-12-24; the .pkg is now 157 MB. |
 
 - The postinstall links `/usr/local/bin/content-automator` and installs the login agent as the console
-  user. It always exits 0, so a failed agent step never fails the install.
+  user. Then it turns on the menu-bar app's "Open at login" and opens the app. It always exits 0, so a failed agent step never fails the install.
 - Bundles are pinned non-relocatable (`BundleIsRelocatable: false`), so Installer never "follows" a moved
   copy.
 - Rejected alternatives:
@@ -81,5 +82,6 @@ $99 a year and belongs to Nyika.
 - **Signing and notarization:** no identity on this Mac.
 - **Uninstalling:** there's no uninstaller yet. To remove it by hand:
   1. Run `content-automator agent uninstall`.
-  2. Delete `/Library/Application Support/Content Automator`, the panel plugin folder and
-     `/usr/local/bin/content-automator`.
+  2. Delete `/Library/Application Support/Content Automator`, the panel plugin folder,
+     `/usr/local/bin/content-automator`, `/Applications/Content Automator.app` and
+     `~/Library/LaunchAgents/com.contentautomator.menubar.plist`.
