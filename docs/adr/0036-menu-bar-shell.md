@@ -70,8 +70,13 @@ tools, macOS only. Windows would then need its own shell later.
   - Quit exits.
 
   On this Mac the menu bar is full, so the notch half-covers the new icon. ⌘-drag it to the right.
+- **Open at login (2026-12-24):** a checkbox in the right-click menu (`src/login.rs`). It writes or removes
+  `~/Library/LaunchAgents/com.contentautomator.menubar.plist`, which runs `open -a <the .app>` once at
+  login and never keeps it alive, so a quit app stays quit. It's the same mechanism as the engine's own
+  agent, and needs no new dependency. Checked with synthetic clicks against a scratch home folder: the
+  tick writes the file, the untick removes it.
+- **In the installer:** `installer/build.py` builds the app and puts it in `/Applications`. The postinstall
+  runs `content-automator-menubar --login-item on` as the logged-in user, then opens the app.
 - **Not done yet:**
-  - start at login (the engine already starts at login on its own);
-  - putting the .app in the installer;
   - signing (needs a Developer ID);
   - a Windows build.

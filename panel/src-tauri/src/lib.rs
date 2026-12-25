@@ -3,13 +3,14 @@
 //! work; this shell only gives the page the host functions in `host.rs`.
 
 pub mod host;
+pub mod login;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
@@ -84,6 +85,18 @@ fn show_main(app: &AppHandle, tab: Option<&str>) -> tauri::Result<()> {
     .min_inner_size(360.0, 480.0)
     .build()?;
     win.set_focus()
+}
+
+/// The menu ticks the item itself; write or remove the agent to match, and untick it again if that failed.
+fn toggle_login(item: &CheckMenuItem<tauri::Wry>) {
+    let on = item.is_checked().unwrap_or(false);
+    let done = match (login::home(), std::env::current_exe()) {
+        (Some(home), Ok(exe)) => login::set(&home, &exe, on).is_ok(),
+        _ => false,
+    };
+    if !done {
+        let _ = item.set_checked(!on);
+    }
 }
 
 // ------------------------------------------------------------------ commands (panel/src/api/tauriHost.ts)
@@ -222,17 +235,28 @@ pub fn run() {
             let open = MenuItem::with_id(app, "open", "Open the full window", true, None::<&str>)?;
             let quit =
                 MenuItem::with_id(app, "quit", "Quit Content Automator", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit])?;
+            // Open at login (macOS): on when the installer set it up, off for a dev build until ticked.
+            let at_login = CheckMenuItem::with_id(
+                app,
+                "login",
+                "Open at login",
+                cfg!(target_os = "macos"),
+                login::home().is_some_and(|h| login::enabled(&h)),
+                None::<&str>,
+            )?;
+            let menu = Menu::with_items(app, &[&open, &at_login, &quit])?;
+            let login_item = at_login.clone();
             TrayIconBuilder::with_id(TRAY)
                 .icon_templated(tray_png("idle"))
                 .tooltip("Content Automator")
                 .menu(&menu)
                 .show_menu_on_left_click(false) // left click: the popover; right click: this menu
-                .on_menu_event(|app, e| match e.id.as_ref() {
+                .on_menu_event(move |app, e| match e.id.as_ref() {
                     "open" => {
                         let _ = show_main(app, None);
                     }
                     "quit" => app.exit(0),
+                    "login" => toggle_login(&login_item),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
