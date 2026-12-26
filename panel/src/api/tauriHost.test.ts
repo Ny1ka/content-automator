@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inTauri, installTauriHost, tauriHost } from './tauriHost';
+import { inTauri, installTauriHost, tauriHost, toFileDrop, type DragDropPayload } from './tauriHost';
 import { windowTab } from '../app/App';
 import { host } from './host';
 
@@ -52,8 +52,25 @@ describe('menu-bar app host', () => {
   it('opens the full window on a real tab only', () => {
     expect(windowTab('#/window/clips')).toBe('clips');
     expect(windowTab('#/window/polish')).toBe('polish');
+    expect(windowTab('#/window/edit')).toBe('edit');
     expect(windowTab('#/window/nope')).toBeNull();
     expect(windowTab('#/window')).toBeNull();
     expect(windowTab('#/menubar')).toBeNull();
+  });
+
+  it('turns Tauri window drops into CSS-pixel drops for the drop zones', async () => {
+    expect(toFileDrop({ type: 'drop', paths: ['/m/a.mp4'], position: { x: 200, y: 100 } }, 2)).toEqual({ type: 'drop', paths: ['/m/a.mp4'], x: 100, y: 50 });
+    expect(toFileDrop({ type: 'enter', paths: ['/m/a.mp4'], position: { x: 2, y: 2 } }, 1).type).toBe('over');
+    expect(toFileDrop({ type: 'leave' }, 1)).toEqual({ type: 'leave', paths: [], x: 0, y: 0 });
+    let handler: ((e: { payload: DragDropPayload }) => void) | undefined;
+    const unlisten = vi.fn();
+    const h = tauriHost((async () => undefined) as never, async (f) => ((handler = f), unlisten));
+    const got: string[] = [];
+    const off = h.onFileDrop!((e) => got.push(`${e.type}:${e.paths.join(',')}`));
+    await Promise.resolve();
+    handler!({ payload: { type: 'drop', paths: ['/m/b.mp4'], position: { x: 0, y: 0 } } });
+    expect(got).toEqual(['drop:/m/b.mp4']);
+    off();
+    expect(unlisten).toHaveBeenCalled();
   });
 });
