@@ -7,6 +7,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 import common.env  # noqa: F401 - loads .env before any os.environ lookups below
+from common.cache_dir import cache_dir as _cache_dir
 from common.progress import ProgressReporter
 
 from . import cache as analysis_cache
@@ -28,7 +29,7 @@ from .schemas import (
 from .transcript_format import format_transcript
 
 PROMPT_DIR = Path(__file__).resolve().parent.parent / "config" / "prompts"
-FAILURE_LOG_DIR = Path(__file__).resolve().parent.parent / "eval" / "cache" / "analysis_failures"
+FAILURE_LOG_DIR = _cache_dir("analysis_failures")
 
 MAX_RETRIES = 2
 
