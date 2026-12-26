@@ -42,3 +42,29 @@ body { margin: 0; background: var(--bg-0); color: var(--ink); font-family: var(-
 .mock-report .mock-shot { flex: 0 0 auto; width: calc(3 * var(--space-8)); }
 /* Menu bar (M7.2): a themed frame sets its own ink, not the page's */
 .mock-frame > [data-theme] { color: var(--ink); background: var(--bg-1); }
+/* New edit */
+.mock-edit { display: flex; flex-direction: column; gap: var(--space-5); }
+.mock-edit__step { display: flex; flex-direction: column; gap: var(--space-2); }
+.mock-edit__step p { margin: 0; }
+.mock-edit__head { display: flex; align-items: center; gap: var(--space-2); }
+.mock-edit__head h2 { margin: 0; }
+.mock-edit__num { width: var(--space-5); height: var(--space-5); border-radius: var(--radius-full); display: inline-flex;
+  align-items: center; justify-content: center; background: var(--bg-3); color: var(--ink-muted); flex: none; }
+.mock-drop { border: 1px dashed var(--line-strong); border-radius: var(--radius-md); padding: var(--space-4) var(--space-3);
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; color: var(--ink-muted); }
+.mock-drop .body { color: var(--ink); }
+.mock-drop .ca-input { width: 100%; }
+.mock-styles { display: flex; flex-direction: column; gap: var(--space-2); }
+.mock-file { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-2) var(--space-3);
+  background: var(--bg-2); border-radius: var(--radius-md); color: var(--ink-muted); }
+.mock-file__text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.mock-file__name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mock-understood { display: flex; flex-direction: column; gap: var(--space-1); }
+.mock-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.mock-center { text-align: center; }
+.mock-more summary { cursor: pointer; color: var(--ink-muted); }
+.mock-more p { margin: var(--space-1) 0 0; }
+.mock-result { display: flex; gap: var(--space-3); }
+.mock-result__thumb { width: calc(3 * var(--space-6)); flex: none; }
+.mock-result__text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.mock-alts { display: flex; gap: var(--space-2); flex-wrap: wrap; }
