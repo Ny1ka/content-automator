@@ -1,0 +1,602 @@
+"""New edit (design/proposals/NewEdit.md): a style, footage and a sentence of guidance → one finished edit.
+
+`understand(guidance)` reads the sentence with no AI: format, length, how many, which part, and style
+changes (the polish grammar, ADR 0032). It's instant, so the panel shows it back as chips while you
+type. The `edit` job chains what already exists:
+1. learn the style, if new references were given;
+2. index the footage;
+3. find the part;
+4. build;
+5. apply the style changes through polish;
+6. render and check.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+log = logging.getLogger("engine.edit")
+
+MAX_GUIDANCE = 500
+MAX_EDITS = 5
+# Source seconds per output second: pass 1 trims pauses, so a 60 s short needs a bit more than 60 s of
+# stream. Starting value, not fitted (the m45 builds trimmed 8–22%).
+TRIM_ALLOWANCE = 1.15
+SHORT_DEFAULT_S = (15.0, 60.0)  # a clip query without a length: at least / at most
+
+_NUMBERS = {"one": 1, "a": 1, "an": 1, "two": 2, "three": 3, "four": 4, "five": 5, "a couple of": 2, "a few": 3}
+_NUM = r"(\d+(?:\.\d+)?|one|two|three|four|five|a couple of|a few|an?|half an?|half a)"
+
+FORMATS: list[tuple[str, str]] = [
+    ("square", r"\b(square|1 ?: ?1|1x1|instagram post)\b"),
+    ("long", r"\b(long[- ]?form|long video|full video|youtube video|yt video|16 ?: ?9|horizontal|landscape)\b"),
+    ("short", r"\b(shorts?|tik ?toks?|reels?|vertical|9 ?: ?16|clips?)\b"),
+]
+FORMAT_PRESET = {"short": "shorts_9x16", "long": "longform_16x9", "square": "shorts_1x1"}
+FORMAT_LABEL = {"short": "Short · 9:16", "long": "Long-form · 16:9", "square": "Square · 1:1"}
+ASPECT_FORMAT = {"9:16": "short", "4:5": "short", "16:9": "long", "1:1": "square"}
+
+_WHICH = [
+    r"\b(?:of|from|for|on)?\s*the (?:part|bit|section|moment|time|clip|stretch) "
+    r"(?:where|when|that|about|with|of)\s+(?P<q>.+)",
+    r"\b(?:where|when|whenever)\s+(?P<q>.+)",
+    r"\babout\s+(?P<q>.+)",
+    r"\b(?:of|from) the (?P<q>.+?) (?:part|bit|section|segment)\b",
+]
+_STYLE_WORDS = re.compile(
+    r"\b(captions?|subtitles?|subs|text|font|zooms?|punch[- ]?ins?|music|song|bgm|sfx|sound ?effects?|sounds?|"
+    r"memes?|images?|pictures?|photos?|inserts?|gifs?|stickers?|b-?roll|black and white|b ?& ?w|bw|saturat\w*|"
+    r"colou?rs?|voice|audio|pauses?|silences?|dead air)\b"
+)
+_FILLER = re.compile(
+    r"\b(make|give|create|cut|edit|turn|do|build|i want|i'?d like|please|can you|could you|me|us|it|this|that|"
+    r"video|edit|one|an?|the|of|from|into|with|and|then|my|best|funniest|good|great|nice|quick|fast|"
+    r"moments?|parts?|clips?|bits?|highlights?)\b"
+)
+
+
+@dataclass
+class Chip:
+    kind: str  # the panel's Chip kinds: clip, range, caption, zoom, media, sfx, music
+    icon: str
+    label: str
+
+
+@dataclass
+class Understanding:
+    format: str | None = None  # short | long | square
+    length_s: float | None = None
+    count: int = 1
+    which: str | None = None  # words to find the part by
+    style: list[str] = field(default_factory=lambda: list[str]())  # clauses for polish ("captions bigger")
+    unread: list[str] = field(default_factory=lambda: list[str]())  # clauses nothing understood
+    notes: list[str] = field(default_factory=lambda: list[str]())  # plain-language caveats for the panel
+    chips: list[Chip] = field(default_factory=lambda: list[Chip]())
+
+    def to_json(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _num(word: str) -> float:
+    w = word.strip()
+    if w.startswith("half"):
+        return 0.5
+    return float(_NUMBERS[w]) if w in _NUMBERS else float(w)
+
+
+def _clauses(text: str) -> list[str]:
+    parts = re.split(
+        r"[.;!?]+|,|\band (?:also|then)\b|\bbut\b|\band\b(?= (?:no|make|use|keep|add|put|more|less|big|small))", text
+    )
+    return [p.strip(" ,") for p in parts if p and p.strip(" ,")]
+
+
+def _length(t: str) -> tuple[float | None, str]:
+    """(seconds, the text without it). "60-second", "under a minute", "about 10 minutes", "1:30"."""
+    if m := re.search(
+        r"\b(?:under|less than|no (?:longer|more) than|max(?:imum)?|at most) "
+        + _NUM
+        + r"[- ]?(minutes?|mins?|seconds?|secs?|s)\b",
+        t,
+    ):
+        unit = 60.0 if m.group(2).startswith("m") else 1.0
+        return _num(m.group(1)) * unit, t.replace(m.group(0), " ")
+    if m := re.search(r"\b" + _NUM + r"[- ]?(minutes?|mins?|seconds?|secs?|s)(?:[- ]long)?\b", t):
+        unit = 60.0 if m.group(2).startswith("m") else 1.0
+        return _num(m.group(1)) * unit, t.replace(m.group(0), " ")
+    if m := re.search(r"\b(\d{1,2}):([0-5]\d)\b", t):
+        return int(m.group(1)) * 60.0 + int(m.group(2)), t.replace(m.group(0), " ")
+    return None, t
+
+
+def _count(t: str) -> tuple[int | None, str]:
+    m = re.search(
+        r"\b"
+        + _NUM
+        + r" (?:(?:best|funniest|top|different|separate|good) )?(shorts|clips|videos|moments|edits|reels|tiktoks)\b",
+        t,
+    )
+    if m and not m.group(1).startswith("half"):
+        n = int(_num(m.group(1)))
+        if n > 1:
+            return min(MAX_EDITS, n), t.replace(m.group(0), " " + m.group(2) + " ")
+    return None, t
+
+
+_ADJ = [
+    (r"\b(big|large|huge|giant)( \w+)? (captions?|subtitles?|subs|text|font|zooms?)\b", r"\3 bigger"),
+    (r"\b(small|tiny|little)( \w+)? (captions?|subtitles?|subs|text|font|zooms?)\b", r"\3 smaller"),
+    (r"\b(captions?|subtitles?|subs|text|font) (big|large|huge)\b", r"\1 bigger"),
+    (r"\b(lots of|plenty of|loads of|tons of) (zooms?|memes?|sound effects?|sfx)\b", r"more \2"),
+    (r"\b(fewer|few) (zooms?|memes?|sound effects?|sfx)\b", r"less \2"),
+]
+
+
+def _plain(c: str) -> str:
+    """Guidance says "big captions"; the polish grammar knows "captions bigger"."""
+    for pat, rep in _ADJ:
+        c = re.sub(pat, rep, c)
+    return c
+
+
+def _style_clause(c: str) -> bool:
+    """A clause the polish grammar reads as a change to captions, zooms, music, sfx, media or colour."""
+    from polish.grammar import parse
+
+    if not _STYLE_WORDS.search(c):
+        return False
+    intents = parse(c)
+    return bool(intents) and all(i.target != "footage" or i.action == "cut_pauses" for i in intents)
+
+
+def _style_chip(c: str) -> Chip:
+    t = c.lower()
+    for kind, icon, pat in (
+        ("caption", "type", r"captions?|subtitles?|subs|text|font"),
+        ("zoom", "zoom", r"zoom|punch"),
+        ("music", "music", r"music|song|bgm"),
+        ("sfx", "sfx", r"sfx|sound"),
+        ("media", "image", r"meme|image|picture|photo|insert|gif|sticker|b-?roll"),
+    ):
+        if re.search(pat, t):
+            return Chip(kind, icon, _sentence(c))
+    return Chip("clip", "layers", _sentence(c))
+
+
+def _sentence(c: str) -> str:
+    c = re.sub(r"\s+", " ", c).strip()
+    return (c[:1].upper() + c[1:])[:48] if c else c
+
+
+def _which(t: str) -> tuple[str | None, str | None, str]:
+    """(search words, chip label, the text without it)."""
+    for i, pat in enumerate(_WHICH):
+        if m := re.search(pat, t):
+            q = m.group("q").split("|")[0]
+            q = re.split(r"\b(?:in|as|for) (?:a |an )?(?:short|reel|tiktok|video|clip)\b", q)[0].strip(" ,.")
+            if not re.findall(r"[a-z']{3,}", q):
+                continue
+            said = re.sub(r"\bi\b", "I", q)
+            if i == 3:
+                label = f"The {said} part"
+            elif i == 2:
+                label = f"About {said}"
+            else:
+                kw = re.search(r"\b(where|when|whenever|that|about|with|of)\b", m.group(0))
+                word = kw.group(1) if kw and kw.group(1) in ("where", "when", "whenever") else "where"
+                label = f"{word.capitalize()} {said}"
+            return q, label[:48], t.replace(m.group(0).split("|")[0], " ")
+    return None, None, t
+
+
+def understand(guidance: str, *, style_aspect: str | None = None) -> Understanding:
+    """What the sentence asks for. `style_aspect`: the chosen style's, for the format chip."""
+    text = re.sub(r"\s+", " ", (guidance or "").strip())[:MAX_GUIDANCE]
+    u = Understanding()
+    lowered = text.lower().replace("’", "'")
+    rest: list[str] = []
+    for clause in _clauses(lowered):
+        if _style_clause(_plain(clause)):
+            u.style.append(_plain(clause))
+            continue
+        rest.append(clause)
+    body = " | ".join(rest)
+    u.length_s, body = _length(body)
+    n, body = _count(body)
+    u.count = n or 1
+    for fmt, pat in FORMATS:
+        if re.search(pat, body):
+            u.format = fmt
+            break
+    u.which, which_label, body = _which(body)
+    if u.which is None:  # what's left after the known words: a description, if it has some substance
+        for _fmt, pat in FORMATS:
+            body = re.sub(pat, " ", body)
+        left = re.sub(r"[^a-z' ]", " ", _FILLER.sub(" ", body))
+        which_label = None
+        words = [w for w in left.split() if len(w) > 2]
+        styleish = [w for w in words if _STYLE_WORDS.search(w) or w in ("lots", "more", "less", "fewer", "plenty")]
+        if len(words) >= 2 and len(styleish) * 2 < len(words):
+            u.which = " ".join(words)
+            which_label = _sentence(re.sub(r"\bi\b", "I", u.which))
+        elif words:
+            u.unread.append(" ".join(words))
+    style_fmt = ASPECT_FORMAT.get(style_aspect or "", None)
+    fmt = style_fmt or u.format
+    if u.format and style_fmt and u.format != style_fmt:
+        u.notes.append(
+            f"This style makes {FORMAT_LABEL[style_fmt].split(' · ')[1]} edits. For "
+            f"{FORMAT_LABEL[u.format].split(' · ')[0].lower()}, pick or learn a style in that shape."
+        )
+    if fmt:
+        u.chips.append(Chip("clip", "film", FORMAT_LABEL[fmt]))
+    if u.count > 1:
+        u.chips.append(Chip("clip", "layers", f"{u.count} edits"))
+    if u.length_s:
+        u.chips.append(Chip("range", "clock", _dur(u.length_s)))
+    if u.which:
+        u.chips.append(Chip("range", "search", which_label or _sentence(u.which)))
+    elif not u.chips or (len(u.chips) == 1 and fmt):
+        u.chips.append(Chip("range", "search", "The best moment"))
+    u.chips += [_style_chip(c) for c in u.style]
+    return u
+
+
+def _dur(s: float) -> str:
+    if s < 90:
+        return f"About {round(s)} s"
+    return f"About {round(s / 60)} min"
+
+
+# ------------------------------------------------------------------ finding the part
+
+
+@dataclass
+class Moment:
+    start: float
+    end: float
+    label: str
+    candidate: int | None = None  # rank among detected candidates, when it is one
+
+    def to_json(self) -> dict[str, Any]:
+        return {"start": round(self.start, 2), "end": round(self.end, 2), "label": self.label}
+
+
+def _clamp(a: float, b: float, length: float | None, duration: float, *, short: bool) -> tuple[float, float]:
+    """Fit a window to the asked length (around its middle), or to the short defaults."""
+    if length:
+        want = min(duration, length * TRIM_ALLOWANCE)
+    elif short:
+        lo, hi = SHORT_DEFAULT_S
+        want = min(max(b - a, lo), hi * TRIM_ALLOWANCE)
+    else:
+        return max(0.0, a), min(duration, b)
+    mid = (a + b) / 2
+    s = max(0.0, min(mid - want / 2, duration - want))
+    return s, min(duration, s + want)
+
+
+def find_moments(view: Any, u: Understanding, fmt: str) -> tuple[list[Moment], list[Moment]]:
+    """(the moments to edit, other matches to offer). Shorts come from the detected candidates, steered by
+    the description; long-form from segments."""
+    from . import segments as seg
+    from .find import find_candidates
+
+    short = fmt != "long"
+    dur = float(view.duration)
+    hits: list[dict[str, Any]] = []
+    if u.which:
+        try:
+            hits = seg.find(view, u.which, limit=max(3, u.count + 2))
+        except (FileNotFoundError, ValueError) as err:
+            log.info("find by description failed", extra={"error": str(err)})
+    if not short:
+        pool = hits or seg.detected(view) or [{"start": 0.0, "end": dur, "title": "The whole video"}]
+        moments = [
+            Moment(*_clamp(float(h["start"]), float(h["end"]), u.length_s, dur, short=False), str(h.get("title") or ""))
+            for h in pool
+        ]
+        return moments[: u.count], moments[u.count : u.count + 2]
+    cands = find_candidates(view, k=30)
+    picked: list[Moment] = []
+    if hits:
+        for h in hits:  # the strongest candidate inside each found part, else a window around the hit
+            a, b = float(h["start"]), float(h["end"])
+            inside = [c for c in cands if c.start < b and c.end > a]
+            if inside:
+                c = max(inside, key=lambda c: c.score)
+                s, e = _clamp(c.start, c.end, u.length_s, dur, short=True)
+                picked.append(
+                    Moment(s, e, c.snippet[:60] or str(h.get("title") or ""), c.rank if not u.length_s else None)
+                )
+            else:
+                t = float(h.get("hit", a))
+                s, e = _clamp(t - 10, t + 20, u.length_s, dur, short=True)
+                picked.append(Moment(s, e, str(h.get("snippet") or h.get("title") or "")[:60]))
+    else:
+        for c in cands:
+            s, e = _clamp(c.start, c.end, u.length_s, dur, short=True)
+            picked.append(Moment(s, e, c.snippet[:60], c.rank if not u.length_s else None))
+    distinct: list[Moment] = []
+    for m in picked:
+        if all(m.end <= o.start or m.start >= o.end for o in distinct):
+            distinct.append(m)
+    return distinct[: u.count], distinct[u.count : u.count + 2]
+
+
+# ------------------------------------------------------------------ the job
+
+
+VIDEO_EXT = (".mp4", ".mov", ".mkv", ".flv", ".ts", ".m4v", ".webm")
+
+
+def footage_info(path: str, index_root: Path) -> dict[str, Any]:
+    """What the Footage step shows for a chosen file: its length, size and whether it's indexed already
+    (so a second edit of the same VOD says "Indexed" and starts in a minute, not twenty)."""
+    from index.vod import probe, vod_hash
+
+    f = Path(path).expanduser()
+    if not f.is_file() or f.suffix.lower() not in VIDEO_EXT:
+        raise ValueError("choose a video file for the footage")
+    out: dict[str, Any] = {"path": str(f.resolve()), "name": f.name, "duration_s": None, "height": None}
+    try:
+        info = probe(f)
+        out |= {"duration_s": round(info.duration_s, 2), "height": info.height}
+        h = info.hash
+    except Exception as e:  # unreadable or no video stream: the job will say so; the step just shows less
+        log.info("footage probe failed", extra={"path": str(f), "error": str(e)})
+        h = vod_hash(f)
+    out["indexed"] = (index_root / h / "manifest.json").is_file()
+    return out
+
+
+def validate(p: dict[str, Any], known_styles: Sequence[str]) -> dict[str, Any]:
+    footage = Path(str(p.get("footage") or "")).expanduser()
+    if not footage.is_file() or footage.suffix.lower() not in VIDEO_EXT:
+        raise ValueError("choose a video file for the footage")
+    out: dict[str, Any] = {"footage": str(footage.resolve()), "guidance": str(p.get("guidance") or "")[:MAX_GUIDANCE]}
+    raw: list[Any] = list(p.get("refs") or [])
+    refs = [str(x).strip() for x in raw if str(x).strip()]
+    if refs:
+        if len(refs) > 50:
+            raise ValueError("a style learns from at most 50 references")
+        name = str(p.get("style_name") or "").strip()
+        if not name:
+            raise ValueError("name the new style")
+        out |= {"refs": refs, "style_name": name[:60]}
+    elif p.get("style"):
+        if str(p["style"]) not in known_styles:
+            raise ValueError("there's no style with that id")
+        out["style"] = str(p["style"])
+    else:
+        raise ValueError("pick a style, or add reference videos")
+    if p.get("window") is not None:
+        w = p["window"]
+        if not (isinstance(w, list) and len(w) == 2 and all(isinstance(x, int | float) for x in w) and w[0] < w[1]):  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+            raise ValueError("window must be [start_s, end_s]")
+        out["window"] = [float(w[0]), float(w[1])]  # pyright: ignore[reportUnknownArgumentType]
+    target = str(p.get("target") or "auto")
+    if target not in ("auto", "resolve", "ffmpeg"):
+        raise ValueError("target must be auto, resolve or ffmpeg")
+    out["target"] = target
+    return out
+
+
+def run_edit(
+    ctx: Any,
+    *,
+    engine: Any,
+    settings: Any,
+    polish: Callable[[], Any],
+    resolve_running: Callable[[], bool],
+) -> dict[str, Any]:
+    """The `edit` job. `polish`: () -> PolishService, for style changes."""
+    from ai.router import Router
+    from styles.learn import learn
+    from styles.store import PresetStore
+
+    from .api import index_params, run_index
+    from .build import build, plan_target
+    from .media_api import make_finder
+    from .settings import ai_config
+
+    p = ctx.job.params
+    store = PresetStore(settings.folder("styles"))
+    router = Router(ai_config(engine.root))
+    refs: list[str] = list(p.get("refs") or [])
+    span_learn = 0.3 if refs else 0.0
+
+    def stage(name: str, a: float, b: float) -> Callable[[str, float], None]:
+        # "edit:build:check": the panel's Stages read the part after "edit:" (and "check" for the last step)
+        return lambda sub, f: ctx.progress(
+            f"edit:{name}:{sub}" if sub else f"edit:{name}", min(0.99, a + (b - a) * max(0.0, min(1.0, f)))
+        )
+
+    # 1. the style
+    if refs:
+        pre = understand(str(p.get("guidance") or ""))
+        base = FORMAT_PRESET.get(pre.format or "", "shorts_9x16")
+        slug = str(store.create(str(p["style_name"]), base=base)["slug"])
+        for r in refs:
+            store.add_ref(slug, r)
+        report = stage("learn", 0.0, span_learn)
+        learn(store, slug, engine.root / "references", progress=lambda s, f: report(s, f), router=router)
+    else:
+        slug = str(p["style"])
+    pack = store.pack(slug)
+    aspect = str(pack.format.aspect)
+    u = understand(str(p.get("guidance") or ""), style_aspect=aspect)
+
+    # 2. the footage
+    report = stage("index", span_learn, span_learn + 0.45)
+    run_index(
+        index_params(str(p["footage"]), root=engine.root),
+        lambda s, f, _eta=None: report(s, f),
+        root=engine.root / "index",
+    )
+    view = engine.view(str(p["footage"]))
+
+    # 3. the part
+    ctx.progress("edit:find", span_learn + 0.46)
+    fmt = ASPECT_FORMAT.get(aspect or "", u.format or "short")
+    if p.get("window"):
+        w = p["window"]
+        moments, others = [Moment(float(w[0]), float(w[1]), "the part you picked")], []
+    else:
+        moments, others = find_moments(view, u, fmt)
+    if not moments:
+        raise ValueError("couldn't find a moment to edit in that video")
+
+    # 4–6. build, style changes, render and check
+    resolve, render_with = plan_target(str(p.get("target", "auto")), resolve_running())
+    deliverables: list[dict[str, Any]] = []
+    a0 = span_learn + 0.5
+    for k, m in enumerate(moments):
+        lo = a0 + (0.99 - a0) * k / len(moments)
+        hi = a0 + (0.99 - a0) * (k + 1) / len(moments)
+        report = stage("build", lo, hi)
+        restyle = bool(u.style)
+        results = build(
+            view,
+            presets=[slug],
+            label=None if m.candidate else {"title": title_for(view, m)},
+            window=None if m.candidate else (m.start, m.end),
+            candidate=m.candidate,
+            styles_dir=settings.folder("styles"),
+            library=settings.folder("library"),
+            use_ai=True,
+            edits_root=engine.root / "edits",
+            renders_root=settings.folder("renders"),
+            job=f"edit_{str(view.manifest['vod']['hash'])[:8]}",
+            render=not restyle,
+            resolve=resolve and not restyle,
+            render_with=render_with,
+            router=router,
+            progress=lambda s, f, report=report, scale=0.6 if restyle else 1.0: report(s, f * scale),
+            check=True,
+            media=lambda: make_finder(settings, engine.root),
+        )
+        for r in results:
+            d = _deliverable(r)
+            if restyle:
+                report("restyle", 0.65)
+                d |= restyle_and_render(polish(), r, u.style, settings, store, slug)
+            d["moment"] = m.to_json()
+            deliverables.append(d)
+    return {
+        "style": slug,
+        "style_name": pack.name,
+        "understood": u.to_json(),
+        "deliverables": deliverables,
+        "alternatives": [o.to_json() for o in others],
+        "target": "resolve" if resolve else "ffmpeg",
+    }
+
+
+def open_in_resolve(ctx: Any, *, svc: Any, renders: Path, app: Any = None) -> dict[str, Any]:
+    """The `edit.resolve` job: put an edit rendered to a file into the project open in Resolve (Resolve must
+    be open: "Open in Resolve" is for watching it there, so it never launches Resolve headless). A timeline
+    already in the project is switched to, not built twice."""
+    from compile.resolve import compile_resolve
+
+    job, deliv = str(ctx.job.params["job"]), str(ctx.job.params["deliverable"])
+    version = svc.store.current(job, deliv)
+    if not version:
+        raise ValueError("there's no edit with that id")
+    ir = svc.store.load(job, deliv, version)
+    if app is None:
+        from resolve_api import ResolveApp, try_connect
+
+        raw = try_connect()
+        if raw is None:
+            raise RuntimeError("open DaVinci Resolve first, then try again")
+        app = ResolveApp(raw)
+    proj = app.current_project()
+    if proj is None:
+        raise RuntimeError("open a project in DaVinci Resolve first")
+    tl = proj.timeline(ir.timeline.name)
+    if tl is None:
+        ctx.progress("edit:resolve", 0.1)
+        map_path = svc.store.root / job / deliv / f"v{version}.map.json"
+        work = renders / job / ".work" / f"{ir.timeline.name}_resolve"
+        compile_resolve(ir, proj, work_dir=work, map_path=map_path,
+                        progress=lambda _s, f: ctx.progress("edit:resolve", 0.1 + 0.85 * f))  # fmt: skip
+        tl = proj.timeline(ir.timeline.name)
+    if tl is not None:
+        proj.set_current(tl)
+    app.save_project()
+    return {"job": job, "deliverable": deliv, "version": version, "timeline": ir.timeline.name}
+
+
+def title_for(view: Any, m: Moment) -> str:
+    """A title when the on-device labeller didn't run (a window, not a candidate): the moment's first full
+    sentence, short. The panel lets you rename it."""
+    segs: list[Any] = view.read_json("transcript.json")["segments"]
+    for a, b, text in segs:
+        t = re.sub(r"\s+", " ", str(text)).strip()
+        if float(b) > m.start and float(a) < m.end and len(t.split()) >= 3:
+            t = re.split(r"(?<=[.!?])\s", t)[0].rstrip(".!?,")
+            t = t[:1].upper() + t[1:]
+            return t if len(t) <= 60 else t[:60].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return m.label[:60] or "Edit"
+
+
+def _deliverable(r: Any) -> dict[str, Any]:
+    from .panel_api import style_summary
+
+    rs: dict[str, Any] = r.summary.get("resolve") or {}
+    meta: dict[str, Any] = r.summary.get("label") or {}
+    return {
+        "name": r.deliverable,
+        "job": r.ir_path.parent.parent.name,
+        "video": str(r.video) if r.video else None,
+        "ir": str(r.ir_path),
+        "timeline": rs.get("timeline"),
+        "duration_s": r.summary.get("duration_s"),
+        "title": meta.get("title"),
+        "window": [round(r.window[0], 2), round(r.window[1], 2)],
+        "style": style_summary(r.summary.get("check")),
+    }
+
+
+def restyle_and_render(svc: Any, r: Any, clauses: list[str], settings: Any, store: Any, slug: str) -> dict[str, Any]:
+    """Apply the guidance's style changes to the whole edit through polish, then render and check that
+    version. A change polish can't make is reported, not fatal: the edit renders as built."""
+    from compile.ffmpeg import compile_ffmpeg
+    from edit_ir import Span
+    from styles.check import check_output, learning_for
+
+    from .polish import Selection
+
+    job = r.ir_path.parent.parent.name
+    ir = svc.store.load(job, r.deliverable, svc.store.current(job, r.deliverable) or 1)
+    sel = Selection(ir.job, r.deliverable, ir.version, Span(0, ir.duration))
+    applied: list[str] = []
+    skipped: list[dict[str, str]] = []
+    for clause in clauses:
+        out = svc.request(sel, clause)
+        if out.get("kind") == "plan" and out.get("plan_id"):
+            _, ir, _path = svc.save(svc.take(str(out["plan_id"])))
+            sel = Selection(ir.job, r.deliverable, ir.version, Span(0, ir.duration))
+            applied.append(clause)
+        else:  # polish's own words: "There's no music in this range." (already so) or a question
+            skipped.append({"ask": clause, "why": str(out.get("text") or out.get("question") or "")})
+    renders: Path = settings.folder("renders")
+    video = renders / ir.job / f"{ir.timeline.name}.mp4"
+    compile_ffmpeg(ir, video, work_dir=renders / ir.job / ".work" / ir.timeline.name)
+    style = store.pack(slug)
+    check = check_output(video, ir, style, learning_for(store.folder(slug)), renders / ".checks")
+    from .panel_api import style_summary
+
+    return {
+        "video": str(video),
+        "version": ir.version,
+        "style": style_summary({"output": check, "score": check.get("score")}),
+        "applied": applied,
+        "skipped": skipped,
+    }

@@ -644,6 +644,23 @@ def register(
     engine.register("build", build_handler(engine, settings))
     engine.register("detect", detect_handler(engine))
     engine.register("learn", learn_handler(engine, settings))
+    polish_svc: list[Any] = []  # set once register_polish has run, below
+
+    def edit_job(ctx: JobContext) -> dict[str, Any]:
+        from resolve_api.connect import running
+
+        from .edit import run_edit
+
+        return run_edit(ctx, engine=engine, settings=settings, polish=lambda: polish_svc[0], resolve_running=running)
+
+    engine.register("edit", edit_job)
+
+    def edit_resolve_job(ctx: JobContext) -> dict[str, Any]:
+        from .edit import open_in_resolve
+
+        return open_in_resolve(ctx, svc=polish_svc[0], renders=settings.folder("renders"))
+
+    engine.register("edit.resolve", edit_resolve_job)
 
     def submit_detect(p: dict[str, Any]) -> dict[str, Any]:
         from index.vod import vod_hash
@@ -698,6 +715,39 @@ def register(
 
     def presets_store() -> PresetStore:
         return PresetStore(settings.folder("styles"))
+
+    def edit_understand(p: dict[str, Any]) -> dict[str, Any]:
+        """New edit: the guidance read back as chips, instantly and with no AI."""
+        from .edit import understand
+
+        aspect: str | None = None
+        if p.get("style"):
+            store = presets_store()
+            if str(p["style"]) in store.slugs():
+                aspect = str(store.pack(str(p["style"])).format.aspect)
+        return understand(str(p.get("guidance") or ""), style_aspect=aspect).to_json()
+
+    def edit_footage(path: str, index_root: Path) -> dict[str, Any]:
+        from .edit import footage_info
+
+        return footage_info(path, index_root)
+
+    def submit_edit_resolve(p: dict[str, Any]) -> dict[str, Any]:
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+
+        job, deliv = str(p.get("job") or ""), str(p.get("deliverable") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", job) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", deliv):
+            raise ValueError("job and deliverable are ids")
+        params = {"job": job, "deliverable": deliv}
+        return _job(engine.queue.submit("edit.resolve", params, dedupe_key=f"edit.resolve:{job}:{deliv}"))
+
+    def submit_edit(p: dict[str, Any]) -> dict[str, Any]:
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+        from .edit import validate
+
+        params = validate(p, presets_store().slugs())
+        key = json.dumps(params, sort_keys=True)
+        return _job(engine.queue.submit("edit", params, dedupe_key=f"edit:{key}"))
 
     def set_settings(p: dict[str, Any]) -> dict[str, Any]:
         if "default_preset" in p and p["default_preset"] not in presets_store().slugs():
@@ -773,6 +823,10 @@ def register(
         "presets.import": lambda p: presets_store().import_zip(Path(str(p["path"]))),
         "presets.learn": submit_learn,
         "presets.openReport": open_report,
+        "edit.understand": edit_understand,
+        "edit.start": submit_edit,
+        "edit.resolve": submit_edit_resolve,
+        "edit.footage": lambda p: edit_footage(str(p.get("path") or ""), engine.root / "index"),
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,
         "twitch.connectPoll": tw.poll,
@@ -789,7 +843,7 @@ def register(
     register_media(daemon, engine, settings, media_keys)
     from .polish_api import register_polish
 
-    register_polish(daemon, engine, settings, router=_polish_router(settings))
+    polish_svc.append(register_polish(daemon, engine, settings, router=_polish_router(settings)))
     return settings
 
 
