@@ -2,7 +2,9 @@ import hashlib
 import json
 from pathlib import Path
 
-DEFAULT_CACHE_DIR = Path(__file__).resolve().parent.parent / "eval" / "cache" / "analysis"
+from common.cache_dir import cache_dir as _cache_dir
+
+DEFAULT_CACHE_DIR = _cache_dir("analysis")
 
 
 def _key(vod_fingerprint: str, prompt_version: str, window_key: str) -> str:

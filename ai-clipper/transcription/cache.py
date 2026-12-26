@@ -3,7 +3,9 @@ import json
 import os
 from pathlib import Path
 
-DEFAULT_CACHE_DIR = Path(__file__).resolve().parent.parent / "eval" / "cache"
+from common.cache_dir import cache_dir as _cache_dir
+
+DEFAULT_CACHE_DIR = _cache_dir()
 
 
 def vod_fingerprint(vod_path: str) -> str:
@@ -21,7 +23,6 @@ def vod_fingerprint(vod_path: str) -> str:
 
 def cache_path(vod_path: str, model_size: str, cache_dir: Path | None = None) -> Path:
     cache_dir = cache_dir or DEFAULT_CACHE_DIR
-    cache_dir.mkdir(parents=True, exist_ok=True)
     fp = vod_fingerprint(vod_path)
     return cache_dir / f"{fp}_{model_size}.json"
 
@@ -36,6 +37,7 @@ def load_cached(vod_path: str, model_size: str, cache_dir: Path | None = None) -
 
 def save_cache(vod_path: str, model_size: str, result: dict, cache_dir: Path | None = None) -> Path:
     p = cache_path(vod_path, model_size, cache_dir)
+    p.parent.mkdir(parents=True, exist_ok=True)  # only saving creates the folder; a lookup never does
     with open(p, "w") as f:
         json.dump(result, f, indent=2)
     return p

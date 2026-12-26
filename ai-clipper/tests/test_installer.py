@@ -34,6 +34,7 @@ def test_postinstall_turns_on_the_menu_bar_app_at_login_and_opens_it() -> None:
     assert f'"{exe}" --login-item on || true' in post
     assert f'open "/Applications/{MENUBAR_APP}" || true' in post
     assert post.index("agent install") < post.index("--login-item on")  # the engine first
+    assert post.index(f'pkill -U "$USER_ID" -x "{MENUBAR_BIN}"') < post.index('open "/Applications')
     cargo = (ENGINE_DIR.parent / "panel" / "src-tauri" / "Cargo.toml").read_text()
     assert f'name = "{MENUBAR_BIN}"' in cargo
 

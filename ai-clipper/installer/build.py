@@ -84,6 +84,8 @@ if [ -n "$USER_NAME" ] && [ "$USER_NAME" != "root" ]; then
   launchctl asuser "$USER_ID" sudo -u "$USER_NAME" "{root}/bin/content-automator" agent install || true
   if [ -x "{app}/Contents/MacOS/{MENUBAR_BIN}" ]; then
     launchctl asuser "$USER_ID" sudo -u "$USER_NAME" "{app}/Contents/MacOS/{MENUBAR_BIN}" --login-item on || true
+    # An upgrade replaces the app under a running copy: quit it so the new one opens, not the old code.
+    pkill -U "$USER_ID" -x "{MENUBAR_BIN}" && sleep 1
     launchctl asuser "$USER_ID" sudo -u "$USER_NAME" open "{app}" || true
   fi
 fi

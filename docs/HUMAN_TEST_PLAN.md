@@ -177,6 +177,17 @@ where it came from and what Claude already verified, so the human test is the la
 
 ## Phase 7: hardening
 
+Claude installed the .pkg on 2026-12-26 (your password, four times) and checked:
+- **The basics:** the CLI, the engine agent, the panel plugin and the menu-bar app all landed. The engine
+  runs on its bundled Python.
+- **A real job:** index → detect → build → OTIO export on a test video, through the login agent.
+- **Resilience:** launchd restarts a killed engine in about 2 s, and an upgrade restarts the menu-bar app.
+- **The popover:** it reconnects, Build the best moment works, and Play opens the render.
+
+That found and fixed three bugs that only an installed copy hits (Homebrew PATH, a write into the
+read-only engine folder, the old app staying open on upgrade), plus a slow style check. What's left for
+you below: logging out and in, and the Resolve panel inside Resolve.
+
 - [ ] Installer: build it (`cd ai-clipper && uv run python -m installer.build`), then double-click
   `dist/ContentAutomator-<version>.pkg`. It asks for your password, because it's unsigned and installs into
   /Library. Afterwards:

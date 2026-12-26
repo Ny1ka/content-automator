@@ -82,3 +82,14 @@ def test_install_status_uninstall_with_real_launchctl(tmp_path: Path) -> None:
     finally:
         agent.uninstall()
     assert not agent.installed() and not agent.loaded()
+
+
+def test_the_agent_finds_homebrew_tools_although_launchd_has_no_homebrew(tmp_path: Path) -> None:
+    p = agent.make_plist(tmp_path / "data", python="/py", workdir=tmp_path, home=tmp_path)
+    path = p["EnvironmentVariables"]["PATH"].split(":")
+    assert path[:2] == ["/opt/homebrew/bin", "/usr/local/bin"] and "/usr/bin" in path
+    root = tmp_path / "Content Automator"  # an installed copy: <root>/runtime/python/bin/python3
+    (root / "bin").mkdir(parents=True)
+    (root / "bin" / "content-automator").write_text("")
+    py = root / "runtime" / "python" / "bin" / "python3"
+    assert agent.agent_path(str(py)).split(":")[0] == str(root / "bin")
