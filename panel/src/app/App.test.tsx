@@ -14,6 +14,11 @@ function mount(st: FakeState) {
   return { WS, client };
 }
 
+/** New edit is the first tab; most of these tests are about Jobs. */
+async function openJobs() {
+  await userEvent.click(await screen.findByRole('tab', { name: 'Jobs' }));
+}
+
 describe('new components', () => {
   it('SettingRow names its Toggle by the row label and hint', () => {
     render(<SettingRow label="Pexels" hint="Stock video" control={<Toggle />} />);
@@ -41,6 +46,7 @@ describe('panel shell', () => {
   it('shows live Resolve status and the job queue, and cancels a job', async () => {
     const st = fakeState({ jobs: [job({ id: 'r1', state: 'running', stage: 'index:vision', progress: 0.8, eta_s: 120 }), job({ id: 'd1', state: 'done', params: { vod: '/m/old.mp4' } })] });
     mount(st);
+    await openJobs();
     expect(await screen.findByText('Resolve connected')).toBeInTheDocument();
     const running = (await screen.findByText('Index · 2026-12-18 stream.mp4')).closest('article')!;
     expect(within(running).getByText('2 min left')).toBeInTheDocument();
@@ -52,6 +58,7 @@ describe('panel shell', () => {
   it('indexes a VOD from the New job list', async () => {
     const st = fakeState();
     mount(st);
+    await openJobs();
     await userEvent.click(await screen.findByRole('button', { name: 'Index a VOD' }));
     const row = (await screen.findByText('RANKING STREAMERS.mp4')).closest('.ca-setting')!;
     await userEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Index' }));
@@ -146,6 +153,7 @@ describe('panel shell', () => {
     const st = fakeState({ jobs: [job({ id: 'r1', state: 'running', stage: 'index:shots', progress: 0.5 }), job({ id: 'q1', state: 'queued' })] });
     st.engine = { ...st.engine, paused: true, obs: { obs_running: true, streaming: true, recording: false } };
     mount(st);
+    await openJobs();
     expect(await screen.findAllByText('Paused while you’re live')).toHaveLength(2); // banner title + the running job
     expect(screen.getByText(/OBS is streaming/)).toBeInTheDocument();
     const row = (await screen.findAllByText('Index · 2026-12-18 stream.mp4'))[0]!.closest('article')!;
@@ -167,6 +175,7 @@ describe('panel shell', () => {
       ],
     });
     mount(st);
+    await openJobs();
     const built = (await screen.findByText('Build · clip 2 · old.mp4')).closest('article')!;
     expect(within(built).getByText(/timeline c02_v1/)).toBeInTheDocument();
     await userEvent.click(within(built).getByRole('button', { name: 'Show in Finder' }));
@@ -215,6 +224,7 @@ describe('twitch', () => {
   it('sends a Twitch link and chat file with a new index job', async () => {
     const st = fakeState();
     mount(st);
+    await openJobs();
     await userEvent.click(await screen.findByRole('button', { name: 'Index a VOD' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Add Twitch link or chat' }));
     await userEvent.type(screen.getByLabelText('Twitch VOD link'), 'https://www.twitch.tv/videos/2301234567');

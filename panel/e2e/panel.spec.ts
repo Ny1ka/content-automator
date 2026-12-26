@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { detectResult, fakeState, job, learnedPreset, polishRange, reply, type FakeState } from '../tests/fakeDaemon';
+import { MOCKUP_GUIDANCE, detectResult, fakeState, job, learnedPreset, polishRange, reply, type FakeState } from '../tests/fakeDaemon';
 
 const WIDTHS = [360, 560] as const;
 const WS_URL = 'ws://127.0.0.1:59999';
@@ -65,9 +65,53 @@ for (const width of WIDTHS) {
       await noOverflow(page);
     });
 
+    test('new edit matches its baselines: empty, filled, working, done', async ({ page }) => {
+      const st = fakeState();
+      st.presets.push(learnedPreset());
+      await withDaemon(page, st);
+      await page.goto('/');
+      await expect(page.getByRole('button', { name: 'Edit video' })).toBeDisabled();
+      await expect(page.getByRole('button', { name: /Funny short/ })).toBeVisible();
+      await expect(page).toHaveScreenshot(`edit-empty-${width}.png`, { fullPage: true });
+      await noOverflow(page);
+      await page.getByRole('button', { name: /Funny short/ }).click();
+      await page.getByRole('textbox', { name: 'Paste the video’s path' }).fill('/Users/me/Movies/2026-12-18 stream.mp4');
+      await page.keyboard.press('Enter');
+      await page.getByRole('textbox', { name: 'How should it be edited?' }).fill(MOCKUP_GUIDANCE);
+      // the chips come back a moment after typing stops (debounced)
+      await expect(page.locator('.ca-chip', { hasText: 'Where I lose to the bot' })).toBeVisible();
+      await expect(page.locator('.ca-chip', { hasText: 'No music' })).toBeVisible();
+      await expect(page.getByText('Indexed')).toBeVisible();
+      await page.locator('summary', { hasText: 'More options' }).click();
+      await expect(page).toHaveScreenshot(`edit-filled-${width}.png`, { fullPage: true });
+      await axe(page, 'new edit, filled');
+      await noOverflow(page);
+      await page.getByRole('button', { name: 'Edit video' }).click();
+      await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      await expect(page.getByText('4 min left')).toBeVisible();
+      await expect(page).toHaveScreenshot(`edit-working-${width}.png`, { fullPage: true });
+      await axe(page, 'new edit, working');
+      await noOverflow(page);
+    });
+
+    test('a finished new edit matches its baseline', async ({ page }) => {
+      const st = fakeState();
+      st.presets.push(learnedPreset());
+      st.jobs = [job({ id: 'e1', kind: 'edit', state: 'done', progress: 1, params: { footage: '/Users/me/Movies/2026-12-18 stream.mp4', style: 'funny_short' }, result: st.edit.result as unknown as Record<string, unknown> })];
+      await page.addInitScript(() => localStorage.setItem('ca.edit.job', 'e1'));
+      await withDaemon(page, st);
+      await page.goto('/');
+      await expect(page.getByText('I can’t believe the bot beat me')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Use 48:12 instead' })).toBeVisible();
+      await expect(page).toHaveScreenshot(`edit-done-${width}.png`, { fullPage: true });
+      await axe(page, 'new edit, done');
+      await noOverflow(page);
+    });
+
     test('jobs screen matches its baseline', async ({ page }) => {
       await withDaemon(page, busyQueue());
       await page.goto('/');
+      await page.getByRole('tab', { name: 'Jobs' }).click();
       await expect(page.getByText('6 min left')).toBeVisible();
       await expect(page.getByText('Resolve connected')).toBeVisible();
       await expect(page).toHaveScreenshot(`jobs-${width}.png`, { fullPage: true });
@@ -245,6 +289,7 @@ test('paused-while-live and build picker match their baselines', async ({ page }
   st.engine = { ...st.engine, paused: true, obs: { obs_running: true, streaming: true, recording: false } };
   await withDaemon(page, st);
   await page.goto('/');
+  await page.getByRole('tab', { name: 'Jobs' }).click();
   await expect(page.getByText('OBS is streaming. Jobs pick up where they left off when you stop.')).toBeVisible();
   await expect(page).toHaveScreenshot('jobs-paused-360.png', { fullPage: true });
   await page.getByRole('button', { name: 'Build shorts' }).click();
@@ -269,6 +314,7 @@ test('twitch connect and new-job Twitch fields match their baselines', async ({ 
   await axe(page, 'twitch code');
   await expect(page.getByText('Connected as nyika')).toBeVisible({ timeout: 8000 });
   await page.getByRole('button', { name: 'Back to the panel' }).click();
+  await page.getByRole('tab', { name: 'Jobs' }).click();
   await page.getByRole('button', { name: 'New job' }).click();
   await page.getByRole('button', { name: 'Add Twitch link or chat' }).click();
   await expect(page.getByLabel('Chat replay file')).toBeVisible();
@@ -291,6 +337,9 @@ test('every screen passes axe (WCAG 2.1 AA)', async ({ page }) => {
 
   await withDaemon(page, busyQueue());
   await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Edit video' })).toBeVisible();
+  await axe(page, 'new edit');
+  await page.getByRole('tab', { name: 'Jobs' }).click();
   await expect(page.getByText('6 min left')).toBeVisible();
   await axe(page, 'jobs');
   await page.getByRole('button', { name: 'New job' }).click();
@@ -326,10 +375,11 @@ test('tabs are keyboard operable with a visible focus ring', async ({ page }) =>
   await expect(page.getByText('Resolve connected')).toBeVisible();
   await page.keyboard.press('Tab'); // settings button in the header
   await page.keyboard.press('Tab'); // the selected tab
-  const jobs = page.getByRole('tab', { name: 'Jobs' });
-  await expect(jobs).toBeFocused();
-  const outline = await jobs.evaluate((el) => getComputedStyle(el).outlineStyle);
+  const edit = page.getByRole('tab', { name: 'New edit' });
+  await expect(edit).toBeFocused();
+  const outline = await edit.evaluate((el) => getComputedStyle(el).outlineStyle);
   expect(outline).toBe('solid');
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Clips' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('No clips detected')).toBeVisible();
@@ -366,6 +416,7 @@ test('the built panel runs from file:// with the plugin host, like inside Resolv
   await page.goto(pathToFileURL(resolve('dist/index.html')).href);
   await expect(page.getByRole('tablist')).toBeVisible();
   await expect(page.getByText('Resolve connected')).toBeVisible();
-  expect(st.calls.map((c) => c.method)).toContain('jobs.list');
+  await expect(page.getByRole('button', { name: 'Edit video' })).toBeVisible(); // New edit, the first tab
+  await expect.poll(() => st.calls.map((c) => c.method)).toContain('presets.list');
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased: New edit
+
+- **New edit (ADR 0040, design/proposals/NewEdit.md):** one screen from references to a finished edit.
+  - **The steps:** pick a saved style or drop reference videos, then drop the footage and say how to edit
+    it in a sentence. One button does the rest: learn, index, find the part, build, apply the style
+    changes, render and check.
+  - **Before it runs:** the sentence is read back as chips, with no AI: format, length, which part and
+    style changes.
+  - **When it's done:** the edit with its style match, Play / Open in Resolve / Show in Finder, the
+    other matching moments as "Use … instead", and changes to the whole edit in words.
+  - **Where it is:** the first tab of the Resolve panel and the menu-bar window, and the popover's main
+    button.
+  - **New RPCs:** `edit.understand`, `edit.footage`, `edit.start` and `edit.resolve`.
+- **A DropZone component (design/proposals/DropZone.md):** drop files from Finder in Resolve's plugin and
+  in the menu-bar app, or use its button or link field.
+
 
 ## Unreleased: phase 7 (hardening)
 

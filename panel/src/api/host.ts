@@ -22,6 +22,18 @@ export interface CaHost {
   setStatus?(state: TrayState): Promise<void>;
   /** menu-bar app only: size the popover to its content (CSS pixels; the shell clamps it) */
   fitHeight?(height: number): Promise<void>;
+  /** Resolve plugin: the path of a file dropped on the page (Electron's webUtils), or '' if unknown */
+  pathForFile?(file: File): string;
+  /** menu-bar app: files dragged over or dropped on the window, at CSS-pixel `x`, `y` (Tauri gives
+   *  these instead of HTML drop events). Returns the unsubscribe. */
+  onFileDrop?(cb: (e: FileDrop) => void): () => void;
+}
+
+export interface FileDrop {
+  type: 'over' | 'drop' | 'leave';
+  paths: string[];
+  x: number;
+  y: number;
 }
 
 declare global {

@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { PolishOutcome, PolishRangeView, PolishSelection, PolishSuggestion, PolishVersion, AiStatus, MediaStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
+import type { EditFootage, EditResult, EditUnderstanding, PolishOutcome, PolishRangeView, PolishSelection, PolishSuggestion, PolishVersion, AiStatus, MediaStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
 
 export interface FakeState {
   settings: Settings;
@@ -15,7 +15,48 @@ export interface FakeState {
   detect: DetectResult | null;
   presets: PresetDetail[];
   polish: FakePolish;
+  edit: FakeEdit;
   calls: { method: string; params: Record<string, unknown> }[];
+}
+
+/** New edit: what the guidance reads back as, the footage's facts, and what a started edit does. */
+export interface FakeEdit {
+  understood: EditUnderstanding;
+  footage: Omit<EditFootage, 'path' | 'name'>;
+  /** 'running': the job sits at "Find…"; 'done': it finishes with `result` */
+  startAs: 'running' | 'done';
+  result: EditResult;
+}
+
+export const MOCKUP_GUIDANCE = 'A 60-second funny short of the part where I lose to the bot. Big captions, no music.';
+
+export function editResult(): EditResult {
+  return {
+    style: 'funny_short',
+    style_name: 'Funny short',
+    understood: mockupUnderstanding(),
+    deliverables: [{
+      name: 'c0_funny_short', job: 'edit_3b66095d', video: '/Users/me/Movies/Content Automator/Renders/edit_3b66095d/c0_funny_short_v1.mp4',
+      ir: '/x/v1.json', timeline: null, duration_s: 58, title: 'I can’t believe the bot beat me', window: [4360, 4418],
+      style: { score: 88, measured: true, off: [], issues: [], warnings: [], retries: 0 },
+      moment: { start: 4360, end: 4418, label: 'Where I lose to the bot' }, applied: ['captions bigger'], skipped: [{ ask: 'no music', why: 'There’s no music in this range.' }], version: 2,
+    }],
+    alternatives: [{ start: 2892, end: 2950, label: 'Where I lose to the bot' }, { start: 6903, end: 6961, label: 'Where I lose to the bot' }],
+    target: 'ffmpeg',
+  };
+}
+
+export function mockupUnderstanding(): EditUnderstanding {
+  return {
+    format: 'short', length_s: 60, count: 1, which: 'i lose to the bot', style: ['captions bigger', 'no music'], unread: [], notes: [],
+    chips: [
+      { kind: 'clip', icon: 'film', label: 'Short · 9:16' },
+      { kind: 'range', icon: 'clock', label: 'About 60 s' },
+      { kind: 'range', icon: 'search', label: 'Where I lose to the bot' },
+      { kind: 'caption', icon: 'type', label: 'Captions bigger' },
+      { kind: 'music', icon: 'music', label: 'No music' },
+    ],
+  };
 }
 
 const NOW = 1_797_700_000; // fixed clock for stable screenshots
@@ -307,6 +348,7 @@ const POLISH_PLAN: PolishOutcome = {
 
 export function fakeState(over: Partial<FakeState> = {}): FakeState {
   return {
+    edit: { understood: mockupUnderstanding(), footage: { duration_s: 8464, height: 1080, indexed: true }, startAs: 'running', result: editResult() },
     settings: {
       schema: 1,
       first_run_done: true,
@@ -615,6 +657,27 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
     case 'polish.dismiss':
       st.polish.dismissed.push(String(params.id));
       return { ok: true };
+    case 'edit.understand':
+      return String(params.guidance ?? '').trim()
+        ? st.edit.understood
+        : { format: null, length_s: null, count: 1, which: null, style: [], unread: [], notes: [], chips: [] };
+    case 'edit.footage': {
+      const path = String(params.path ?? '');
+      if (!/\.(mp4|mov|mkv|m4v|webm|flv|ts)$/i.test(path)) throw new FakeRpcError(-32602, 'ValueError: choose a video file for the footage');
+      return { path, name: path.split('/').pop(), ...st.edit.footage };
+    }
+    case 'edit.start': {
+      const done = st.edit.startAs === 'done';
+      const j = job({ id: `j${seq++}`, kind: 'edit', params: { ...params }, state: done ? 'done' : 'running', stage: done ? 'edit:build:check' : 'edit:find',
+        progress: done ? 1 : 0.58, eta_s: done ? null : 240, result: done ? (st.edit.result as unknown as Record<string, unknown>) : null });
+      st.jobs.unshift(j);
+      return { ...j, state: 'queued', result: null };
+    }
+    case 'edit.resolve': {
+      const j = job({ id: `j${seq++}`, kind: 'edit.resolve', params: { ...params }, state: 'done', progress: 1, result: { timeline: `${String(params.deliverable)}_v2` } });
+      st.jobs.unshift(j);
+      return { ...j, state: 'queued', result: null };
+    }
     case 'index.submit': {
       const j = job({ id: `j${seq++}`, params: { ...params, vod: String(params.vod) } });
       st.jobs.unshift(j);

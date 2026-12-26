@@ -96,6 +96,14 @@ A Workflow Integration plugin inside Resolve (React + TypeScript), built from th
 are folded away ("Fine-tune", "More settings"); see
 [`design/proposals/SimplerPanel.md`](design/proposals/SimplerPanel.md).
 
+**New edit** is the front door (ADR 0040). Pick a style or drop reference videos, drop your footage,
+and say how to edit it in a sentence. It reads the sentence back before it runs, then learns, finds the
+part, edits, and checks the result against the style. The other tabs are for finer work.
+
+| New edit | Working | Done |
+|---|---|---|
+| ![New edit](docs/images/panel-edit-360.png) | ![New edit, working](docs/images/panel-edit-working-360.png) | ![New edit, done](docs/images/panel-edit-done-360.png) |
+
 Screenshots from the panel's own tests:
 
 | Jobs | Clips (review detected clips) | Segments (long-form) |
@@ -109,7 +117,7 @@ Screenshots from the panel's own tests:
 ## The menu-bar app
 
 A small Tauri app (`Content Automator.app`, about 5 MB) for when Resolve is closed or you're away from
-the desk. It uses the same screens: see what's running, index a VOD, review clips in the full window,
+the desk. It uses the same screens: start a New edit, see what's running, index a VOD, review clips in the full window,
 play finished renders, and pause for a stream. It follows the Mac's light or dark appearance, and it can
 open at login.
 
@@ -129,6 +137,7 @@ open at login.
 | 5 | Media library and inserts (local first, opt-in Commons, Pexels, Freesound, links), callbacks | Done |
 | 6 | Polish: range-scoped chat edits, versions, undo, drift, preset suggestions | Done |
 | 7 | Installer and login agent, menu-bar app, OTIO and Premiere XML export | Done |
+| + | New edit: references, footage and a sentence on one screen (ADR 0040) | Built; your test is next |
 
 Not done yet, and recorded in their ADRs:
 - **Signing and notarization:** the installer is unsigned until there's a Developer ID (ADR 0035).

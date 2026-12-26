@@ -32,6 +32,16 @@ function busy(): FakeState {
 }
 
 describe('menu-bar app', () => {
+  it('lists a finished New edit under Ready, with its render', async () => {
+    const st = busy();
+    st.jobs.unshift(job({ id: 'e', kind: 'edit', state: 'done', params: { footage: '/m/stream.mp4', style: 'funny_short' }, result: st.edit.result as unknown as Record<string, unknown> }));
+    const openPath = vi.fn(async () => {});
+    mount(st, { openPath });
+    const row = (await screen.findByText('New edit · stream.mp4')).closest('article')!;
+    await userEvent.click(within(row).getByRole('button', { name: /^Play/ }));
+    expect(openPath).toHaveBeenCalledWith(expect.stringMatching(/c0_funny_short_v1\.mp4$/));
+  });
+
   it('shows what is running, what is next, and what is ready; plays and reveals renders', async () => {
     const openPath = vi.fn(async () => {});
     const st = busy();
@@ -101,6 +111,8 @@ describe('menu-bar app', () => {
     await waitFor(() => expect(calls(st, 'index.submit')[0]!.params).toEqual({ vod: '/Users/me/Movies/new.mp4' }));
     await userEvent.click(screen.getByRole('button', { name: 'Review clips' }));
     expect(openWindow).toHaveBeenCalledWith('clips');
+    await userEvent.click(screen.getByRole('button', { name: 'New edit' }));
+    expect(openWindow).toHaveBeenCalledWith('edit');
   });
 
   it('hides shell-only buttons when there is no menu-bar host', async () => {

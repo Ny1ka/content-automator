@@ -1,0 +1,141 @@
+<!doctype html>
+<!-- Static mockup for Nyika's review (New edit). Not product code. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>New edit: mockup</title>
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="../../system/components/bundle.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var C = window.CA, h = React.createElement;
+
+function screen(body) {
+  return h('div', { className: 'ca-screen' },
+    h(C.PanelHeader, { connection: 'headless', actions: h(C.IconButton, { icon: 'sliders', label: 'Settings' }) }),
+    h(C.Tabs, { value: 'edit', items: [{ id: 'edit', label: 'New edit' }, { id: 'jobs', label: 'Jobs' }, { id: 'clips', label: 'Clips' }, { id: 'presets', label: 'Presets' }, { id: 'polish', label: 'Polish' }] }),
+    h('div', { className: 'ca-screen__body mock-edit' }, body));
+}
+
+function step(n, title, body) {
+  return h('section', { className: 'mock-edit__step' },
+    h('div', { className: 'mock-edit__head' }, h('span', { className: 'mock-edit__num timecode' }, n), h('h2', { className: 'title' }, title)),
+    body);
+}
+
+function drop(icon, text, hint, action) {
+  return h('div', { className: 'mock-drop' },
+    h(C.Icon, { name: icon, size: 20 }),
+    h('span', { className: 'body' }, text),
+    h('span', { className: 'caption ca-muted' }, hint),
+    action);
+}
+
+function file(name, meta, badge, tone) {
+  return h('div', { className: 'mock-file' },
+    h(C.Icon, { name: 'film', size: 16 }),
+    h('div', { className: 'mock-file__text' }, h('span', { className: 'body mock-file__name' }, name), h('span', { className: 'caption ca-muted' }, meta)),
+    badge ? h(C.Badge, { tone: tone }, badge) : null,
+    h(C.IconButton, { icon: 'x', label: 'Remove ' + name, size: 'sm' }));
+}
+
+function styles(sel) {
+  return h('div', { className: 'mock-styles' },
+    h(C.PresetCard, { name: 'Kai\u2019s reels', aspect: '9:16', refs: 14, learned: 'Dec 21', score: 91, selected: sel === 'kai' }),
+    h(C.PresetCard, { name: 'YT long-form', aspect: '16:9', refs: 3, learned: 'Dec 22', selected: sel === 'yt' }));
+}
+
+var guidancePlaceholder = 'e.g. A 60-second funny short of the part where I lose to the bot. Big captions, no music.';
+
+// 1. Empty: the three steps, nothing chosen yet.
+var empty = screen([
+  step('1', 'Style', [
+    h('p', { className: 'caption ca-muted' }, 'Pick a style you\u2019ve made, or drop videos edited the way you want.'),
+    styles(null),
+    drop('download', 'Drop reference videos here', 'Or paste a YouTube, TikTok or Instagram link. One or two similar videos, or many clips of one creator.',
+      h(C.TextField, { placeholder: 'Paste a link' }))]),
+  step('2', 'Footage', [
+    drop('film', 'Drop your video here', 'A stream VOD or any recording. It stays on this Mac.',
+      h(C.Button, { size: 'sm' }, 'Choose file'))]),
+  step('3', 'How should it be edited?', [
+    h(C.TextArea, { rows: 3, placeholder: guidancePlaceholder })]),
+  h(C.Button, { variant: 'primary', size: 'lg', icon: 'scissors', disabled: true }, 'Edit video'),
+  h('p', { className: 'caption ca-muted mock-center' }, 'Pick a style and a video to start.')]);
+
+// 2. Filled: new references dropped, footage chosen, guidance read back as chips before anything runs.
+var filled = screen([
+  step('1', 'Style', [
+    file('reel_0412.mp4', '0:42 \u00b7 reference', null),
+    file('reel_0419.mp4', '0:38 \u00b7 reference', null),
+    file('tiktok.com/@kai/video/73\u2026', 'link \u00b7 downloads when you start', null),
+    h(C.Field, { id: 'sname', label: 'Save the style as', hint: 'Learned once, then it\u2019s in your styles.' },
+      h(C.TextField, { id: 'sname', defaultValue: 'Kai\u2019s reels' }))]),
+  step('2', 'Footage', [
+    file('2026-12-18 stream.mp4', '2:21:04 \u00b7 1080p', 'Indexed', 'signal')]),
+  step('3', 'How should it be edited?', [
+    h(C.TextArea, { rows: 3, defaultValue: 'A 60-second funny short of the part where I lose to the bot. Big captions, no music.' }),
+    h('div', { className: 'mock-understood' },
+      h('span', { className: 'caption ca-muted' }, 'Understood'),
+      h('div', { className: 'mock-chips' },
+        h(C.Chip, { kind: 'clip', icon: 'film' }, 'Short \u00b7 9:16'),
+        h(C.Chip, { kind: 'range', icon: 'clock' }, 'About 60 s'),
+        h(C.Chip, { kind: 'range', icon: 'search' }, 'Where you lose to the bot'),
+        h(C.Chip, { kind: 'caption', icon: 'type' }, 'Captions bigger'),
+        h(C.Chip, { kind: 'music', icon: 'music' }, 'No music')))]),
+  h('details', { className: 'mock-more' }, h('summary', { className: 'body' }, 'More options'), h('p', { className: 'caption ca-muted' }, 'How many edits, format, Resolve or file, media inserts.')),
+  h(C.Button, { variant: 'primary', size: 'lg', icon: 'scissors' }, 'Edit video'),
+  h('p', { className: 'caption ca-muted mock-center' }, 'Learns the style (about 2 min a reference), then edits. Nothing leaves this Mac but the link downloads.')]);
+
+// 3. Working: one job, plain stages.
+var working = screen([
+  h('div', { className: 'ca-card mock-group' },
+    h('div', { className: 'ca-section-head' }, h('span', { className: 'title' }, 'Funny short \u00b7 2026-12-18 stream'), h('span', { className: 'ca-spacer' }),
+      h(C.Button, { size: 'sm', variant: 'ghost' }, 'Cancel')),
+    h(C.Progress, { value: 58, label: 'Finding the moment', detail: 'About 4 min left' }),
+    h(C.Stages, { stages: [
+      { name: 'Learn the style', status: 'done' },
+      { name: 'Read the footage', status: 'done' },
+      { name: 'Find where you lose to the bot', status: 'active' },
+      { name: 'Edit', status: 'pending' },
+      { name: 'Check it matches the style', status: 'pending' }] }),
+    h('p', { className: 'caption ca-muted' }, 'You can close this window. It keeps going and tells you when it\u2019s ready.')),
+  h(C.Banner, { tone: 'neutral', compact: true, icon: 'info' }, 'First time with this video: reading 2 hours of footage takes about 20 minutes. After that, new edits of it take a minute or two.')]);
+
+// 4. Done: the edit, how close it is to the style, and the next step in words.
+var done = screen([
+  h('div', { className: 'ca-card mock-group' },
+    h('div', { className: 'mock-result' },
+      h('div', { className: 'mock-result__thumb' }, h(C.Thumb, { alt: 'The edit', aspect: '9 / 16', duration: '0:58' })),
+      h('div', { className: 'mock-result__text' },
+        h('span', { className: 'title' }, 'I can\u2019t believe the bot beat me'),
+        h('span', { className: 'caption ca-muted' }, '1:12:40\u20131:13:38 of the stream'),
+        h(C.StyleScore, { score: 88, label: 'Matches Kai\u2019s reels' }))),
+    h('div', { className: 'mock-actions' },
+      h(C.Button, { variant: 'primary', icon: 'play' }, 'Play'),
+      h(C.Button, { icon: 'layers' }, 'Open in Resolve'),
+      h(C.Button, { variant: 'ghost' }, 'Show in Finder'))),
+  h(C.ChatMessage, { role: 'editor', meta: 'Editor' }, 'Found 3 times you lose to the bot. I used the loudest one. The other two are here if you\u2019d rather:'),
+  h('div', { className: 'mock-alts' },
+    h(C.Button, { size: 'sm', variant: 'secondary' }, 'Use 0:48:12 instead'),
+    h(C.Button, { size: 'sm', variant: 'secondary' }, 'Use 1:55:03 instead')),
+  h(C.Composer, { placeholder: 'Change something: \u201cno zoom at the start\u201d, \u201cmake it shorter\u201d\u2026',
+    context: h(C.Chip, { kind: 'clip', icon: 'film' }, 'Whole edit') }),
+  h('p', { className: 'caption ca-muted' }, 'Each change is a new version you can undo. Fine edits on a range are in Polish.')]);
+
+ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'mock-page' },
+  h('div', { className: 'mock-intro' }, h('h1', { className: 'heading' }, 'New edit'),
+    h('p', { className: 'caption ca-muted' }, 'The front door: style, footage, a sentence of guidance, one button. The first tab of the panel and of the menu-bar app\u2019s window; the popover\u2019s main button opens it.')),
+  h('div', { className: 'mock-strip' },
+    h('div', { className: 'mock-frame' }, empty, h('p', { className: 'caption ca-muted mock-note' }, '1. Three steps. Drop references or pick a saved style, drop footage, say what you want.')),
+    h('div', { className: 'mock-frame' }, filled, h('p', { className: 'caption ca-muted mock-note' }, '2. The guidance is read back as chips before anything runs, so a wrong reading is fixed by rewording, not after a 20-minute wait.')),
+    h('div', { className: 'mock-frame' }, working, h('p', { className: 'caption ca-muted mock-note' }, '3. One job with plain stages. It also shows in Jobs and the menu bar.')),
+    h('div', { className: 'mock-frame' }, done, h('p', { className: 'caption ca-muted mock-note' }, '4. The edit, its style match, other matching moments, and a chat box for changes.')))));
+</script>
+</body>
+</html>

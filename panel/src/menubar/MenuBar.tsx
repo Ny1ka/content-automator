@@ -94,7 +94,7 @@ export function MenuBar() {
   const active = all.filter((j) => j.state === 'running' || j.state === 'queued');
   const now = active.filter((j) => j.state === 'running');
   const next = active.filter((j) => j.state === 'queued');
-  const ready = all.filter((j) => j.state === 'done' && (j.kind === 'build' || j.kind === 'polish.apply' || j.kind === 'index')).slice(0, SHOWN_READY);
+  const ready = all.filter((j) => j.state === 'done' && (j.kind === 'build' || j.kind === 'edit' || j.kind === 'polish.apply' || j.kind === 'index')).slice(0, SHOWN_READY);
 
   async function indexVod() {
     const path = await h?.chooseFile?.();
@@ -124,8 +124,13 @@ export function MenuBar() {
         {error ? <Banner tone="danger" icon="alert" compact>{error}</Banner> : null}
 
         <div className="ca-actions">
+          {h?.openWindow ? (
+            <Button variant="primary" size="lg" icon="scissors" onClick={() => void h.openWindow?.('edit')}>
+              New edit
+            </Button>
+          ) : null}
           {h?.chooseFile ? (
-            <Button variant="primary" size="lg" icon="plus" onClick={() => void indexVod()}>
+            <Button variant={h.openWindow ? 'secondary' : 'primary'} size="lg" icon="plus" onClick={() => void indexVod()}>
               Index a VOD
             </Button>
           ) : null}
