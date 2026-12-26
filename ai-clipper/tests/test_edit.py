@@ -70,10 +70,12 @@ def test_validate_needs_footage_and_a_style_or_references(tmp_path: Path) -> Non
         validate({"footage": str(vod)}, ["shorts_9x16"])
     with pytest.raises(ValueError, match="no style"):
         validate({"footage": str(vod), "style": "nope"}, ["shorts_9x16"])
+    ref = tmp_path / "a.mp4"
+    ref.write_bytes(b"x")
     with pytest.raises(ValueError, match="name the new style"):
-        validate({"footage": str(vod), "refs": ["/a.mp4"]}, [])
-    ok = validate({"footage": str(vod), "refs": ["/a.mp4", " "], "style_name": "Kai", "guidance": "x" * 900}, [])
-    assert ok["refs"] == ["/a.mp4"] and len(ok["guidance"]) == 500 and ok["target"] == "auto"
+        validate({"footage": str(vod), "refs": [str(ref)]}, [])
+    ok = validate({"footage": str(vod), "refs": [str(ref), " "], "style_name": "Kai", "guidance": "x" * 900}, [])
+    assert ok["refs"] == [str(ref.resolve())] and len(ok["guidance"]) == 500 and ok["target"] == "auto"
 
 
 def test_footage_info_says_whether_the_video_is_indexed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,3 +145,20 @@ def test_open_in_resolve_switches_to_a_timeline_already_in_the_project(tmp_path:
     params["deliverable"] = "nope"
     with pytest.raises(ValueError, match="no edit"):
         open_in_resolve(ctx, svc=SimpleNamespace(store=store), renders=tmp_path, app=_App(calls))
+
+
+def test_validate_checks_references_up_front_and_drops_repeats(tmp_path: Path) -> None:
+    from styles.store import PresetError
+
+    vod = tmp_path / "vod.mp4"
+    vod.write_bytes(b"x")
+    ref = tmp_path / "ref.mp4"
+    ref.write_bytes(b"x")
+    out = validate(
+        {"footage": str(vod), "refs": [str(ref), str(ref), "https://www.tiktok.com/@a/video/1"], "style_name": "A"}, []
+    )
+    assert out["refs"] == [str(ref.resolve()), "https://www.tiktok.com/@a/video/1"]
+    with pytest.raises(PresetError):
+        validate({"footage": str(vod), "refs": ["file:///etc/passwd"], "style_name": "A"}, [])
+    with pytest.raises(PresetError):
+        validate({"footage": str(vod), "refs": [str(tmp_path / "missing.mp4")], "style_name": "A"}, [])

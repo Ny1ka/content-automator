@@ -361,7 +361,10 @@ def validate(p: dict[str, Any], known_styles: Sequence[str]) -> dict[str, Any]:
         raise ValueError("choose a video file for the footage")
     out: dict[str, Any] = {"footage": str(footage.resolve()), "guidance": str(p.get("guidance") or "")[:MAX_GUIDANCE]}
     raw: list[Any] = list(p.get("refs") or [])
-    refs = [str(x).strip() for x in raw if str(x).strip()]
+    from styles.store import PresetStore
+
+    # checked here, not in the job: a bad link fails now, before a half-made style exists
+    refs = list(dict.fromkeys(PresetStore.check_ref(str(x))["value"] for x in raw if str(x).strip()))
     if refs:
         if len(refs) > 50:
             raise ValueError("a style learns from at most 50 references")
