@@ -52,6 +52,14 @@ export const LEARN_STAGES: [string, string][] = [
   ['notes', 'Write style notes'],
   ['report', 'Report'],
 ];
+/** The New edit job (engine/edit.py), in the mockup's words. */
+export const EDIT_STAGES: [string, string][] = [
+  ['learn', 'Learn the style'],
+  ['index', 'Read the footage'],
+  ['find', 'Find the moment'],
+  ['build', 'Edit'],
+  ['check', 'Check it matches the style'],
+];
 const TIER2_STAGES: [string, string][] = [
   ['env', 'Runtime'],
   ['packages', 'Packages'],
@@ -64,6 +72,7 @@ function stagesFor(job: Job): [string, string][] | null {
   if (job.kind === 'build') return BUILD_STAGES;
   if (job.kind === 'detect') return DETECT_STAGES;
   if (job.kind === 'learn') return LEARN_STAGES;
+  if (job.kind === 'edit') return job.params.refs ? EDIT_STAGES : EDIT_STAGES.slice(1);
   return null;
 }
 
@@ -71,9 +80,17 @@ function stagesFor(job: Job): [string, string][] | null {
 function stageKey(job: Job): string | null {
   const s = job.stage?.split(':')[1] ?? null;
   if (job.kind === 'index' && s !== null) return INDEX_GROUP[s] ?? s;
+  if (job.kind === 'edit') return editStageKey(job.stage);
   if (job.kind !== 'build' || s === null) return s;
   if (s === 'plan' || s === 'render') return s;
   return 'timeline';
+}
+
+/** "edit:build:check" -> "check"; the rest by their second part. */
+export function editStageKey(stage: string | null | undefined): string | null {
+  const [, s, sub] = stage?.split(':') ?? [];
+  if (!s) return null;
+  return s === 'build' && sub === 'check' ? 'check' : s;
 }
 
 export function jobTitle(job: Job): string {
@@ -86,6 +103,8 @@ export function jobTitle(job: Job): string {
   if (job.kind === 'library.link') return `Download · ${String(job.params.url ?? 'link')}`;
   if (job.kind === 'detect') return `Detect clips · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'learn') return `Learn style · ${String(job.params.name ?? job.params.slug ?? 'preset')}`;
+  if (job.kind === 'edit') return `New edit · ${basename(String(job.params.footage ?? 'video'))}`;
+  if (job.kind === 'edit.resolve') return 'Open in Resolve';
   if (job.kind === 'build') {
     const what =
       typeof job.params.title === 'string' && job.params.title

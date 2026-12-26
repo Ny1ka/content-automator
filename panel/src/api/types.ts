@@ -374,6 +374,56 @@ export interface PolishApplied {
 }
 export interface PolishSuggestion { id: string; text: string; patch: StylePatch; evidence: number }
 
+/** engine/edit.py `Understanding`: the guidance read back, with no AI. */
+export interface EditUnderstanding {
+  format: 'short' | 'long' | 'square' | null;
+  length_s: number | null;
+  count: number;
+  which: string | null;
+  style: string[];
+  unread: string[];
+  notes: string[];
+  chips: { kind: string; icon: string; label: string }[];
+}
+export interface EditStart {
+  footage: string;
+  guidance?: string;
+  /** a saved style's slug, or `refs` + `style_name` to learn a new one */
+  style?: string;
+  refs?: string[];
+  style_name?: string;
+  /** [start_s, end_s] of the footage: "Use 0:48:12 instead" */
+  window?: [number, number];
+  target?: 'auto' | 'resolve' | 'ffmpeg';
+}
+export interface EditFootage { path: string; name: string; duration_s: number | null; height: number | null; indexed: boolean }
+/** engine/panel_api.py `style_summary` */
+export interface StyleCheck { score: number | null; measured: boolean; off: string[]; issues: string[]; warnings: string[]; retries: number }
+export interface EditDeliverable {
+  name: string;
+  job: string;
+  video: string | null;
+  ir: string;
+  timeline: string | null;
+  duration_s: number | null;
+  title: string | null;
+  window: [number, number];
+  style: StyleCheck | null;
+  moment: { start: number; end: number; label: string };
+  applied?: string[];
+  skipped?: { ask: string; why: string }[];
+  version?: number;
+}
+/** the `edit` job's result */
+export interface EditResult {
+  style: string;
+  style_name: string;
+  understood: EditUnderstanding;
+  deliverables: EditDeliverable[];
+  alternatives: { start: number; end: number; label: string }[];
+  target: 'resolve' | 'ffmpeg';
+}
+
 /** method -> [params, result] */
 export interface Methods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
@@ -431,5 +481,9 @@ export interface Methods {
   'polish.revert': [{ job: string; deliverable: string; version: number }, { version: number; timeline: string; versions: PolishVersion[]; resolve?: string; resolve_error?: string }];
   'polish.suggestions': [{ preset: string }, { preset: string; editable: boolean; suggestions: PolishSuggestion[] }];
   'polish.dismiss': [{ preset: string; id: string }, { ok: boolean }];
+  'edit.understand': [{ guidance: string; style?: string }, EditUnderstanding];
+  'edit.footage': [{ path: string }, EditFootage];
+  'edit.start': [EditStart, Job];
+  'edit.resolve': [{ job: string; deliverable: string }, Job];
 }
 export type Method = keyof Methods;

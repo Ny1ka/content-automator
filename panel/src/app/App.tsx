@@ -5,6 +5,7 @@ import type { SettingsPatch } from '../api/types';
 import { ClipsScreen } from '../clips/ClipsScreen';
 import { FirstRun } from '../firstrun/FirstRun';
 import { JobsScreen } from '../jobs/JobsScreen';
+import { EditScreen } from '../edit/EditScreen';
 import { PolishScreen } from '../polish/PolishScreen';
 import { PresetsScreen } from '../presets/PresetsScreen';
 import { SettingsSheet } from '../settings/SettingsSheet';
@@ -14,6 +15,7 @@ import { plainError } from './format';
 import './App.css';
 
 const TABS = [
+  { id: 'edit', label: 'New edit' },
   { id: 'jobs', label: 'Jobs' },
   { id: 'clips', label: 'Clips' },
   { id: 'presets', label: 'Presets' },
@@ -39,7 +41,7 @@ function Shell() {
   const { client, state } = useDaemon();
   const settings = useRpc('settings.get');
   const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
-  const [tab, setTab] = useState(() => windowTab(window.location.hash) ?? 'jobs');
+  const [tab, setTab] = useState(() => windowTab(window.location.hash) ?? 'edit');
   const [view, setView] = useState<'tabs' | 'settings'>('tabs');
   useEffect(() => {
     const onHash = () => {
@@ -141,6 +143,7 @@ function Shell() {
           </Banner>
         ) : null}
         {saveError ? <ErrorBanner text={saveError} /> : null}
+        {tab === 'edit' && s ? <EditScreen /> : null}
         {tab === 'jobs' && s ? <JobsScreen settings={s} onSettings={onSettings} onOpenClips={() => setTab('clips')} /> : null}
         {tab === 'clips' && s ? <ClipsScreen settings={s} onShowJobs={() => setTab('jobs')} /> : null}
         {tab === 'presets' && s ? <PresetsScreen settings={s} onSettings={onSettings} /> : null}
