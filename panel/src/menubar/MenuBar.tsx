@@ -94,7 +94,7 @@ export function MenuBar() {
   const active = all.filter((j) => j.state === 'running' || j.state === 'queued');
   const now = active.filter((j) => j.state === 'running');
   const next = active.filter((j) => j.state === 'queued');
-  const ready = all.filter((j) => j.state === 'done' && (j.kind === 'build' || j.kind === 'polish.apply' || j.kind === 'index')).slice(0, SHOWN_READY);
+  const ready = all.filter((j) => j.state === 'done' && (j.kind === 'build' || j.kind === 'edit' || j.kind === 'polish.apply' || j.kind === 'index')).slice(0, SHOWN_READY);
 
   async function indexVod() {
     const path = await h?.chooseFile?.();

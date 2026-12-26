@@ -221,7 +221,9 @@ you below: logging out and in, and the Resolve panel inside Resolve.
 
 Claude tested the engine side on a real index (2026-12-26): a new style from one reference, a saved
 style, an explicit window and style changes all finished with a style score. The screens are tested with
-a fake engine at 360 and 560 px, with axe. What needs you:
+a fake engine at 360 and 560 px, with axe. Claude also installed the build: the installed engine made a
+New edit, and the popover's New edit button opens the window. Your install hasn't done its first-run
+setup yet, so that comes up first. What needs you:
 
 - [ ] **The whole flow, with your own videos.** Open the menu-bar app and click New edit. Then:
   - drop one or two reference videos (or paste a link) and name the style;

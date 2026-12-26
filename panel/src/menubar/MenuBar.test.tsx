@@ -32,6 +32,16 @@ function busy(): FakeState {
 }
 
 describe('menu-bar app', () => {
+  it('lists a finished New edit under Ready, with its render', async () => {
+    const st = busy();
+    st.jobs.unshift(job({ id: 'e', kind: 'edit', state: 'done', params: { footage: '/m/stream.mp4', style: 'funny_short' }, result: st.edit.result as unknown as Record<string, unknown> }));
+    const openPath = vi.fn(async () => {});
+    mount(st, { openPath });
+    const row = (await screen.findByText('New edit · stream.mp4')).closest('article')!;
+    await userEvent.click(within(row).getByRole('button', { name: /^Play/ }));
+    expect(openPath).toHaveBeenCalledWith(expect.stringMatching(/c0_funny_short_v1\.mp4$/));
+  });
+
   it('shows what is running, what is next, and what is ready; plays and reveals renders', async () => {
     const openPath = vi.fn(async () => {});
     const st = busy();
