@@ -19,6 +19,16 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 LABEL = "com.contentautomator.engine"
+# launchd starts agents with PATH=/usr/bin:/bin:/usr/sbin:/sbin, which has no Homebrew: without this the
+# engine can't find ffmpeg/ffprobe and every job fails (found on the first real .pkg install, 2026-12-26).
+TOOL_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
+
+
+def agent_path(python: str) -> str:
+    """PATH for the agent: the bundle's own bin (uv), Homebrew, then the system's."""
+    bundle_bin = Path(python).parent.parent.parent.parent / "bin"  # runtime/python/bin/python3 → <root>/bin
+    dirs = [str(bundle_bin)] if (bundle_bin / "content-automator").exists() else []
+    return ":".join(dict.fromkeys([*dirs, *TOOL_DIRS]))
 
 
 def plist_path(home: Path | None = None) -> Path:
@@ -36,7 +46,11 @@ def make_plist(data_root: Path, *, python: str | None = None, workdir: Path | No
         "Label": LABEL,
         "ProgramArguments": [python or sys.executable, "-m", "engine.daemon"],
         "WorkingDirectory": str(workdir or Path(__file__).resolve().parent.parent),
-        "EnvironmentVariables": {"CA_DATA_DIR": str(data_root), "PYTHONUNBUFFERED": "1"},
+        "EnvironmentVariables": {
+            "CA_DATA_DIR": str(data_root),
+            "PYTHONUNBUFFERED": "1",
+            "PATH": agent_path(python or sys.executable),
+        },
         "RunAtLoad": True,
         # Restart after a crash, not after a clean exit (a second copy exits 0 when the lock is taken).
         "KeepAlive": {"SuccessfulExit": False},
