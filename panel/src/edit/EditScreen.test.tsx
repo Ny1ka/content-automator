@@ -21,7 +21,7 @@ describe('New edit', () => {
     st.presets.push(learnedPreset());
     mount(st);
     expect(await screen.findByRole('tab', { name: 'New edit', selected: true })).toBeInTheDocument();
-    const start = screen.getByRole('button', { name: 'Edit video' });
+    const start = await screen.findByRole('button', { name: 'Edit video' });
     expect(start).toBeDisabled();
     expect(screen.getByText('Pick a style and a video to start.')).toBeInTheDocument();
 
