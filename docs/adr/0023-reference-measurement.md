@@ -145,3 +145,27 @@ reference re-measures in seconds.
   0.8 in the FFmpeg overlay and baked into each Resolve caption clip). Finished renders get a plain
   gain trim to the target loudness, capped at −1 dBTP (`compile.ffmpeg.trim_loudness`). They had
   landed 0.9 LU hot.
+
+## Faster zoom checks (2026-12-26)
+
+The first real `.pkg` install found a build stuck in its style check for minutes. The output was a
+10 s clip of footage that moves every frame, so nearly every frame became a punch candidate. Each
+candidate's `verify.fit` tried 41 factors both ways at full size, with fresh FFTs every time: up to 400
+candidates at 0.4–1.3 s each. Gameplay moves constantly, so real VODs could hit the same thing.
+
+`fit` now:
+- reuses each pair's fixed-side spectrum and window;
+- skips the sweep when a plain shift already matches above `1 − FIT_GAIN`, since no zoom could then
+  pass;
+- sweeps half-size frames coarse to fine (every 4th factor, then the best one's neighbours);
+- measures the winning factor on the full frames, so `passes` and its thresholds are unchanged.
+
+No constant changed. Results on fresh `m42` truth renders (`eval.m42_measure_eval`, the same renders,
+cached index):
+
+| | Old `fit` | New `fit` |
+|---|---|---|
+| Results | 3/3 zoom-ins and 1/1 cuts per render; scale 1.192 and 1.252 | Identical, line for line |
+| Measure time, 9:16 / 1:1 | 19.5 s / 39.0 s | 13.5 s / 16.1 s |
+| One fit, worst case (768×427 band) | 1.31 s | 0.11 s |
+| The stuck build (candidate 1, AI on) | still in the check after 4 min | 45 s, done |

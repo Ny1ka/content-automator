@@ -118,11 +118,26 @@ def _zoom(a: F32, s: float) -> F32:
     return np.asarray(im, dtype=np.float32)
 
 
-def _shift(a: F32, b: F32) -> tuple[int, int]:
-    """Integer (dy, dx) that moves `a` onto `b` (phase correlation)."""
-    win = np.outer(np.hanning(a.shape[0]), np.hanning(a.shape[1])).astype(np.float32)
-    fa, fb = np.fft.fft2((a - a.mean()) * win), np.fft.fft2((b - b.mean()) * win)
-    r = fb * np.conj(fa)
+_WINDOWS: dict[tuple[int, int], F32] = {}
+
+
+def _window(shape: tuple[int, int]) -> F32:
+    if shape not in _WINDOWS:
+        if len(_WINDOWS) > 32:
+            _WINDOWS.clear()
+        _WINDOWS[shape] = np.outer(np.hanning(shape[0]), np.hanning(shape[1])).astype(np.float32)
+    return _WINDOWS[shape]
+
+
+def _spectrum(a: F32) -> npt.NDArray[np.complexfloating[Any, Any]]:
+    return np.fft.fft2((a - a.mean()) * _window(a.shape))
+
+
+def _shift(a: F32, b: F32, fb: npt.NDArray[np.complexfloating[Any, Any]] | None = None) -> tuple[int, int]:
+    """Integer (dy, dx) that moves `a` onto `b` (phase correlation). `fb`: b's spectrum, when the caller
+    compares many frames against the same b."""
+    fa = _spectrum(a)
+    r = (_spectrum(b) if fb is None else fb) * np.conj(fa)
     r /= np.maximum(np.abs(r), 1e-9)
     corr = np.fft.ifft2(r).real
     dy, dx = np.unravel_index(int(np.argmax(corr)), corr.shape)
@@ -141,20 +156,65 @@ def _ncc(a: F32, b: F32, dy: int, dx: int) -> float:
     return float((sa * sb).sum()) / den if den > 1e-6 else 0.0
 
 
+def _half(a: F32) -> F32:
+    """Half size by 2×2 averaging (the sweep runs on this; the verdict on full size)."""
+    h, w = (a.shape[0] // 2) * 2, (a.shape[1] // 2) * 2
+    return a[:h, :w].reshape(h // 2, 2, w // 2, 2).mean(axis=(1, 3), dtype=np.float32)
+
+
+def _match(
+    a: F32,
+    b: F32,
+    s: float,
+    fa: npt.NDArray[np.complexfloating[Any, Any]],
+    fb: npt.NDArray[np.complexfloating[Any, Any]],
+) -> float:
+    """How well a zoom by s explains the pair: s > 1 zooms `a` onto `b`, s < 1 zooms `b` onto `a`."""
+    if s >= 1:
+        az = _zoom(a, s)
+        return _ncc(az, b, *_shift(az, b, fb))
+    bz = _zoom(b, 1 / s)
+    return _ncc(bz, a, *_shift(bz, a, fa))
+
+
+COARSE = 4  # the sweep tries every 4th scale, then the neighbours of the best one
+
+
 def fit(a: F32, b: F32, scales: Sequence[float] = SCALES) -> tuple[float, float, float]:
-    """(best factor, its match, the match with no zoom). Factor > 1: `b` is `a` zoomed in."""
+    """(best factor, its match, the match with no zoom). Factor > 1: `b` is `a` zoomed in.
+
+    The sweep over factors runs on half-size frames, coarse to fine; the best factor is then measured on
+    the full frames, so `passes` judges full-size matches as before. A pair a plain shift already
+    explains too well for any zoom to gain FIT_GAIN skips the sweep."""
     if min(a.shape) < 16:
         return 1.0, 0.0, 0.0
-    base = _ncc(a, b, *_shift(a, b))
-    best = (1.0, base)
-    for s in scales:
-        az = _zoom(a, s)
-        if (m := _ncc(az, b, *_shift(az, b))) > best[1]:
-            best = (s, m)
-        bz = _zoom(b, s)
-        if (m := _ncc(bz, a, *_shift(bz, a))) > best[1]:
-            best = (1 / s, m)
-    return best[0], best[1], base
+    fa, fb = _spectrum(a), _spectrum(b)
+    base = _ncc(a, b, *_shift(a, b, fb))
+    if base > 1 - FIT_GAIN:
+        return 1.0, base, base
+    small = min(a.shape) >= 64
+    ha, hb = (_half(a), _half(b)) if small else (a, b)
+    hfa, hfb = (_spectrum(ha), _spectrum(hb)) if small else (fa, fb)
+    cands = sorted({*scales, *(1 / s for s in scales)})
+    tried: dict[float, float] = {}
+
+    def score(s: float) -> float:
+        if s not in tried:
+            tried[s] = _match(ha, hb, s, hfa, hfb)
+        return tried[s]
+
+    ups = [s for s in cands if s > 1]
+    downs = [s for s in cands if s < 1]
+    for side in (ups, downs):
+        coarse = side[COARSE // 2 :: COARSE] or side
+        best_i = side.index(max(coarse, key=score))
+        for s in side[max(0, best_i - COARSE + 1) : best_i + COARSE]:
+            score(s)
+    if not tried:
+        return 1.0, base, base
+    s_best = max(tried, key=lambda s: tried[s])
+    m = _match(a, b, s_best, fa, fb) if small else tried[s_best]
+    return (s_best, m, base) if m > base else (1.0, base, base)
 
 
 def passes(factor: float, match: float, base: float) -> bool:

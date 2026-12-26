@@ -21,6 +21,14 @@
   - **Installer:** the .pkg puts the app in `/Applications`, turns on Open at login and opens it.
 - The Resolve plugin's window can't navigate away from the panel or open pop-ups (end-of-spec review,
   docs/reviews/2026-12-24-end-of-spec.md).
+- Fixes from the first real install (2026-12-26):
+  - **Engine PATH:** the login agent now has Homebrew on its PATH. Without it, every job failed for want
+    of ffprobe.
+  - **Read-only install:** the legacy transcript and analysis caches no longer write into the installed
+    engine's folder.
+  - **Upgrades:** the menu-bar app reopens on the new version.
+  - **Style check speed:** zoom checks are 2–12× faster with identical results (ADR 0023). A clip of
+    constantly moving footage used to stall its build for minutes.
 - An "I'm streaming" pause that works without OBS (`paused_by_hand`). The engine status says why it's
   paused.
 - OpenTimelineIO export for free Resolve and Premiere (M7.3, ADR 0037):
