@@ -101,6 +101,8 @@ describe('menu-bar app', () => {
     await waitFor(() => expect(calls(st, 'index.submit')[0]!.params).toEqual({ vod: '/Users/me/Movies/new.mp4' }));
     await userEvent.click(screen.getByRole('button', { name: 'Review clips' }));
     expect(openWindow).toHaveBeenCalledWith('clips');
+    await userEvent.click(screen.getByRole('button', { name: 'New edit' }));
+    expect(openWindow).toHaveBeenCalledWith('edit');
   });
 
   it('hides shell-only buttons when there is no menu-bar host', async () => {

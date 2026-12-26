@@ -15,7 +15,7 @@ pub const OPENABLE: &[&str] = &[
 /// What "Index a VOD" offers (the same list as the Resolve plugin's picker).
 pub const VIDEO: &[&str] = &["mp4", "mov", "mkv", "flv", "ts", "m4v"];
 /// Tabs of the full window (panel/src/app/App.tsx).
-pub const TABS: &[&str] = &["jobs", "clips", "presets", "polish"];
+pub const TABS: &[&str] = &["edit", "jobs", "clips", "presets", "polish"];
 /// Tray states, each with its own icon.
 pub const STATES: &[&str] = &["idle", "working", "paused"];
 

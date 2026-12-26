@@ -124,8 +124,13 @@ export function MenuBar() {
         {error ? <Banner tone="danger" icon="alert" compact>{error}</Banner> : null}
 
         <div className="ca-actions">
+          {h?.openWindow ? (
+            <Button variant="primary" size="lg" icon="scissors" onClick={() => void h.openWindow?.('edit')}>
+              New edit
+            </Button>
+          ) : null}
           {h?.chooseFile ? (
-            <Button variant="primary" size="lg" icon="plus" onClick={() => void indexVod()}>
+            <Button variant={h.openWindow ? 'secondary' : 'primary'} size="lg" icon="plus" onClick={() => void indexVod()}>
               Index a VOD
             </Button>
           ) : null}
