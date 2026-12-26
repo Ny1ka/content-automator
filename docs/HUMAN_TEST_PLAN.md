@@ -216,3 +216,28 @@ you below: logging out and in, and the Resolve panel inside Resolve.
 - [ ] Windows (M7.4, ADR 0038): only a spike so far, so there's nothing to install. If you have a Windows PC
   with Resolve Studio, note its GPU (NVIDIA, Intel or AMD). That decides the video encoder the port
   targets first.
+
+## New edit
+
+Claude tested the engine side on a real index (2026-12-26): a new style from one reference, a saved
+style, an explicit window and style changes all finished with a style score. The screens are tested with
+a fake engine at 360 and 560 px, with axe. What needs you:
+
+- [ ] **The whole flow, with your own videos.** Open the menu-bar app and click New edit. Then:
+  - drop one or two reference videos (or paste a link) and name the style;
+  - drop a VOD and write a sentence, e.g. "a 60-second funny short of the part where I lose, big
+    captions";
+  - check the chips say what you meant, then click Edit video.
+
+  It should end with an edit you'd post after small fixes. Note anything it got wrong, and in which step.
+- [ ] **Dragging from Finder.** Drop a video on each drop zone, in both places:
+  - the Resolve panel (Workspace › Workflow Integrations);
+  - the menu-bar window.
+
+  Both should take the file. If one says "Dropping doesn't work here", the Choose file button still
+  should.
+- [ ] **Open in Resolve.** With Resolve open on a project, click Open in Resolve on a finished edit. The
+  timeline should appear in that project and become the current one.
+- [ ] **Use … instead.** Click one of the other moments. It should make a new edit of that part, in the
+  same style, without learning the style again.
+
