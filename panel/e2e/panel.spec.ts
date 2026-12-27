@@ -75,7 +75,7 @@ for (const width of WIDTHS) {
       await expect(page).toHaveScreenshot(`edit-empty-${width}.png`, { fullPage: true });
       await noOverflow(page);
       await page.getByRole('button', { name: /Funny short/ }).click();
-      await page.getByRole('textbox', { name: 'Paste the video’s path' }).fill('/Users/me/Movies/2026-12-18 stream.mp4');
+      await page.getByRole('textbox', { name: 'Paste a video or folder path' }).fill('/Users/me/Movies/2026-12-18 stream.mp4');
       await page.keyboard.press('Enter');
       await page.getByRole('textbox', { name: 'How should it be edited?' }).fill(MOCKUP_GUIDANCE);
       // the chips come back a moment after typing stops (debounced)
@@ -91,6 +91,19 @@ for (const width of WIDTHS) {
       await expect(page.getByText('4 min left')).toBeVisible();
       await expect(page).toHaveScreenshot(`edit-working-${width}.png`, { fullPage: true });
       await axe(page, 'new edit, working');
+      await noOverflow(page);
+    });
+
+    test('new edit on a folder matches its baseline', async ({ page }) => {
+      const st = fakeState();
+      st.presets.push(learnedPreset());
+      await withDaemon(page, st);
+      await page.goto('/');
+      await page.getByRole('button', { name: /Funny short/ }).click();
+      await page.getByRole('button', { name: 'Use your recordings folder (Movies)' }).click();
+      await expect(page.getByText('Movies · 3 videos · 1 indexed')).toBeVisible();
+      await expect(page).toHaveScreenshot(`edit-folder-${width}.png`, { fullPage: true });
+      await axe(page, 'new edit, folder');
       await noOverflow(page);
     });
 

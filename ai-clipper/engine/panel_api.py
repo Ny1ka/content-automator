@@ -728,9 +728,10 @@ def register(
         return understand(str(p.get("guidance") or ""), style_aspect=aspect).to_json()
 
     def edit_footage(path: str, index_root: Path) -> dict[str, Any]:
-        from .edit import footage_info
+        from .edit import footage_list
 
-        return footage_info(path, index_root)
+        ours = [settings.folder(k) for k in ("renders", "library", "styles")] + [engine.root]
+        return footage_list(path, index_root, exclude=ours)
 
     def submit_edit_resolve(p: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]

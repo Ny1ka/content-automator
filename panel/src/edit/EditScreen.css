@@ -30,3 +30,4 @@
 .ca-edit__actions .ca-btn { flex: 1 1 auto; }
 .ca-edit__alts { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .ca-edit__changes { display: flex; flex-direction: column; gap: var(--space-3); }
+.ca-edit__footage-actions { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; align-items: center; }

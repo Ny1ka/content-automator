@@ -51,6 +51,19 @@ with words of how I want to edit the video, and then it edits my video in the st
    plugin permission (`core:event:allow-listen`/`unlisten`). The zone's button or link field is the
    keyboard way in, and the fallback where dropping gives no path.
 
+8. **Footage can be a folder (added the same day).** `edit.footage` on a folder lists its videos, and
+   those one level down, newest first, at most 50. It never lists the app's own folders.
+   - **A light read for new videos:** silences, sounds, chat and context, plus what they need (audio,
+     transcript, loudness). That skips the proxy and vision stages, about 80% of an index by
+     `INDEX_STAGE_WEIGHTS`.
+   - **One scale across videos:** the part is found with `segments.find_many`, using one vocabulary and
+     one idf over every video's windows, so hits in different streams compare fairly. With one video
+     the result is exactly `find` (tested).
+   - **Candidates across videos:** without a described part, candidates are ranked by score. Each score
+     is a sum of z-scores within its own stream, so "how much it stands out there".
+   - **Only the picked video gets a full index** (the context stage re-runs once vision exists). A file
+     that can't be read is skipped and named in the editor's message.
+
 ## Consequences
 
 - New edit is the first tab of the panel and the window, and the popover's main button. The other tabs

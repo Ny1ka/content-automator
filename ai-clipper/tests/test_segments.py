@@ -12,7 +12,17 @@ from engine.client import DaemonClient, RpcCallError
 from engine.daemon import Daemon
 from engine.panel_api import build_handler, register, validate_build
 from engine.policy import EnginePolicy
-from engine.segments import _related, detected, find, from_markers, from_timestamps, list_segments, parse_clock, stem  # pyright: ignore[reportPrivateUsage]
+from engine.segments import (
+    _related,  # pyright: ignore[reportPrivateUsage]
+    detected,
+    find,
+    find_many,
+    from_markers,
+    from_timestamps,
+    list_segments,
+    parse_clock,
+    stem,
+)
 from engine.settings import Settings
 from engine.worker import JobContext
 from index.view import IndexView
@@ -93,6 +103,39 @@ def test_find_by_description_grows_to_the_segment(tmp_path: Path) -> None:
         find(view, "the a an")
     with pytest.raises(ValueError):
         list_segments(view, "magic")
+
+
+def _second_view(tmp_path: Path) -> IndexView:
+    """Another stream: mostly filler, with a door dash story at 40:00 and one passing internship mention."""
+    d = tmp_path / "b"
+    d.mkdir()
+    view = _view(d)
+    rows: list[dict[str, Any]] = []
+    for i in range(int(DUR // 20)):
+        t = i * 20.0
+        text = "chat what are we doing today"
+        if 2400 <= t < 2480:
+            text = "my door dash driver ate the fries and the door dash support said nothing"
+        elif t == 600:
+            text = "i might apply for an internship"
+        rows.append({"start": t, "end": t + 20, "text": text})
+    (view.dir / "context" / "timeline.json").write_text(json.dumps({"windows": rows, "duration": DUR}))
+    return view
+
+
+def test_find_many_ranks_hits_across_vods_on_one_scale(tmp_path: Path) -> None:
+    a = tmp_path / "a"
+    a.mkdir()
+    va, vb = _view(a), _second_view(tmp_path)
+    dash = find_many([va, vb], "the door dash story")
+    assert dash[0]["view"] == 1 and 2400 <= dash[0]["hit"] < 2480
+    intern = find_many([va, vb], "talking about the riot internship")
+    assert intern[0]["view"] == 0 and intern[0]["title"] == "Internship talk"  # the long talk beats a passing mention
+    # one VOD: exactly what find gives
+    one = find_many([va], "the part where we talk about the Riot internship")
+    assert [{k: v for k, v in h.items() if k != "view"} for h in one] == find(
+        va, "the part where we talk about the Riot internship"
+    )
 
 
 def test_build_accepts_longform_title_and_kind() -> None:

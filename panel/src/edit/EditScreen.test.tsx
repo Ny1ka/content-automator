@@ -4,7 +4,7 @@ import { RpcClient } from '../api/rpc';
 import { MOCKUP_GUIDANCE, fakeState, fakeWebSocketClass, job, learnedPreset, type FakeState } from '../../tests/fakeDaemon';
 import { App } from '../app/App';
 import { DropZone } from '../ui';
-import { editStages, editorSay, findStageName, fmtHMS, refLabel, startHint } from './format';
+import { altLabel, editStages, editorSay, findStageName, fmtHMS, footageSummary, readingLabel, refLabel, startHint } from './format';
 
 function mount(st: FakeState) {
   const WS = fakeWebSocketClass(st);
@@ -23,10 +23,10 @@ describe('New edit', () => {
     expect(await screen.findByRole('tab', { name: 'New edit', selected: true })).toBeInTheDocument();
     const start = await screen.findByRole('button', { name: 'Edit video' });
     expect(start).toBeDisabled();
-    expect(screen.getByText('Pick a style and a video to start.')).toBeInTheDocument();
+    expect(screen.getByText('Pick a style and some footage to start.')).toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole('button', { name: /Funny short/ }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Paste the video’s path' }), '/Users/me/Movies/2026-12-18 stream.mp4{Enter}');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Paste a video or folder path' }), '/Users/me/Movies/2026-12-18 stream.mp4{Enter}');
     expect(await screen.findByText('2026-12-18 stream.mp4')).toBeInTheDocument();
     expect(screen.getByText('2:21:04 · 1080p')).toBeInTheDocument();
     expect(screen.getByText('Indexed')).toBeInTheDocument();
@@ -46,6 +46,32 @@ describe('New edit', () => {
     expect(calls(st, 'jobs.cancel')).toHaveLength(1);
   });
 
+  it('looks through a whole folder: the recordings folder in one click, and finds the part in any video', async () => {
+    const st = fakeState();
+    st.presets.push(learnedPreset());
+    mount(st);
+    await userEvent.click(await screen.findByRole('button', { name: /Funny short/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use your recordings folder (Movies)' }));
+    expect(await screen.findByText('Movies · 3 videos · 1 indexed')).toBeInTheDocument();
+    expect(screen.getByText('2026-12-22 stream.mp4')).toBeInTheDocument();
+    expect(screen.getByText(/Reads the 2 new videos first/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove 2026-12-20 stream.mp4' }));
+    expect(screen.getByText('Movies · 2 videos · 1 indexed')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit video' }));
+    expect(calls(st, 'edit.start')[0]!.params.footage).toEqual(['~/Movies/2026-12-22 stream.mp4', '~/Movies/2026-12-18 stream.mp4']);
+    expect(await screen.findByText('New edit · 2 videos')).toBeInTheDocument();
+  });
+
+  it('takes several dropped videos at once', async () => {
+    const st = fakeState();
+    mount(st);
+    const zone = (await screen.findByText('Drop your videos or a folder here')).closest('[data-dropzone]')!;
+    window.caHost = { daemonInfo: async () => ({ ok: false, error: 'x' }), resolveStatus: async () => ({}), pathForFile: (f) => `/m/${f.name}` };
+    fireEvent.drop(zone, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'a.mp4'), new File(['x'], 'b.mov')] } });
+    expect(await screen.findByText('2 videos · all indexed')).toBeInTheDocument();
+    delete window.caHost;
+  });
+
   it('learns a new style from dropped references and needs a name for it', async () => {
     const st = fakeState();
     mount(st);
@@ -58,7 +84,7 @@ describe('New edit', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Paste a link' }), 'https://www.tiktok.com/@kai/video/7311{Enter}');
     expect(screen.getByText('tiktok.com/@kai/video/7311')).toBeInTheDocument();
     expect(screen.getByText('link · downloads when you start')).toBeInTheDocument();
-    await userEvent.type(screen.getByRole('textbox', { name: 'Paste the video’s path' }), '/m/vod.mp4{Enter}');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Paste a video or folder path' }), '/m/vod.mp4{Enter}');
     const start = screen.getByRole('button', { name: 'Edit video' });
     expect(start).toBeDisabled();
     await userEvent.type(screen.getByRole('textbox', { name: 'Save the style as' }), 'Kai’s reels');
@@ -77,7 +103,7 @@ describe('New edit', () => {
     st.edit.startAs = 'done';
     mount(st);
     await userEvent.click(await screen.findByRole('button', { name: /Funny short/ }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Paste the video’s path' }), '/m/vod.mp4{Enter}');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Paste a video or folder path' }), '/m/vod.mp4{Enter}');
     await userEvent.click(await screen.findByRole('button', { name: 'Edit video' }));
     expect(await screen.findByText('I can’t believe the bot beat me')).toBeInTheDocument();
     expect(screen.getByText('1:12:40–1:13:38 of vod.mp4')).toBeInTheDocument();
@@ -175,7 +201,10 @@ describe('edit format', () => {
     expect(editStages({ ...j, stage: 'edit:index:transcript', params: {} }).map((s) => `${s.name}:${s.status}`)).toEqual([
       'Read the footage:active', 'Find the moment:pending', 'Edit:pending', 'Check it matches the style:pending',
     ]);
-    expect(startHint(true, [], false)).toMatch(/reads it first/);
+    expect(startHint(true, [], [{ path: '/a.mp4', name: 'a.mp4', duration_s: 60, height: 720, indexed: false }])).toMatch(/reads it first/);
+    expect(footageSummary([{ path: '/a', name: 'a', duration_s: 1, height: 1, indexed: true }, { path: '/b', name: 'b', duration_s: 1, height: 1, indexed: false }], 3)).toBe('2 videos · 1 indexed · the newest 2 of 5');
+    expect(altLabel({ start: 2892, footage: '/m/2026-12-20 stream.mp4' }, true)).toBe('Use 2026-12-20 stream.mp4 at 48:12 instead');
+    expect(readingLabel('edit:index:3/12:transcript')).toBe('Reading video 3 of 12');
   });
 
   it('says what it did with the words before offering the other moments', () => {

@@ -13,6 +13,9 @@
   - **Where it is:** the first tab of the Resolve panel and the menu-bar window, and the popover's main
     button.
   - **New RPCs:** `edit.understand`, `edit.footage`, `edit.start` and `edit.resolve`.
+- **New edit on a folder:** the footage can be several videos or a whole folder. Use the recordings
+  folder from Settings in one click, or choose or drop one. It reads new videos lightly, finds the right
+  part in any of them, then fully indexes and edits only the one it picks.
 - **A DropZone component (design/proposals/DropZone.md):** drop files from Finder in Resolve's plugin and
   in the menu-bar app, or use its button or link field.
 

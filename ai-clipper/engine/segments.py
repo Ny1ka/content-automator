@@ -119,13 +119,11 @@ def find(view: IndexView, text: str, *, limit: int = 3) -> list[dict[str, Any]]:
     """Rank timeline windows by tf-idf overlap with the description; grow the best hits to their segment.
 
     Windows are scored on their full transcript (the timeline keeps only an excerpt) plus on-screen text."""
-    from context.segments import STOP
+    return [{k: v for k, v in h.items() if k != "view"} for h in find_many([view], text, limit=limit)]
 
-    if not view.has("context/timeline.json"):
-        raise FileNotFoundError("this VOD has no context timeline yet; index it again to search by description")
-    q = [stem(w) for w in _WORD.findall(text.lower()) if w not in STOP]
-    if not q:
-        raise ValueError("describe the part with a few words, like “talking about Riot internships”")
+
+def _search_docs(view: IndexView) -> tuple[list[dict[str, Any]], list[list[str]], list[Counter[str]]]:
+    """A VOD's timeline windows, the words spoken in each, and each window's stemmed bag of words."""
     rows: list[dict[str, Any]] = view.read_json("context/timeline.json")["windows"]
     words = view.words if view.has("transcript.json") else []
     spoken: list[list[str]] = [[] for _ in rows]
@@ -142,10 +140,28 @@ def find(view: IndexView, text: str, *, limit: int = 3) -> list[dict[str, Any]]:
     for i, r in enumerate(rows):
         body = " ".join(spoken[i]) if words else str(r["text"])
         docs.append(Counter(stem(w) for w in _WORD.findall((body + " " + " ".join(r.get("ocr", []))).lower())))
-    df = Counter(w for d in docs for w in set(d))
-    n = len(rows)
-    vocab = set(df)
-    groups = [_related(t, vocab) for t in q]
+    if not words:
+        spoken = [[str(r["text"])] for r in rows]
+    return rows, spoken, docs
+
+
+def find_many(views: list[IndexView], text: str, *, limit: int = 3) -> list[dict[str, Any]]:
+    """`find` across several VODs at once (New edit on a folder): one vocabulary and one idf over every
+    VOD's windows, so a hit in one VOD and a hit in another are scored on the same scale. Each hit says
+    which VOD it's in (`view`, an index into `views`). With one VOD this is exactly `find`."""
+    from context.segments import STOP
+
+    usable = [vi for vi, v in enumerate(views) if v.has("context/timeline.json")]
+    if not usable:
+        raise FileNotFoundError("this VOD has no context timeline yet; index it again to search by description")
+    q = [stem(w) for w in _WORD.findall(text.lower()) if w not in STOP]
+    if not q:
+        raise ValueError("describe the part with a few words, like “talking about Riot internships”")
+    per = {vi: _search_docs(views[vi]) for vi in usable}
+    all_docs = [d for vi in usable for d in per[vi][2]]
+    df = Counter(w for d in all_docs for w in set(d))
+    n = len(all_docs)
+    groups = [_related(t, set(df)) for t in q]
 
     def score(d: Counter[str]) -> float:
         total = 0.0
@@ -154,26 +170,34 @@ def find(view: IndexView, text: str, *, limit: int = 3) -> list[dict[str, Any]]:
                 total += max(min(d[t], 3) * math.log((1 + n) / (1 + df[t])) for t in g)
         return total
 
-    scores = [score(d) for d in docs]
-    # smooth over neighbours: a topic spans several windows
-    smooth = [sum(scores[max(0, i - 2) : i + 3]) for i in range(n)]
-    segs: list[dict[str, Any]] = []
-    if view.has("context/segments.json"):
-        segs = view.read_json("context/segments.json").get("segments", [])
+    ranked: list[tuple[float, int, int]] = []
+    for vi in usable:
+        scores = [score(d) for d in per[vi][2]]
+        m = len(scores)
+        # smooth over neighbours: a topic spans several windows (never across VODs)
+        ranked += [(sum(scores[max(0, i - 2) : i + 3]), vi, i) for i in range(m)]
+    ranked.sort(key=lambda r: -r[0])  # stable: ties keep VOD order, then time order
+    segs: dict[int, list[dict[str, Any]]] = {}
+    for vi in usable:
+        has = views[vi].has("context/segments.json")
+        segs[vi] = views[vi].read_json("context/segments.json").get("segments", []) if has else []
     out: list[dict[str, Any]] = []
-    for i in sorted(range(n), key=lambda k: -smooth[k]):
-        if smooth[i] <= 0 or len(out) >= limit:
+    for smooth, vi, i in ranked:
+        if smooth <= 0 or len(out) >= limit:
             break
+        rows, spoken, _ = per[vi]
+        view = views[vi]
         t = float(rows[i]["start"])
-        if any(o["start"] <= t < o["end"] for o in out):
+        if any(o["view"] == vi and o["start"] <= t < o["end"] for o in out):
             continue
-        host = next((s for s in segs if float(s["start"]) <= t < float(s["end"])), None)
+        host = next((s for s in segs[vi] if float(s["start"]) <= t < float(s["end"])), None)
         a, b = (float(host["start"]), float(host["end"])) if host else (max(0.0, t - 300), min(view.duration, t + 300))
         title = str(host["title"]) if host else text[:80]
         seg = _seg(len(out), a, b, title[:80], str(host["activity"]) if host else "", "find")
         seg["hit"] = round(t, 2)
-        seg["score"] = round(smooth[i], 2)
-        seg["snippet"] = (" ".join(spoken[i]) if words else str(rows[i]["text"]))[:120]
+        seg["score"] = round(smooth, 2)
+        seg["snippet"] = " ".join(spoken[i])[:120]
+        seg["view"] = vi
         out.append(seg)
     return out
 

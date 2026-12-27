@@ -67,3 +67,16 @@ New engine pieces:
 The drop zone has no design-system component; see `DropZone.md`. Everything else is an existing
 component: `PresetCard`, `TextArea`, `Chip`, `Progress`, `Stages`, `Thumb`, `StyleScore`, `ChatMessage`,
 `Composer`, `Button`, `Banner`.
+
+## Footage from a folder (2026-12-26, Nyika)
+
+Nyika wants New edit to "pull from multiple VODs": pick a folder and let it find the right video.
+
+- **Footage step:** the drop zone takes videos or a folder. Its actions are Choose file, Choose folder
+  (menu-bar app and Resolve) and a path field. Under it is one button, "Use your recordings folder (…)",
+  for the folder set in Settings.
+- **The list:** a chosen folder shows as "Movies · 12 videos · 4 indexed", with Clear. The newest four
+  rows show, each removable, with "Show all 12" and "Add a video" below.
+- **The caption** says how many new videos it will read first.
+- **Alternatives** name the video they're in: "Use 2026-12-20 stream.mp4 at 48:12 instead".
+

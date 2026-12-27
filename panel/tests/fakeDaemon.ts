@@ -662,9 +662,17 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
         ? st.edit.understood
         : { format: null, length_s: null, count: 1, which: null, style: [], unread: [], notes: [], chips: [] };
     case 'edit.footage': {
-      const path = String(params.path ?? '');
+      const path = String(params.path ?? '').replace(/\/+$/, '');
+      const name = path.split('/').pop() ?? '';
+      if (!name.includes('.')) {
+        // a folder: three recordings, the newest first, one of them indexed already
+        const videos = ['2026-12-22 stream.mp4', '2026-12-20 stream.mp4', '2026-12-18 stream.mp4'].map((n, i) => ({
+          path: `${path}/${n}`, name: n, duration_s: [7980, 10620, 8464][i]!, height: 1080, indexed: i === 2,
+        }));
+        return { folder: path, videos, more: 0 };
+      }
       if (!/\.(mp4|mov|mkv|m4v|webm|flv|ts)$/i.test(path)) throw new FakeRpcError(-32602, 'ValueError: choose a video file for the footage');
-      return { path, name: path.split('/').pop(), ...st.edit.footage };
+      return { folder: null, videos: [{ path, name, ...st.edit.footage }], more: 0 };
     }
     case 'edit.start': {
       const done = st.edit.startAs === 'done';
