@@ -232,6 +232,10 @@ setup yet, so that comes up first. What needs you:
   - check the chips say what you meant, then click Edit video.
 
   It should end with an edit you'd post after small fixes. Note anything it got wrong, and in which step.
+- [ ] **A folder of VODs.** Click "Use your recordings folder" (or Choose folder), describe a part you know
+  is in one of them, and click Edit video. It should edit that part from the right video. The first time,
+  it reads each new video (a few minutes an hour of footage); a second edit of the same folder should
+  start in about a minute.
 - [ ] **Dragging from Finder.** Drop a video on each drop zone, in both places:
   - the Resolve panel (Workspace › Workflow Integrations);
   - the menu-bar window.
