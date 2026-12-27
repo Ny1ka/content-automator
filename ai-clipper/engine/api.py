@@ -136,20 +136,29 @@ def run_index(
     progress: Callable[[str, float, float | None], None],
     *,
     root: Path | None = None,
+    only: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Run the index pipeline, reporting whole-job progress as weighted stage progress."""
+    """Run the index pipeline, reporting whole-job progress as weighted stage progress. `only`: those stages
+    and what they need (New edit's light pass over a folder); progress is then out of their weights."""
     from index.pipeline import index_vod
 
     done: dict[str, float] = {}
     t0 = time.monotonic()
+    scale = 1.0
+    if only is not None:
+        from index.pipeline import STAGES
+        from index.runner import _with_deps  # pyright: ignore[reportPrivateUsage]
+
+        wanted = _with_deps(only, {st.name: st for st in STAGES})
+        scale = 1.0 / max(0.01, sum(INDEX_STAGE_WEIGHTS.get(s, 0.05) for s in wanted))
 
     def on_stage(stage: str, frac: float, msg: str) -> None:
         done[stage] = frac
-        total = sum(INDEX_STAGE_WEIGHTS.get(s, 0.05) * f for s, f in done.items())
+        total = scale * sum(INDEX_STAGE_WEIGHTS.get(s, 0.05) * f for s, f in done.items())
         progress(f"index:{stage}", min(0.99, total), eta_from_rate(time.monotonic() - t0, total))
 
     extra = {k: v for k, v in params.items() if k != "vod"}
-    vod, out, recs = index_vod(str(params["vod"]), params=extra, progress=on_stage, root=root)
+    vod, out, recs = index_vod(str(params["vod"]), params=extra, only=only, progress=on_stage, root=root)
     return {
         "vod_hash": vod.hash,
         "dir": str(out),

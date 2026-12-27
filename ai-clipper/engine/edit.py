@@ -24,6 +24,10 @@ log = logging.getLogger("engine.edit")
 
 MAX_GUIDANCE = 500
 MAX_EDITS = 5
+MAX_FOOTAGE = 50  # videos one edit looks through (a folder): the newest first
+# New edit on several videos reads each with these stages (and what they need) to find the part, then
+# fully indexes only the videos it picks: proxy and vision are about 80% of an index (INDEX_STAGE_WEIGHTS).
+LIGHT_STAGES = {"silences", "sounds", "twitch", "context"}
 # Source seconds per output second: pass 1 trims pauses, so a 60 s short needs a bit more than 60 s of
 # stream. Starting value, not fitted (the m45 builds trimmed 8–22%).
 TRIM_ALLOWANCE = 1.15
@@ -262,6 +266,8 @@ class Moment:
     end: float
     label: str
     candidate: int | None = None  # rank among detected candidates, when it is one
+    source: int = 0  # which footage (an index into the job's videos)
+    score: float = 0.0
 
     def to_json(self) -> dict[str, Any]:
         return {"start": round(self.start, 2), "end": round(self.end, 2), "label": self.label}
@@ -281,50 +287,72 @@ def _clamp(a: float, b: float, length: float | None, duration: float, *, short: 
     return s, min(duration, s + want)
 
 
-def find_moments(view: Any, u: Understanding, fmt: str) -> tuple[list[Moment], list[Moment]]:
-    """(the moments to edit, other matches to offer). Shorts come from the detected candidates, steered by
-    the description; long-form from segments."""
+def find_moments(views: Any, u: Understanding, fmt: str) -> tuple[list[Moment], list[Moment]]:
+    """(the moments to edit, other matches to offer), from one VOD or several (a folder). Shorts come from
+    the detected candidates, steered by the description; long-form from segments. Across VODs, the
+    description is matched on one shared scale (`segments.find_many`) and candidates by their score (each
+    is a sum of z-scores within its own VOD, so "how much this stands out in its stream")."""
     from . import segments as seg
     from .find import find_candidates
 
+    vs: list[Any] = list(views) if isinstance(views, list | tuple) else [views]  # pyright: ignore[reportUnknownArgumentType]
     short = fmt != "long"
-    dur = float(view.duration)
+    durs = [float(v.duration) for v in vs]
     hits: list[dict[str, Any]] = []
     if u.which:
         try:
-            hits = seg.find(view, u.which, limit=max(3, u.count + 2))
+            hits = seg.find_many(vs, u.which, limit=max(3, u.count + 2) * (1 if len(vs) == 1 else 2))
         except (FileNotFoundError, ValueError) as err:
             log.info("find by description failed", extra={"error": str(err)})
+    cands: dict[int, list[Any]] = {}
+
+    def cands_of(vi: int) -> list[Any]:
+        if vi not in cands:
+            cands[vi] = find_candidates(vs[vi], k=30)
+        return cands[vi]
+
     if not short:
-        pool = hits or seg.detected(view) or [{"start": 0.0, "end": dur, "title": "The whole video"}]
+        pool: list[tuple[int, dict[str, Any]]] = [(int(h["view"]), h) for h in hits]
+        if not pool:
+            for vi, v in enumerate(vs):
+                found = seg.detected(v) or [{"start": 0.0, "end": durs[vi], "title": "The whole video"}]
+                if len(vs) > 1:  # rank parts across VODs by how much happens in them
+                    for h in found:
+                        a, b = float(h["start"]), float(h["end"])
+                        h["score"] = sum(c.score for c in cands_of(vi) if c.start < b and c.end > a)
+                pool += [(vi, h) for h in found]
+            if len(vs) > 1:
+                pool.sort(key=lambda x: -float(x[1].get("score", 0.0)))
         moments = [
-            Moment(*_clamp(float(h["start"]), float(h["end"]), u.length_s, dur, short=False), str(h.get("title") or ""))
-            for h in pool
-        ]
+            Moment(*_clamp(float(h["start"]), float(h["end"]), u.length_s, durs[vi], short=False),
+                   str(h.get("title") or ""), source=vi)
+            for vi, h in pool
+        ]  # fmt: skip
         return moments[: u.count], moments[u.count : u.count + 2]
-    cands = find_candidates(view, k=30)
     picked: list[Moment] = []
     if hits:
         for h in hits:  # the strongest candidate inside each found part, else a window around the hit
+            vi = int(h["view"])
             a, b = float(h["start"]), float(h["end"])
-            inside = [c for c in cands if c.start < b and c.end > a]
+            inside = [c for c in cands_of(vi) if c.start < b and c.end > a]
             if inside:
                 c = max(inside, key=lambda c: c.score)
-                s, e = _clamp(c.start, c.end, u.length_s, dur, short=True)
-                picked.append(
-                    Moment(s, e, c.snippet[:60] or str(h.get("title") or ""), c.rank if not u.length_s else None)
-                )
+                st, en = _clamp(c.start, c.end, u.length_s, durs[vi], short=True)
+                label = c.snippet[:60] or str(h.get("title") or "")
+                picked.append(Moment(st, en, label, c.rank if not u.length_s else None, source=vi, score=c.score))
             else:
                 t = float(h.get("hit", a))
-                s, e = _clamp(t - 10, t + 20, u.length_s, dur, short=True)
-                picked.append(Moment(s, e, str(h.get("snippet") or h.get("title") or "")[:60]))
+                st, en = _clamp(t - 10, t + 20, u.length_s, durs[vi], short=True)
+                picked.append(Moment(st, en, str(h.get("snippet") or h.get("title") or "")[:60], source=vi))
     else:
-        for c in cands:
-            s, e = _clamp(c.start, c.end, u.length_s, dur, short=True)
-            picked.append(Moment(s, e, c.snippet[:60], c.rank if not u.length_s else None))
+        every = [(vi, c) for vi in range(len(vs)) for c in cands_of(vi)]
+        every.sort(key=lambda x: -float(x[1].score))  # one VOD: the candidates' own rank order
+        for vi, c in every:
+            st, en = _clamp(c.start, c.end, u.length_s, durs[vi], short=True)
+            picked.append(Moment(st, en, c.snippet[:60], c.rank if not u.length_s else None, source=vi, score=c.score))
     distinct: list[Moment] = []
     for m in picked:
-        if all(m.end <= o.start or m.start >= o.end for o in distinct):
+        if all(m.source != o.source or m.end <= o.start or m.start >= o.end for o in distinct):
             distinct.append(m)
     return distinct[: u.count], distinct[u.count : u.count + 2]
 
@@ -355,11 +383,47 @@ def footage_info(path: str, index_root: Path) -> dict[str, Any]:
     return out
 
 
+def footage_list(path: str, index_root: Path, *, exclude: Sequence[Path] = ()) -> dict[str, Any]:
+    """The Footage step's list for a chosen file or folder. A folder gives its videos and those one level
+    down (OBS and Twitch downloads keep them flat or by date), newest first, at most MAX_FOOTAGE; never
+    this app's own folders (renders, the library, styles, the data folder), so picking ~/Movies is safe."""
+    f = Path(path).expanduser()
+    if not f.is_dir():
+        return {"folder": None, "videos": [footage_info(str(f), index_root)], "more": 0}
+    skip = [x.expanduser().resolve() for x in exclude]
+
+    def ours(d: Path) -> bool:
+        r = d.resolve()
+        return any(r == x or x in r.parents for x in skip)
+
+    found: list[Path] = []
+    for d in [f, *sorted(x for x in f.iterdir() if x.is_dir() and not x.name.startswith("."))]:
+        if ours(d):
+            continue
+        found += [
+            v for v in d.iterdir() if v.is_file() and v.suffix.lower() in VIDEO_EXT and not v.name.startswith(".")
+        ]
+    found.sort(key=lambda v: v.stat().st_mtime, reverse=True)
+    return {
+        "folder": str(f.resolve()),
+        "videos": [footage_info(str(v), index_root) for v in found[:MAX_FOOTAGE]],
+        "more": max(0, len(found) - MAX_FOOTAGE),
+    }
+
+
 def validate(p: dict[str, Any], known_styles: Sequence[str]) -> dict[str, Any]:
-    footage = Path(str(p.get("footage") or "")).expanduser()
-    if not footage.is_file() or footage.suffix.lower() not in VIDEO_EXT:
-        raise ValueError("choose a video file for the footage")
-    out: dict[str, Any] = {"footage": str(footage.resolve()), "guidance": str(p.get("guidance") or "")[:MAX_GUIDANCE]}
+    raw_footage: Any = p.get("footage")
+    given: list[Any] = list(raw_footage) if isinstance(raw_footage, list) else [raw_footage]  # pyright: ignore[reportUnknownArgumentType]
+    footage: list[str] = []
+    for x in given:
+        f = Path(str(x or "")).expanduser()
+        if not f.is_file() or f.suffix.lower() not in VIDEO_EXT:
+            raise ValueError(f"choose video files for the footage ({f.name or 'nothing chosen'} isn't one)")
+        footage.append(str(f.resolve()))
+    footage = list(dict.fromkeys(footage))
+    if len(footage) > MAX_FOOTAGE:
+        raise ValueError(f"an edit looks through at most {MAX_FOOTAGE} videos at once")
+    out: dict[str, Any] = {"footage": footage, "guidance": str(p.get("guidance") or "")[:MAX_GUIDANCE]}
     raw: list[Any] = list(p.get("refs") or [])
     from styles.store import PresetStore
 
@@ -383,6 +447,8 @@ def validate(p: dict[str, Any], known_styles: Sequence[str]) -> dict[str, Any]:
         if not (isinstance(w, list) and len(w) == 2 and all(isinstance(x, int | float) for x in w) and w[0] < w[1]):  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
             raise ValueError("window must be [start_s, end_s]")
         out["window"] = [float(w[0]), float(w[1])]  # pyright: ignore[reportUnknownArgumentType]
+        if len(footage) != 1:
+            raise ValueError("a picked part needs exactly one video")
     target = str(p.get("target") or "auto")
     if target not in ("auto", "resolve", "ffmpeg"):
         raise ValueError("target must be auto, resolve or ffmpeg")
@@ -435,14 +501,33 @@ def run_edit(
     aspect = str(pack.format.aspect)
     u = understand(str(p.get("guidance") or ""), style_aspect=aspect)
 
-    # 2. the footage
-    report = stage("index", span_learn, span_learn + 0.45)
-    run_index(
-        index_params(str(p["footage"]), root=engine.root),
-        lambda s, f, _eta=None: report(s, f),
-        root=engine.root / "index",
-    )
-    view = engine.view(str(p["footage"]))
+    # 2. the footage: one video is indexed fully; several get a light read first (enough to find the part)
+    raw_footage: Any = p["footage"]
+    paths: list[str] = list(raw_footage) if isinstance(raw_footage, list) else [str(raw_footage)]  # pyright: ignore[reportUnknownArgumentType]
+    unreadable: list[dict[str, str]] = []
+    light = len(paths) > 1
+    a_idx, b_idx = span_learn, span_learn + 0.45
+    readable: list[str] = []
+    for k, f in enumerate(paths):
+        lo = a_idx + (b_idx - a_idx) * k / len(paths)
+        hi = a_idx + (b_idx - a_idx) * (k + 1) / len(paths)
+        report = stage("index", lo, hi)
+        try:
+            run_index(
+                index_params(f, root=engine.root),
+                lambda s, fr, _eta=None, report=report, k=k: report(f"{k + 1}/{len(paths)}:{s}", fr),
+                root=engine.root / "index",
+                only=LIGHT_STAGES if light else None,
+            )
+            readable.append(f)
+        except Exception as err:  # one bad file in a folder doesn't stop the edit
+            if not light:
+                raise
+            log.warning("footage unreadable", extra={"path": f, "error": str(err)})
+            unreadable.append({"path": f, "why": str(err)[:200]})
+    if not readable:
+        raise ValueError("couldn't read any of those videos")
+    views = [engine.view(f) for f in readable]
 
     # 3. the part
     ctx.progress("edit:find", span_learn + 0.46)
@@ -451,18 +536,30 @@ def run_edit(
         w = p["window"]
         moments, others = [Moment(float(w[0]), float(w[1]), "the part you picked")], []
     else:
-        moments, others = find_moments(view, u, fmt)
+        moments, others = find_moments(views, u, fmt)
     if not moments:
-        raise ValueError("couldn't find a moment to edit in that video")
+        raise ValueError("couldn't find a moment to edit in " + ("those videos" if light else "that video"))
 
-    # 4–6. build, style changes, render and check
+    # 4–6. finish indexing the videos picked, then build, style changes, render and check
     resolve, render_with = plan_target(str(p.get("target", "auto")), resolve_running())
     deliverables: list[dict[str, Any]] = []
     a0 = span_learn + 0.5
+    ready: set[int] = set() if light else set(range(len(views)))
     for k, m in enumerate(moments):
         lo = a0 + (0.99 - a0) * k / len(moments)
         hi = a0 + (0.99 - a0) * (k + 1) / len(moments)
         report = stage("build", lo, hi)
+        base = 0.0
+        if m.source not in ready:
+            base = 0.4
+            run_index(
+                index_params(readable[m.source], root=engine.root),
+                lambda s, fr, _eta=None, report=report: report("prepare", 0.4 * fr),
+                root=engine.root / "index",
+            )
+            views[m.source] = engine.view(readable[m.source])
+            ready.add(m.source)
+        view = views[m.source]
         restyle = bool(u.style)
         results = build(
             view,
@@ -480,24 +577,29 @@ def run_edit(
             resolve=resolve and not restyle,
             render_with=render_with,
             router=router,
-            progress=lambda s, f, report=report, scale=0.6 if restyle else 1.0: report(s, f * scale),
+            progress=lambda s, f, report=report, base=base, scale=(1 - base) * (0.6 if restyle else 1.0): report(
+                s, base + f * scale
+            ),
             check=True,
             media=lambda: make_finder(settings, engine.root),
         )
         for r in results:
             d = _deliverable(r)
             if restyle:
-                report("restyle", 0.65)
+                report("restyle", base + (1 - base) * 0.65)
                 d |= restyle_and_render(polish(), r, u.style, settings, store, slug)
             d["moment"] = m.to_json()
+            d["footage"] = readable[m.source]
             deliverables.append(d)
     return {
         "style": slug,
         "style_name": pack.name,
         "understood": u.to_json(),
         "deliverables": deliverables,
-        "alternatives": [o.to_json() for o in others],
+        "alternatives": [o.to_json() | {"footage": readable[o.source]} for o in others],
         "target": "resolve" if resolve else "ffmpeg",
+        "searched": len(readable),
+        "unreadable": unreadable,
     }
 
 
