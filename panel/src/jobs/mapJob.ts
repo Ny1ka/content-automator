@@ -103,7 +103,11 @@ export function jobTitle(job: Job): string {
   if (job.kind === 'library.link') return `Download · ${String(job.params.url ?? 'link')}`;
   if (job.kind === 'detect') return `Detect clips · ${basename(String(job.params.vod ?? 'VOD'))}`;
   if (job.kind === 'learn') return `Learn style · ${String(job.params.name ?? job.params.slug ?? 'preset')}`;
-  if (job.kind === 'edit') return `New edit · ${basename(String(job.params.footage ?? 'video'))}`;
+  if (job.kind === 'edit') {
+    const f = job.params.footage;
+    const all = Array.isArray(f) ? f.map(String) : [String(f ?? 'video')];
+    return `New edit · ${all.length === 1 ? basename(all[0]!) : `${all.length} videos`}`;
+  }
   if (job.kind === 'edit.resolve') return 'Open in Resolve';
   if (job.kind === 'build') {
     const what =

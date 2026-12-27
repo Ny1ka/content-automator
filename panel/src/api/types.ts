@@ -386,17 +386,20 @@ export interface EditUnderstanding {
   chips: { kind: string; icon: string; label: string }[];
 }
 export interface EditStart {
-  footage: string;
+  /** one video, or several (a folder): New edit finds the right part in any of them */
+  footage: string | string[];
   guidance?: string;
   /** a saved style's slug, or `refs` + `style_name` to learn a new one */
   style?: string;
   refs?: string[];
   style_name?: string;
-  /** [start_s, end_s] of the footage: "Use 0:48:12 instead" */
+  /** [start_s, end_s] of the (one) video: "Use 0:48:12 instead" */
   window?: [number, number];
   target?: 'auto' | 'resolve' | 'ffmpeg';
 }
 export interface EditFootage { path: string; name: string; duration_s: number | null; height: number | null; indexed: boolean }
+/** edit.footage: a chosen file, or a folder's videos (newest first; `more` past the cap) */
+export interface EditFootageList { folder: string | null; videos: EditFootage[]; more: number }
 /** engine/panel_api.py `style_summary` */
 export interface StyleCheck { score: number | null; measured: boolean; off: string[]; issues: string[]; warnings: string[]; retries: number }
 export interface EditDeliverable {
@@ -410,6 +413,8 @@ export interface EditDeliverable {
   window: [number, number];
   style: StyleCheck | null;
   moment: { start: number; end: number; label: string };
+  /** the video this edit came from */
+  footage?: string;
   applied?: string[];
   skipped?: { ask: string; why: string }[];
   version?: number;
@@ -420,8 +425,11 @@ export interface EditResult {
   style_name: string;
   understood: EditUnderstanding;
   deliverables: EditDeliverable[];
-  alternatives: { start: number; end: number; label: string }[];
+  alternatives: { start: number; end: number; label: string; footage?: string }[];
   target: 'resolve' | 'ffmpeg';
+  /** how many videos it looked through, and any it couldn't read */
+  searched?: number;
+  unreadable?: { path: string; why: string }[];
 }
 
 /** method -> [params, result] */
@@ -482,7 +490,7 @@ export interface Methods {
   'polish.suggestions': [{ preset: string }, { preset: string; editable: boolean; suggestions: PolishSuggestion[] }];
   'polish.dismiss': [{ preset: string; id: string }, { ok: boolean }];
   'edit.understand': [{ guidance: string; style?: string }, EditUnderstanding];
-  'edit.footage': [{ path: string }, EditFootage];
+  'edit.footage': [{ path: string }, EditFootageList];
   'edit.start': [EditStart, Job];
   'edit.resolve': [{ job: string; deliverable: string }, Job];
 }

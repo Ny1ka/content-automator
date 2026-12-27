@@ -12,6 +12,8 @@ export interface DropZoneProps {
   /** lower-case extensions without the dot: ['mp4', 'mov'] */
   accept: string[];
   multiple?: boolean;
+  /** also take folders (a path whose name has no extension); the caller lists what's in them */
+  folders?: boolean;
   onFiles: (paths: string[]) => void;
   /** the keyboard way in: a "Choose file" Button or a link field */
   action?: ReactNode;
@@ -20,13 +22,14 @@ export interface DropZoneProps {
 }
 
 const ext = (p: string) => p.split('.').pop()?.toLowerCase() ?? '';
+const looksLikeFolder = (p: string) => !(p.replace(/\/+$/, '').split('/').pop() ?? '').includes('.');
 
 /**
  * Drop files or use the action (design/proposals/DropZone.md). In Resolve's plugin the page gets HTML drop
  * events and asks the host for each file's path; in the menu-bar app the window reports drops with a
  * position, and the zone under it takes them. The zone itself is not a focus stop: its action is.
  */
-export function DropZone({ icon, title, hint, accept, multiple, onFiles, action, disabled, className }: DropZoneProps) {
+export function DropZone({ icon, title, hint, accept, multiple, folders, onFiles, action, disabled, className }: DropZoneProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -40,7 +43,7 @@ export function DropZone({ icon, title, hint, accept, multiple, onFiles, action,
       setProblem('Dropping doesn’t work here: use the button instead.');
       return;
     }
-    const ok = known.filter((p) => accept.includes(ext(p)));
+    const ok = known.filter((p) => accept.includes(ext(p)) || (folders && looksLikeFolder(p)));
     if (!ok.length) {
       setProblem(`Only ${accept.slice(0, 4).join(', ')}${accept.length > 4 ? '…' : ''} files.`);
       return;

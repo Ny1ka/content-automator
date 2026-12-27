@@ -60,20 +60,60 @@ export function editorSay(r: EditResult): string {
   for (const s of skipped.filter((x, i) => skipped.findIndex((y) => y.ask === x.ask) === i)) {
     out.push(`Didn’t do “${s.ask}”: ${s.why || 'polish couldn’t make that change'}`.replace(/([^.!?])$/, '$1.'));
   }
+  const many = (r.searched ?? 1) > 1;
+  if (r.unreadable?.length) {
+    const names = r.unreadable.map((u) => basename(u.path));
+    out.push(`Couldn’t read ${names.length === 1 ? names[0] : `${names.length} videos (${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''})`}, so I skipped ${names.length === 1 ? 'it' : 'them'}.`);
+  }
   if (d[0]?.moment.label === 'the part you picked') out.push('This is the part you picked.');
   else if (r.alternatives.length) {
     const n = r.alternatives.length + d.length;
-    out.push(`Found ${n} matching moments and used the best ${d.length === 1 ? 'one' : d.length}. The others are here if you’d rather:`);
+    const where = many ? ` in ${r.searched} videos` : '';
+    out.push(`Found ${n} matching moments${where} and used the best ${d.length === 1 ? 'one' : d.length}. The others are here if you’d rather:`);
+  } else if (many) {
+    out.push(`Looked through ${r.searched} videos. ${d.length === 1 ? 'This was the best match.' : `These ${d.length} were the best matches.`}`);
   } else if (!applied.length && !skipped.length) out.push(d.length === 1 ? 'Here’s the edit.' : `Here are ${d.length} edits.`);
   return out.join(' ');
 }
 
 /** What the start button's caption says, so the wait isn't a surprise. */
-export function startHint(ready: boolean, refs: string[], indexed: boolean | undefined): string {
-  if (!ready) return 'Pick a style and a video to start.';
+export function startHint(ready: boolean, refs: string[], videos: EditFootage[]): string {
+  if (!ready) return 'Pick a style and some footage to start.';
   const parts: string[] = [];
+  const unread = videos.filter((v) => !v.indexed).length;
   if (refs.length) parts.push(`Learns the style (about 2 min a reference), then edits.`);
-  else parts.push(indexed ? 'Takes a minute or two.' : 'The first edit of a video reads it first: about 10 minutes an hour of footage.');
+  if (videos.length > 1) {
+    parts.push(unread ? `Reads the ${unread} new video${unread === 1 ? '' : 's'} first (a few minutes an hour of footage), then looks through all ${videos.length}.` : `Looks through all ${videos.length} videos.`);
+  } else if (!refs.length) {
+    parts.push(unread ? 'The first edit of a video reads it first: about 10 minutes an hour of footage.' : 'Takes a minute or two.');
+  }
   parts.push(refs.some(isLink) ? 'Nothing leaves this Mac but the link downloads.' : 'Everything stays on this Mac.');
   return parts.join(' ');
+}
+
+/** "12 videos · 4 indexed" (or one video's own length and size). */
+export function footageSummary(videos: EditFootage[], more = 0): string {
+  const n = videos.length;
+  const indexed = videos.filter((v) => v.indexed).length;
+  const parts = [`${n} video${n === 1 ? '' : 's'}`];
+  if (indexed) parts.push(indexed === n ? 'all indexed' : `${indexed} indexed`);
+  if (more) parts.push(`the newest ${n} of ${n + more}`);
+  return parts.join(' · ');
+}
+
+/** "Use 48:12 instead", or with several videos "Use stream.mp4 at 48:12 instead". */
+export function altLabel(a: { start: number; footage?: string }, several: boolean): string {
+  return several && a.footage ? `Use ${basename(a.footage)} at ${fmtHMS(a.start)} instead` : `Use ${fmtHMS(a.start)} instead`;
+}
+
+/** The progress line while it reads several videos: "edit:index:3/12:transcript" -> "Reading video 3 of 12". */
+export function readingLabel(stage: string | null | undefined): string | undefined {
+  const m = /^edit:index:(\d+)\/(\d+)/.exec(stage ?? '');
+  return m ? `Reading video ${m[1]} of ${m[2]}` : undefined;
+}
+
+/** The job's videos, whether it was sent one or several. */
+export function footageOf(params: Record<string, unknown>): string[] {
+  const f = params.footage;
+  return Array.isArray(f) ? f.map(String) : f ? [String(f)] : [];
 }

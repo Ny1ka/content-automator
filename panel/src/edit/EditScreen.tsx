@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { host } from '../api/host';
-import type { EditFootage, EditResult, EditStart, EditUnderstanding, Job, PolishApplied, PresetSummary } from '../api/types';
+import type { EditFootage, EditResult, EditStart, EditUnderstanding, Job, PolishApplied, PresetSummary, Settings } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, fmtEta, plainError } from '../app/format';
 import { jobTitle } from '../jobs/mapJob';
@@ -29,7 +29,7 @@ import {
   type IconName,
   type ItemKind,
 } from '../ui';
-import { editStages, editorSay, fmtHMS, footageMeta, isLink, refLabel, startHint } from './format';
+import { altLabel, editStages, editorSay, fmtHMS, footageMeta, footageOf, footageSummary, isLink, readingLabel, refLabel, startHint } from './format';
 import './EditScreen.css';
 
 const VIDEO = ['mp4', 'mov', 'mkv', 'm4v', 'webm', 'flv', 'ts'];
@@ -38,7 +38,7 @@ const LAST_JOB = 'ca.edit.job';
 const PLACEHOLDER = 'e.g. A 60-second funny short of the part where I lose to the bot. Big captions, no music.';
 
 /** The front door (design/proposals/NewEdit.md): a style, footage, a sentence, one button. */
-export function EditScreen() {
+export function EditScreen({ settings }: { settings?: Settings }) {
   const { client } = useDaemon();
   const [jobId, setJobId] = useState<string | null>(() => localStorage.getItem(LAST_JOB));
   const [form, setForm] = useState<Form>(EMPTY);
@@ -78,7 +78,7 @@ export function EditScreen() {
       <Done
         job={job}
         result={r}
-        onAgain={(window) => start({ ...(job.params as unknown as EditStart), refs: undefined, style_name: undefined, style: r.style, window })}
+        onAgain={(window, footage) => start({ ...(job.params as unknown as EditStart), refs: undefined, style_name: undefined, style: r.style, footage, window })}
         onNew={() => {
           follow(null);
           setForm((f) => ({ ...f, refs: [], styleName: '', style: r.style }));
@@ -96,6 +96,7 @@ export function EditScreen() {
       setUnderstood={setUnderstood}
       error={error ?? (failed ? (failed.state === 'cancelled' ? 'Cancelled. Nothing was changed.' : `The edit didn’t finish: ${plainError(failed.error)}`) : undefined)}
       onStart={(p) => start(p)}
+      recordings={settings?.folders.vods}
     />
   );
 }
@@ -104,19 +105,24 @@ interface Form {
   style: string | null;
   refs: string[];
   styleName: string;
-  footage: EditFootage | null;
+  /** the videos to look through: one file, several, or a folder's */
+  footage: EditFootage[];
+  folder: string | null;
+  more: number;
   guidance: string;
   target: 'auto' | 'resolve' | 'ffmpeg';
 }
-const EMPTY: Form = { style: null, refs: [], styleName: '', footage: null, guidance: '', target: 'auto' };
+const EMPTY: Form = { style: null, refs: [], styleName: '', footage: [], folder: null, more: 0, guidance: '', target: 'auto' };
 
-function NewEditForm({ form, setForm, understood, setUnderstood, error, onStart }: {
+function NewEditForm({ form, setForm, understood, setUnderstood, error, onStart, recordings }: {
   form: Form;
   setForm: (f: (f: Form) => Form) => void;
   understood?: EditUnderstanding;
   setUnderstood: (u: EditUnderstanding | undefined) => void;
   error?: string;
   onStart: (p: EditStart) => void;
+  /** Settings' recordings folder, offered as one click */
+  recordings?: string;
 }) {
   const { client } = useDaemon();
   const presets = useRpc('presets.list', {});
@@ -132,23 +138,35 @@ function NewEditForm({ form, setForm, understood, setUnderstood, error, onStart 
     return () => clearTimeout(t);
   }, [client, form.guidance, form.style, form.refs.length, setUnderstood]);
 
+  // A folder replaces what's chosen; files add to it (drop three VODs, or one and then another).
   const pickFootage = useCallback(
-    async (path: string) => {
+    async (paths: string[]) => {
       setFootageError(undefined);
-      try {
-        set({ footage: await client.call('edit.footage', { path }) });
-      } catch (e) {
-        setFootageError(plainError(e instanceof Error ? e.message : String(e)));
+      const errors: string[] = [];
+      for (const path of paths) {
+        try {
+          const got = await client.call('edit.footage', { path });
+          if (got.folder) {
+            if (!got.videos.length) errors.push(`There are no videos in ${basename(got.folder)}.`);
+            else setForm((f) => ({ ...f, footage: got.videos, folder: got.folder, more: got.more }));
+          } else {
+            setForm((f) => ({ ...f, folder: null, more: 0, footage: [...f.footage.filter((v) => !got.videos.some((g) => g.path === v.path)), ...got.videos] }));
+          }
+        } catch (e) {
+          errors.push(plainError(e instanceof Error ? e.message : String(e)));
+        }
       }
+      if (errors.length) setFootageError(errors.join(' '));
     },
-    [client],
+    [client, setForm],
   );
 
   const styleReady = form.refs.length ? !!form.styleName.trim() : !!form.style;
-  const ready = styleReady && !!form.footage;
+  const ready = styleReady && form.footage.length > 0;
   const submit = () => {
-    if (!ready || !form.footage) return;
-    const p: EditStart = { footage: form.footage.path, guidance: form.guidance.trim(), target: form.target };
+    if (!ready) return;
+    const paths = form.footage.map((v) => v.path);
+    const p: EditStart = { footage: paths.length === 1 ? paths[0]! : paths, guidance: form.guidance.trim(), target: form.target };
     if (form.refs.length) Object.assign(p, { refs: form.refs, style_name: form.styleName.trim() });
     else if (form.style) p.style = form.style;
     onStart(p);
@@ -165,23 +183,7 @@ function NewEditForm({ form, setForm, understood, setUnderstood, error, onStart 
         <StyleStep form={form} set={set} presets={presets.data?.presets} />
       </Step>
       <Step n={2} title="Footage">
-        {form.footage ? (
-          <FileRow
-            name={form.footage.name}
-            meta={footageMeta(form.footage)}
-            badge={form.footage.indexed ? 'Indexed' : undefined}
-            onRemove={() => set({ footage: null })}
-          />
-        ) : (
-          <DropZone
-            icon="film"
-            title="Drop your video here"
-            hint="A stream VOD or any recording. It stays on this Mac."
-            accept={VIDEO}
-            onFiles={([p]) => p && void pickFootage(p)}
-            action={<ChooseOrPaste label="Choose file" onPath={pickFootage} placeholder="Paste the video’s path" />}
-          />
-        )}
+        <FootageStep form={form} set={set} pick={pickFootage} recordings={recordings} />
         {footageError ? <p className="caption ca-edit__problem">{footageError}</p> : null}
       </Step>
       <Step n={3} title="How should it be edited?">
@@ -213,8 +215,79 @@ function NewEditForm({ form, setForm, understood, setUnderstood, error, onStart 
       <Button variant="primary" size="lg" icon="scissors" disabled={!ready} onClick={submit}>
         Edit video
       </Button>
-      <p className="caption ca-muted ca-edit__center">{startHint(ready, form.refs, form.footage?.indexed)}</p>
+      <p className="caption ca-muted ca-edit__center">{startHint(ready, form.refs, form.footage)}</p>
     </div>
+  );
+}
+
+const SHOWN_FOOTAGE = 4;
+
+function FootageStep({ form, set, pick, recordings }: { form: Form; set: (p: Partial<Form>) => void; pick: (paths: string[]) => Promise<void>; recordings?: string }) {
+  const [all, setAll] = useState(false);
+  const chooseFolder = host()?.chooseFolder;
+  const chooseFile = host()?.chooseFile;
+  const v = form.footage;
+  if (!v.length) {
+    return (
+      <>
+        <DropZone
+          icon="film"
+          title="Drop your videos or a folder here"
+          hint="One VOD, a few, or a folder of them: it finds the right part in any of them. It all stays on this Mac."
+          accept={VIDEO}
+          multiple
+          folders
+          onFiles={(paths) => void pick(paths)}
+          action={
+            <div className="ca-edit__footage-actions">
+              <ChooseOrPaste label="Choose file" onPath={(p) => void pick([p])} placeholder="Paste a video or folder path" />
+              {chooseFolder ? (
+                <Button size="sm" icon="layers" onClick={async () => { const f = await chooseFolder(recordings); if (f) void pick([f]); }}>
+                  Choose folder
+                </Button>
+              ) : null}
+            </div>
+          }
+        />
+        {recordings ? (
+          <Button size="sm" variant="secondary" icon="film" onClick={() => void pick([recordings])}>
+            {`Use your recordings folder (${basename(recordings)})`}
+          </Button>
+        ) : null}
+      </>
+    );
+  }
+  const shown = all ? v : v.slice(0, SHOWN_FOOTAGE);
+  const remove = (path: string) => set({ footage: v.filter((x) => x.path !== path), ...(v.length === 1 ? { folder: null, more: 0 } : {}) });
+  return (
+    <>
+      {v.length > 1 || form.folder ? (
+        <div className="ca-section-head">
+          <span className="caption ca-muted ca-edit__clip">
+            {`${form.folder ? `${basename(form.folder)} · ` : ''}${footageSummary(v, form.more)}`}
+          </span>
+          <span className="ca-spacer" />
+          <Button size="sm" variant="ghost" onClick={() => set({ footage: [], folder: null, more: 0 })}>
+            Clear
+          </Button>
+        </div>
+      ) : null}
+      {shown.map((f) => (
+        <FileRow key={f.path} name={f.name} meta={footageMeta(f)} badge={f.indexed ? 'Indexed' : undefined} onRemove={() => remove(f.path)} />
+      ))}
+      <div className="ca-row">
+        {v.length > SHOWN_FOOTAGE ? (
+          <Button size="sm" variant="ghost" onClick={() => setAll(!all)}>
+            {all ? 'Show fewer' : `Show all ${v.length}`}
+          </Button>
+        ) : null}
+        {chooseFile ? (
+          <Button size="sm" variant="ghost" icon="plus" onClick={async () => { const f = await chooseFile(); if (f) void pick([f]); }}>
+            Add a video
+          </Button>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -379,10 +452,11 @@ function FileRow({ name, meta, badge, icon = 'film', onRemove }: { name: string;
   );
 }
 
-function Working({ job, footage, understood, onCancel }: { job: Job; footage: EditFootage | null; understood?: EditUnderstanding; onCancel: () => void }) {
+function Working({ job, footage, understood, onCancel }: { job: Job; footage: EditFootage[]; understood?: EditUnderstanding; onCancel: () => void }) {
   const which = understood?.chips.find((c) => c.icon === 'search')?.label;
   const stages = editStages(job, which);
-  const now = stages.find((s) => s.status === 'active')?.name ?? 'Waiting for the engine';
+  const now = readingLabel(job.stage) ?? stages.find((s) => s.status === 'active')?.name ?? 'Waiting for the engine';
+  const unread = footage.filter((f) => !f.indexed).length;
   return (
     <div className="ca-edit">
       <div className="ca-card ca-edit__group">
@@ -397,20 +471,23 @@ function Working({ job, footage, understood, onCancel }: { job: Job; footage: Ed
         <Stages stages={stages} />
         <p className="caption ca-muted">You can close this window. It keeps going and tells you when it’s ready.</p>
       </div>
-      {footage && !footage.indexed ? (
+      {unread ? (
         <Banner tone="neutral" compact icon="info">
-          First time with this video: reading it takes about 10 minutes an hour of footage. After that, new edits of it take a minute or two.
+          {footage.length > 1
+            ? `Reading ${unread} new video${unread === 1 ? '' : 's'} first, then fully reading only the one it picks. After that, new edits of this footage are much quicker.`
+            : 'First time with this video: reading it takes about 10 minutes an hour of footage. After that, new edits of it take a minute or two.'}
         </Banner>
       ) : null}
     </div>
   );
 }
 
-function Done({ job, result, onAgain, onNew, error }: { job: Job; result: EditResult; onAgain: (window: [number, number]) => void; onNew: () => void; error?: string }) {
+function Done({ job, result, onAgain, onNew, error }: { job: Job; result: EditResult; onAgain: (window: [number, number], footage: string) => void; onNew: () => void; error?: string }) {
   const presets = useRpc('presets.list', {});
   const aspect = presets.data?.presets.find((p) => p.slug === result.style)?.aspect ?? '9:16';
   const [versions, setVersions] = useState<Record<string, PolishApplied>>({});
-  const footage = basename(String(job.params.footage ?? 'the video'));
+  const sent = footageOf(job.params);
+  const several = sent.length > 1;
   return (
     <div className="ca-edit">
       {error ? (
@@ -419,7 +496,7 @@ function Done({ job, result, onAgain, onNew, error }: { job: Job; result: EditRe
         </Banner>
       ) : null}
       {result.deliverables.map((d) => (
-        <Result key={`${d.job}/${d.name}`} d={d} styleName={result.style_name} aspect={aspect} footage={footage} applied={versions[d.name]} />
+        <Result key={`${d.job}/${d.name}`} d={d} styleName={result.style_name} aspect={aspect} footage={basename(d.footage ?? sent[0] ?? 'the video')} applied={versions[d.name]} />
       ))}
       <ChatMessage role="editor">
         {editorSay(result)}
@@ -427,8 +504,8 @@ function Done({ job, result, onAgain, onNew, error }: { job: Job; result: EditRe
       {result.alternatives.length ? (
         <div className="ca-edit__alts">
           {result.alternatives.map((a) => (
-            <Button key={a.start} size="sm" variant="secondary" onClick={() => onAgain([a.start, a.end])} title={a.label}>
-              {`Use ${fmtHMS(a.start)} instead`}
+            <Button key={`${a.footage ?? ''}:${a.start}`} size="sm" variant="secondary" onClick={() => onAgain([a.start, a.end], a.footage ?? sent[0]!)} title={a.label}>
+              {altLabel(a, several)}
             </Button>
           ))}
         </div>

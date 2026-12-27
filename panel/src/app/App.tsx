@@ -143,7 +143,7 @@ function Shell() {
           </Banner>
         ) : null}
         {saveError ? <ErrorBanner text={saveError} /> : null}
-        {tab === 'edit' && s ? <EditScreen /> : null}
+        {tab === 'edit' && s ? <EditScreen settings={s} /> : null}
         {tab === 'jobs' && s ? <JobsScreen settings={s} onSettings={onSettings} onOpenClips={() => setTab('clips')} /> : null}
         {tab === 'clips' && s ? <ClipsScreen settings={s} onShowJobs={() => setTab('jobs')} /> : null}
         {tab === 'presets' && s ? <PresetsScreen settings={s} onSettings={onSettings} /> : null}
