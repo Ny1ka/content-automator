@@ -154,6 +154,21 @@ async fn open_path(app: AppHandle, path: String) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Let the page play one media file, and say where it really is. Nothing else on the disk can be read this way:
+/// the scope in tauri.conf.json is empty, and only files `openable` accepts are added to it.
+#[tauri::command]
+async fn allow_video(app: AppHandle, path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = host::openable(&path)?;
+        app.asset_protocol_scope()
+            .allow_file(&p)
+            .map_err(|e| e.to_string())?;
+        Ok(p.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn open_window(app: AppHandle, tab: Option<String>) -> Result<(), String> {
     if let (Some(w), Some(tab)) = (panel(&app), tab) {
@@ -290,6 +305,7 @@ pub fn run() {
             choose_folder,
             choose_footage,
             open_path,
+            allow_video,
             open_window,
             shell_state,
             minimize,

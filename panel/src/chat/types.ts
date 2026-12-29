@@ -1,4 +1,5 @@
 import type { IconName } from '../ui';
+import type { ItemKind } from '../ui/kinds';
 import type { WorkStep } from '../ui';
 
 // What the engine's chat methods return (ai-clipper/chat/service.py). Each part says what to draw.
@@ -73,12 +74,51 @@ export interface ResultView {
   thumbnail: string | null;
   video: string | null;
   timeline: string;
+  /** as the user counts them: the first one they saw is 1 */
   version: number;
-  current: number;
+  /** the version that's open now */
+  current: boolean;
+  duration_s?: number;
   match: string | null;
 }
 
-export type ChatPart = TextPart | FilesPart | WorkPart | ResultPart | { type: 'range' };
+/** A part of an edit: picked here with two handles, or read from Resolve's timeline. */
+export interface ChatRange {
+  in_s: number;
+  out_s: number;
+  /** what to change there; without one, the message says it */
+  note?: string;
+  /** the edit it's in, and the version it was picked in: its times mean nothing in another */
+  job?: string;
+  deliverable?: string;
+  version?: number;
+}
+
+export interface RangePart {
+  type: 'range';
+  ranges: ChatRange[];
+}
+
+/** What a change will do. `undone`: it was made, but they went back to before it. */
+export interface PlanPart {
+  type: 'plan';
+  plan_id: string;
+  ops: { kind: ItemKind; label: string; detail: string }[];
+  status: 'open' | 'applying' | 'applied' | 'undone' | 'discarded' | 'expired';
+  /** the version it became */
+  n: number | null;
+  undo: boolean;
+}
+
+export type ChatPart = TextPart | FilesPart | WorkPart | ResultPart | RangePart | PlanPart;
+
+export interface ChatVersion {
+  version: number;
+  n: number;
+  note: string;
+  time: string;
+  current: boolean;
+}
 
 export interface ChatMessageData {
   id: string;
@@ -99,6 +139,7 @@ export interface ChatSend {
   text: string;
   footage?: string[];
   refs?: string[];
+  ranges?: ChatRange[];
   style?: string;
   /** This send's own name: sent again after a lost connection, it isn't answered twice. */
   key?: string;
@@ -116,6 +157,8 @@ export interface ChatMethods {
   'chat.send': [ChatSend, { thread: ChatSummary; message: ChatMessageData }];
   'chat.act': [{ message: string; action: string; args?: Record<string, unknown> }, { ok: boolean }];
   'chat.stop': [{ thread: string }, { stopped: number }];
+  'chat.versions': [{ thread: string }, { versions: ChatVersion[] }];
+  'chat.use_version': [{ thread: string; version: number }, { versions: ChatVersion[] }];
   'chat.rename': [{ id: string; title: string }, ChatSummary];
   'chat.delete': [{ id: string }, { ok: boolean }];
 }

@@ -1,10 +1,11 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { ChatMessageData, ChatPart, ChatSource, ChatThread, ResultView, WorkView } from '../src/chat/types';
+import type { ChatMessageData, ChatPart, ChatSource, ChatThread, ChatVersion, PlanPart, ResultView, WorkView } from '../src/chat/types';
 import type { EditFootage, EditResult, EditUnderstanding, PolishOutcome, PolishRangeView, PolishSelection, PolishSuggestion, PolishVersion, AiStatus, MediaStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
 
 export interface FakeState {
   /** the chats, newest first */
   chats: ChatThread[];
+  versions: ChatVersion[];
   settings: Settings;
   jobs: Job[];
   resolve: ResolveStatus;
@@ -386,10 +387,26 @@ export function result(over: Partial<ResultView> = {}): ChatPart {
     type: 'result', job: 'e1', deliverable: 'short_01', version: 1,
     view: {
       title: 'I can’t believe the bot beat me', range: '1:12:40–1:13:38', source: '2026-12-18 stream.mp4', duration: '0:58', aspect: '1080 / 1920',
-      thumbnail: null, video: '/Users/me/Movies/Content Automator/Renders/bot.mp4', timeline: 'short_01_v1', version: 1, current: 1, match: 'Matches Funny short', ...over,
+      thumbnail: null, video: '/Users/me/Movies/Content Automator/Renders/bot.mp4', timeline: 'short_01_v1', version: 1, current: true, duration_s: 58, match: 'Matches Funny short', ...over,
     },
   };
 }
+
+export function plan(over: Partial<PlanPart> = {}): ChatPart {
+  return {
+    type: 'plan', plan_id: 'p1', status: 'open', n: null, undo: false,
+    ops: [
+      { kind: 'caption', label: 'Bigger captions', detail: '4 captions, 0:08 to 0:14' },
+      { kind: 'zoom', label: 'Remove the zoom at 0:12', detail: '' },
+    ],
+    ...over,
+  };
+}
+
+export const VERSIONS: ChatVersion[] = [
+  { version: 2, n: 2, note: 'Bigger captions', time: new Date((NOW - 300) * 1000).toISOString(), current: true },
+  { version: 1, n: 1, note: 'First version', time: new Date((NOW - 3600) * 1000).toISOString(), current: false },
+];
 
 export const ASKED = 'a 60 second short of where I lose to the bot, big captions';
 export const UNDERSTOOD = 'A 60-second vertical short of where you lose to the bot, in your Funny short style. I’ll look through your last 3 streams.';
@@ -412,6 +429,7 @@ export function mockupChats(): ChatThread[] {
 export function fakeState(over: Partial<FakeState> = {}): FakeState {
   return {
     chats: [],
+    versions: structuredClone(VERSIONS),
     edit: { understood: mockupUnderstanding(), footage: { duration_s: 8464, height: 1080, indexed: true }, startAs: 'running', result: editResult() },
     settings: {
       schema: 1,
@@ -509,6 +527,11 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       const { messages: _m, source: _s, paused: _p, ...summary } = t;
       return { thread: summary, message: m };
     }
+    case 'chat.versions':
+      return { versions: st.versions };
+    case 'chat.use_version':
+      st.versions = st.versions.map((v) => ({ ...v, current: v.version === params.version }));
+      return { versions: st.versions };
     case 'chat.act':
       return { ok: true };
     case 'chat.stop':

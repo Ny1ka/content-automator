@@ -5,7 +5,8 @@ import type { CaHost, FileDrop, ShellState } from '../api/host';
 import { RpcClient } from '../api/rpc';
 import { App } from '../app/App';
 import { ago } from '../app/format';
-import { ASKED, UNDERSTOOD, fakeState, fakeWebSocketClass, learnedPreset, mockupChats, result, say, thread, work, worked, type FakeState } from '../../tests/fakeDaemon';
+import { ASKED, UNDERSTOOD, fakeState, fakeWebSocketClass, learnedPreset, mockupChats, plan, polishRange, result, say, thread, work, worked, type FakeState } from '../../tests/fakeDaemon';
+import { fromResolve, rangeLabel, rangesLabel } from './ranges';
 import { addedLabel, asAttachment, fromPaste, isFootage, withAdded } from './attach';
 import type { ChatEvent, ChatMessageData, ChatPart } from './types';
 
@@ -301,6 +302,152 @@ describe('what goes with a message', () => {
     expect(two.map((a) => a.value)).toEqual(['b', '/v/x']);
     expect(addedLabel(two)).toBe('The folder you added');
     expect(asAttachment({ kind: 'footage', value: '/v/Streams/' })).toEqual({ name: 'Streams', icon: 'folder' });
+  });
+});
+
+describe('changing an edit', () => {
+  const chat = (parts: ChatPart[] = []) => {
+    const st = fakeState({ chats: mockupChats() });
+    if (parts.length) st.chats[0]!.messages.push({ ...say('editor', parts), thread: 't1' });
+    return st;
+  };
+  const open = async (st: FakeState) => {
+    const m = mount(st);
+    await userEvent.click(await screen.findByRole('button', { name: /bot beat me/ }));
+    await screen.findByText('Edited in 7 min');
+    return m;
+  };
+  const menu = async (name: string) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name }));
+  };
+  const offline = (st: FakeState) => ((st.resolve = { state: 'offline' }), st);
+
+  it('shows a plan with Apply as the one main button, and follows it to Undo', async () => {
+    const st = chat([plan()]);
+    const { emit } = await open(st);
+    const card = screen.getByRole('region', { name: 'Plan' });
+    expect(card).toHaveTextContent('Bigger captions4 captions, 0:08 to 0:14');
+    expect(document.querySelectorAll('.ca-panel__chat .ca-btn--primary')).toHaveLength(1);
+    await userEvent.click(within(card).getByRole('button', { name: 'Apply' }));
+    const m = st.chats[0]!.messages.at(-1)!;
+    expect(calls(st, 'chat.act')[0]).toMatchObject({ message: m.id, action: 'apply' });
+    const now = (over: Parameters<typeof plan>[0]) => emit({ thread: 't1', type: 'message', message: { ...m, parts: [plan(over)] } });
+    now({ status: 'applying' });
+    expect(within(card).getByRole('button', { name: 'Discard' })).toBeDisabled();
+    now({ status: 'applied', n: 2, undo: true });
+    expect(card).toHaveTextContent('Applied as version 2');
+    await userEvent.click(within(card).getByRole('button', { name: 'Undo' }));
+    expect(calls(st, 'chat.act')[1]).toMatchObject({ action: 'undo' });
+    now({ status: 'applied', n: 2, undo: false }); // another change came after it
+    expect(within(card).queryByRole('button')).toBeNull();
+    now({ status: 'undone', n: 2 });
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Apply']);
+    now({ status: 'discarded' });
+    expect(screen.getByRole('region', { name: 'Plan' })).toHaveTextContent('Discarded. Nothing was changed.');
+    expect(within(screen.getByRole('region', { name: 'Plan' })).queryByRole('button')).toBeNull();
+  });
+
+  it('lists the versions behind the title, and goes back to one', async () => {
+    const st = chat();
+    await open(st);
+    expect(await box()).toHaveAttribute('placeholder', 'Ask for a change');
+    expect(screen.getByText('This edit')).toBeInTheDocument();
+    const title = screen.getByRole('button', { name: 'I can’t believe the bot beat me' });
+    await userEvent.click(title);
+    const list = await screen.findByRole('list', { name: 'Versions' });
+    expect(title).toHaveAttribute('aria-expanded', 'true');
+    expect(within(list).getAllByRole('listitem').map((x) => x.textContent)).toEqual([expect.stringContaining('Current'), expect.stringContaining('First version')]);
+    await userEvent.click(within(list).getByRole('button', { name: 'Revert' }));
+    expect(calls(st, 'chat.use_version')).toEqual([{ thread: 't1', version: 1 }]);
+    expect(screen.queryByRole('list', { name: 'Versions' })).toBeNull();
+  });
+
+  it('uses the range in Resolve, shows it, and lets go of it', async () => {
+    const st = chat();
+    st.polish.selection = { state: 'no_timeline' };
+    await open(st);
+    await waitFor(() => expect(calls(st, 'resolve.status').length).toBeGreaterThan(0));
+    await menu('Use the range in Resolve');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Open the edit’s timeline in Resolve');
+    st.polish.selection = { state: 'ok', ...polishRange() };
+    await menu('Use the range in Resolve');
+    const clear = await screen.findByRole('button', { name: 'Stop using the range' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    const got = fromResolve(st.polish.selection);
+    expect(screen.getByText(rangesLabel(got)!)).toBeInTheDocument();
+    expect(await box()).toHaveFocus();
+    await userEvent.type(await box(), 'bigger captions{Enter}');
+    expect(calls(st, 'chat.send')[0]).toEqual({ thread: 't1', text: 'bigger captions', ranges: got });
+    expect(clear).not.toBeInTheDocument(); // it was for that message only
+  });
+
+  it('brings in the notes on the markers, which need no words', async () => {
+    const st = chat();
+    st.polish.selection = { state: 'ok', ...polishRange(), fps: 60, reviews: [{ in: 480, out: 840, note: 'bigger captions' }, { in: 900, out: 960, note: ' ' }, { in: 1200, out: 1260, note: 'no zoom' }] };
+    await open(st);
+    await menu('Use the range in Resolve');
+    expect(await screen.findByText('2 parts of this edit')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove 0:20–0:21' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(calls(st, 'chat.send')[0]).toMatchObject({ text: '', ranges: [{ in_s: 8, out_s: 14, note: 'bigger captions' }] });
+  });
+
+  it('picks parts of the video with Resolve closed, by keyboard too', async () => {
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const videoUrl = vi.fn(async (p: string) => `asset://localhost${p}`);
+    fakeHost({ videoUrl });
+    const st = offline(chat());
+    await open(st);
+    await menu('Pick a part of this edit');
+    const picker = await screen.findByRole('region', { name: 'Pick a part' });
+    await waitFor(() => expect(picker.querySelector('video')).toHaveAttribute('src', expect.stringContaining('bot.mp4')));
+    const [start, end] = within(picker).getAllByRole('slider');
+    expect(start).toHaveFocus();
+    await userEvent.keyboard('{PageUp}{PageUp}{ArrowRight}');
+    expect(start).toHaveAttribute('aria-valuenow', '2.1');
+    expect(pause).toHaveBeenCalled(); // moving a handle shows that picture
+    act(() => end!.focus());
+    await userEvent.keyboard('{Home}');
+    expect(end).toHaveAttribute('aria-valuenow', '2.6'); // never past the other one
+    await userEvent.keyboard('{End}');
+    expect(end).toHaveAttribute('aria-valuenow', '58');
+    const note = within(picker).getByRole('textbox', { name: 'What to change here' });
+    await userEvent.type(note, 'no zoom{Enter}');
+    expect(note).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Remove 0:02–0:58' })).toBeInTheDocument();
+    await userEvent.type(note, 'louder music{Enter}');
+    await userEvent.click(within(picker).getByRole('button', { name: 'Done' }));
+    expect(await box()).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const edit = { job: 'e1', deliverable: 'short_01', version: 1, in_s: 2.1, out_s: 58 };
+    expect(calls(st, 'chat.send')[0]).toMatchObject({ ranges: [{ ...edit, note: 'no zoom' }, { ...edit, note: 'louder music' }] });
+  });
+
+  it('lets go of a part when the edit moves on to another version', async () => {
+    const st = offline(chat());
+    const { emit } = await open(st);
+    await menu('Pick a part of this edit');
+    await userEvent.click(await screen.findByRole('button', { name: 'Use this part' }));
+    expect(screen.queryByRole('region', { name: 'Pick a part' })).toBeNull();
+    expect(screen.getByText('Only 0:00–0:03')).toBeInTheDocument();
+    const { messages: _m, source: _s, paused: _p, ...t } = st.chats[0]!;
+    st.chats[0]!.current = { job: 'e1', deliverable: 'short_01', version: 2 };
+    emit({ thread: 't1', type: 'thread', summary: { ...t, current: st.chats[0]!.current } });
+    expect(screen.queryByText('Only 0:00–0:03')).toBeNull();
+  });
+
+  it('has no part to pick before there is an edit, and shows the ones that were sent', async () => {
+    const sent: ChatPart = { type: 'range', ranges: [{ in_s: 8, out_s: 14, note: 'bigger captions' }, { in_s: 3700, out_s: 3725 }] };
+    const st = offline(fakeState({ chats: [thread('t1', 'the bot beat me', [{ ...say('user', [sent]) }])] }));
+    mount(st);
+    await userEvent.click(await screen.findByRole('button', { name: /bot beat me/ }));
+    expect(await screen.findByText('0:08–0:14')).toBeInTheDocument();
+    expect(screen.getByText('bigger captions')).toBeInTheDocument();
+    expect(screen.getByText('1:01:40–1:02:05')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.queryByRole('menuitem', { name: /part of this edit|range/ })).toBeNull();
+    expect(rangeLabel({ in_s: 4, out_s: 4.2 })).toBe('0:04');
   });
 });
 

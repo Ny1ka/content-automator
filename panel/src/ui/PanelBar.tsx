@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx } from './cx';
+import { Icon } from './Icon';
 import { IconButton } from './IconButton';
 import './PanelBar.css';
 
@@ -26,8 +27,9 @@ export function PanelBar({ title, onBack, onSettings, onNew, onMinimize, windowe
       {onBack ? <IconButton icon="back" label="Back" onClick={onBack} /> : null}
       <h2 className={cx('ca-bar__title', 'ca-truncate', onBack && 'has-back')} {...drag}>
         {onTitle ? (
-          <button type="button" className="ca-bar__open ca-truncate" aria-expanded={!!titleOpen} title={title} onClick={onTitle}>
-            {title}
+          <button type="button" className="ca-bar__open" aria-expanded={!!titleOpen} title={title} onClick={onTitle}>
+            <span className="ca-truncate">{title}</span>
+            <Icon name="chevron-down" size={14} />
           </button>
         ) : (
           title

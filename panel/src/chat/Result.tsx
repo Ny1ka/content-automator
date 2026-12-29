@@ -6,7 +6,7 @@ import { EditResult } from '../ui';
 import type { ResultPart, ResultView } from './types';
 
 /** A finished edit. With Resolve open its main button opens it there, otherwise it plays. */
-export function Result({ part, view, enter }: { part: ResultPart; view: ResultView; enter: boolean }) {
+export function Result({ part, view, enter, quiet }: { part: ResultPart; view: ResultView; enter: boolean; quiet?: boolean }) {
   const { client } = useDaemon();
   const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
   const [opening, setOpening] = useState<string>();
@@ -35,6 +35,7 @@ export function Result({ part, view, enter }: { part: ResultPart; view: ResultVi
     <div className="ca-chat__result">
       <EditResult
         enter={enter}
+        quiet={quiet}
         title={view.title}
         range={view.range}
         duration={view.duration}

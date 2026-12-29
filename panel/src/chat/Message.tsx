@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Attachment, Button, ChatMessage, TextField, WorkSteps } from '../ui';
+import { Attachment, Button, ChatMessage, PlanPreview, TextField, WorkSteps } from '../ui';
+import { rangeLabel } from './ranges';
 import { Result } from './Result';
-import type { ChatAction, ChatMessageData, ChatPart, TextPart } from './types';
+import type { ChatAction, ChatMessageData, ChatPart, ChatSummary, PlanPart, ResultPart, TextPart } from './types';
 
 export interface MessageProps {
   m: ChatMessageData;
@@ -9,6 +10,10 @@ export interface MessageProps {
   last: boolean;
   /** It arrived while the chat was open, so it comes in word by word. History never moves. */
   fresh: boolean;
+  /** A plan is waiting: its Apply is the main button, not a result's. */
+  planning?: boolean;
+  /** The edit the chat is on. Only its card has a main button. */
+  current?: ChatSummary['current'];
   onSay: (text: string) => void;
   onAct: (message: string, action: string, args?: Record<string, unknown>) => void;
 }
@@ -39,7 +44,7 @@ export function Message(p: MessageProps) {
   );
 }
 
-function Part({ m, part, last, fresh, onSay, onAct }: MessageProps & { part: ChatPart }) {
+function Part({ m, part, last, fresh, planning, current, onSay, onAct }: MessageProps & { part: ChatPart }) {
   switch (part.type) {
     case 'text':
       return (
@@ -59,10 +64,50 @@ function Part({ m, part, last, fresh, onSay, onAct }: MessageProps & { part: Cha
     case 'work':
       return <WorkSteps {...part.view} />;
     case 'result':
-      return part.view ? <Result part={part} view={part.view} enter={fresh} /> : <p className="ca-chat__gone">This edit’s files are gone.</p>;
+      return part.view ? <Result part={part} view={part.view} enter={fresh} quiet={planning || !isOpen(part, current)} /> : <p className="ca-chat__gone">This edit’s files are gone.</p>;
+    case 'plan':
+      return <Plan part={part} enter={fresh} onAct={(a) => onAct(m.id, a)} />;
+    case 'range':
+      return (
+        <div className="ca-chat__files">
+          {part.ranges.map((r, i) => (
+            <Attachment key={i} name={rangeLabel(r)} meta={r.note ?? 'Part of the edit'} icon="flag" />
+          ))}
+        </div>
+      );
     default:
       return null;
   }
+}
+
+const CLOSED = { discarded: 'Discarded. Nothing was changed.', expired: 'Out of date. Ask again and I’ll redo it.' };
+
+function Plan({ part, enter, onAct }: { part: PlanPart; enter: boolean; onAct: (action: string) => void }) {
+  const { status } = part;
+  if (status === 'discarded' || status === 'expired') return <PlanPreview ops={part.ops} version="" status="closed" note={CLOSED[status]} />;
+  return (
+    <PlanPreview
+      enter={enter}
+      ops={part.ops}
+      version={`version ${part.n ?? ''}`}
+      status={status === 'applied' ? 'applied' : 'open'}
+      applying={status === 'applying'}
+      onApply={() => onAct('apply')}
+      // it was made once already: there's nothing to throw away, only to bring back
+      onDiscard={status === 'undone' ? undefined : () => onAct('discard')}
+      onUndo={part.undo ? () => onAct('undo') : undefined}
+    />
+  );
+}
+
+/** This card is the edit, and the version of it, that the chat is on. */
+export function isOpen(part: ResultPart, current: ChatSummary['current'] = null): boolean {
+  return !!part.view?.current && (!current || (part.job === current.job && part.deliverable === current.deliverable));
+}
+
+/** Its last plan still needs an answer. */
+export function planOpen(messages: ChatMessageData[]): boolean {
+  return messages.some((m) => m.parts.some((p) => p.type === 'plan' && (p.status === 'open' || p.status === 'applying')));
 }
 
 function Buttons({ part, last, onSay, onAct }: { part: TextPart; last: boolean; onSay: (text: string) => void; onAct: (action: string, args?: Record<string, unknown>) => void }) {

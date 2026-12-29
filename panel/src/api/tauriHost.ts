@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import type { CaHost, FileDrop, ShellState, TrayState } from './host';
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -57,6 +57,7 @@ export function tauriHost(call: Invoke = invoke, dragDrop: DragDropListen = list
     chooseFolder: (defaultPath) => call<string | null>('choose_folder', { defaultPath: defaultPath ?? null }),
     chooseFootage: (defaultPath) => call<string[]>('choose_footage', { defaultPath: defaultPath ?? null }),
     openPath: (path) => call<void>('open_path', { path }),
+    videoUrl: async (path) => convertFileSrc(await call<string>('allow_video', { path })),
     openWindow: (tab) => call<void>('open_window', { tab: tab ?? null }),
     setStatus: (state: TrayState) => call<void>('set_status', { state }),
     onShell: (cb) => {

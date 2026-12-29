@@ -4,3 +4,6 @@
 .ca-op > .ca-icon { margin-top: 3px; color: var(--ink-muted); }
 .ca-op__text { display: flex; flex-direction: column; min-width: 0; }
 .ca-plan__foot { display: flex; align-items: center; gap: var(--space-1); min-height: var(--control-sm); }
+.ca-plan.is-closed .ca-plan__ops { color: var(--ink-muted); }
+/* The badge's own tint on top of the card's leaves its text under 4.5:1 (design/proposals/PlanPreview-closed.md). */
+.ca-plan .ca-badge { background: transparent; padding-inline: 0; }

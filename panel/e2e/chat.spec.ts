@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ASKED, NOW, UNDERSTOOD, fakeState, learnedPreset, mockupChats, result, say, thread, work, worked, type FakeState } from '../tests/fakeDaemon';
+import { ASKED, NOW, UNDERSTOOD, fakeState, learnedPreset, mockupChats, plan, result, say, thread, work, worked, type FakeState } from '../tests/fakeDaemon';
 import { axe, macHost, noOverflow, withDaemon } from './helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
@@ -170,4 +170,92 @@ test('nothing in the chat moves under Reduce Motion', async ({ page }) => {
   await expect(page.locator('.ca-word').first()).toBeVisible();
   const moving = await page.evaluate(() => document.getAnimations().length);
   expect(moving).toBe(0);
+});
+
+/** The done chat, with a change planned in it. */
+function changing(over: Parameters<typeof plan>[0] = {}): FakeState {
+  const st = chats();
+  const t = st.chats[0]!;
+  t.messages.push({ ...say('user', ['bigger captions from 0:08 to 0:14, no zoom at 0:12']), thread: t.id });
+  t.messages.push({ ...say('editor', ['Here’s what I’d change.', plan(over)]), thread: t.id });
+  return st;
+}
+
+for (const [name, width, over] of [['plan', 380, {}], ['plan', 320, {}], ['applied', 380, { status: 'applied', n: 2, undo: true }]] as const) {
+  test(`a change, ${name}, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await withDaemon(page, changing(over), { tall: false });
+    await macHost(page, { mode: 'attached', minimized: false, width });
+    await page.goto('/#/window');
+    await page.getByRole('button', { name: /bot beat me/ }).click();
+    await expect(page.getByRole('region', { name: 'Plan' })).toBeInViewport();
+    await expect(page).toHaveScreenshot(`chat-${name}-${width}.png`);
+    await axe(page, name);
+    await noOverflow(page);
+    await page.getByRole('button', { name: 'I can’t believe the bot beat me' }).first().click();
+    await expect(page.getByRole('list', { name: 'Versions' })).toBeVisible();
+    if (name === 'plan') await expect(page).toHaveScreenshot(`chat-versions-${width}.png`);
+    await axe(page, 'versions');
+    await noOverflow(page);
+  });
+}
+
+for (const [scheme, width, height] of [['light', 420, 560], ['dark', 320, 420]] as const) {
+  test(`picking parts with Resolve closed (${scheme}, ${width} wide)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme });
+    const st = chats();
+    st.resolve = { state: 'offline' };
+    await withDaemon(page, st, { tall: false });
+    await macHost(page, { mode: 'free', minimized: false, width });
+    await page.goto('/#/window');
+    await page.getByRole('button', { name: /bot beat me/ }).click();
+    await page.getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('menuitem', { name: 'Pick a part of this edit' }).click();
+    const picker = page.getByRole('region', { name: 'Pick a part' });
+    const bar = (await picker.locator('.ca-part__bar').boundingBox())!;
+    const end = (await picker.getByRole('slider', { name: 'End' }).boundingBox())!;
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bar.x + bar.width / 2, end.y + 4, { steps: 4 });
+    await page.mouse.up();
+    await expect(picker.getByText('0:00–0:29')).toBeVisible();
+    // the same place to the pixel every time
+    for (const k of ['End', 'Shift+PageDown', 'Shift+PageDown', ...Array<string>(9).fill('PageDown')]) await picker.getByRole('slider', { name: 'End' }).press(k);
+    await expect(picker.getByText('0:00–0:29')).toBeVisible();
+    await picker.getByRole('textbox').fill('bigger captions');
+    await expect(picker.getByRole('button', { name: 'Add this part' })).toBeInViewport({ ratio: 1 });
+    expect((await picker.boundingBox())!.y).toBeGreaterThan(40); // all of it fits
+    await expect(page).toHaveScreenshot(`chat-pick-${width}.png`);
+    await axe(page, 'picker');
+    await noOverflow(page);
+    await picker.getByRole('button', { name: 'Add this part' }).click();
+    await picker.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByText('Only 0:00–0:29')).toBeVisible();
+    await expect(page).toHaveScreenshot(`chat-picked-${width}.png`);
+    await axe(page, 'picked');
+  });
+}
+
+test('the picker plays the picked part of the real video, and stops at its end', async ({ page }) => {
+  await page.setViewportSize({ width: 380, height: 800 });
+  const st = chats();
+  st.resolve = { state: 'offline' };
+  await withDaemon(page, st, { tall: false });
+  await macHost(page, { mode: 'free', minimized: false, width: 380 });
+  await page.addInitScript(() => Object.assign((window as unknown as { caHost: object }).caHost, { videoUrl: async () => '/clip.mp4' }));
+  await page.route('**/clip.mp4', (r) => r.fulfill({ path: 'e2e/clip.mp4', contentType: 'video/mp4', headers: { 'accept-ranges': 'bytes' } }));
+  await page.goto('/#/window');
+  await page.getByRole('button', { name: /bot beat me/ }).click();
+  await page.getByRole('button', { name: 'Add' }).click();
+  await page.getByRole('menuitem', { name: 'Pick a part of this edit' }).click();
+  const picker = page.getByRole('region', { name: 'Pick a part' });
+  const at = () => picker.locator('video').evaluate((v: HTMLVideoElement) => v.currentTime);
+  await expect(picker.locator('video')).toHaveJSProperty('readyState', 4);
+  await picker.getByRole('slider', { name: 'End' }).press('Home'); // the shortest part, 0.5 s
+  await picker.getByRole('button', { name: 'Play this part' }).click();
+  await expect(picker.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(picker.getByRole('button', { name: 'Play this part' })).toBeVisible();
+  expect(await at()).toBeGreaterThanOrEqual(0.5);
+  expect(await at()).toBeLessThan(1.5);
 });

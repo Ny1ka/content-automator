@@ -1,0 +1,20 @@
+/* Pick a part of this edit (design/proposals/PartPicker.md). */
+.ca-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4); }
+.ca-part__picture { position: relative; justify-self: center; width: 100%; max-height: 40vh; overflow: hidden; border-radius: var(--radius-md); background: var(--fill); }
+.ca-part__picture video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ca-part__picture .is-playing { opacity: 0; }
+.ca-part__picture .is-playing:hover, .ca-part__picture .is-playing:focus-visible { opacity: 1; }
+.ca-part__bar { order: 1; position: relative; height: var(--control-md); margin: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--fill); touch-action: none; }
+.ca-part__range { position: absolute; inset-block: 0; background: var(--range-soft); border-block: 2px solid var(--range); }
+.ca-part__handle { position: absolute; inset-block: 0; width: var(--space-3); margin-left: calc(var(--space-3) / -2); border-radius: var(--radius-sm); background: var(--range); cursor: ew-resize; }
+.ca-part__handle::before { content: ''; position: absolute; inset: 0 calc(var(--space-2) * -1); }
+.ca-part__handle:focus-visible { z-index: 1; outline: 2px solid var(--ink); outline-offset: 2px; }
+.ca-part__times { display: flex; justify-content: space-between; }
+.ca-part__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+/* A tall or square picture stands beside the words, with the bar under both, so it all fits the smallest window. */
+.ca-part.is-tall { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; column-gap: var(--space-4); }
+.is-tall .ca-part__picture { grid-row: 1 / 4; width: auto; height: clamp(140px, 30vh, 260px); max-height: none; max-width: 40vw; }
+.is-tall .ca-part__times { grid-area: 1 / 2; }
+.is-tall .ca-input { grid-area: 2 / 2; align-self: start; }
+.is-tall .ca-part__foot { grid-area: 3 / 2; }
+.is-tall .ca-part__bar { grid-area: 4 / 1 / 5 / 3; }

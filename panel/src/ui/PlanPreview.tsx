@@ -16,7 +16,9 @@ export interface PlanPreviewProps {
   ops: PlanOp[];
   version: string;
   warning?: string;
-  status?: 'open' | 'applied';
+  /** closed: it was dropped or is out of date; `note` says which (design/proposals/PlanPreview-closed.md). */
+  status?: 'open' | 'applied' | 'closed';
+  note?: string;
   enter?: boolean;
   /** Apply was pressed and the change is being made (design/proposals/PlanPreview-applying.md). */
   applying?: boolean;
@@ -25,9 +27,9 @@ export interface PlanPreviewProps {
   onUndo?: () => void;
 }
 
-export function PlanPreview({ ops, version, warning, status = 'open', enter, applying, onApply, onDiscard, onUndo }: PlanPreviewProps) {
+export function PlanPreview({ ops, version, warning, status = 'open', note, enter, applying, onApply, onDiscard, onUndo }: PlanPreviewProps) {
   return (
-    <section className={cx('ca-card', 'ca-plan', enter && 'is-entering')} aria-label="Plan">
+    <section className={cx('ca-card', 'ca-plan', enter && 'is-entering', status === 'closed' && 'is-closed')} aria-label="Plan">
       <ol className="ca-plan__ops">
         {ops.map((o, i) => (
           <li key={i} className="ca-op">
@@ -41,7 +43,9 @@ export function PlanPreview({ ops, version, warning, status = 'open', enter, app
       </ol>
       {warning ? <Banner tone="warn" compact title={warning} /> : null}
       <footer className="ca-plan__foot">
-        {status === 'applied' ? (
+        {status === 'closed' ? (
+          <span className="caption ca-muted">{note}</span>
+        ) : status === 'applied' ? (
           <>
             <Badge tone="signal" icon="check">{`Applied as ${version}`}</Badge>
             <span className="ca-spacer" />
@@ -54,9 +58,11 @@ export function PlanPreview({ ops, version, warning, status = 'open', enter, app
         ) : (
           <>
             <span className="ca-spacer" />
-            <Button variant="ghost" size="sm" onClick={onDiscard} disabled={applying}>
-              Discard
-            </Button>
+            {onDiscard ? (
+              <Button variant="ghost" size="sm" onClick={onDiscard} disabled={applying}>
+                Discard
+              </Button>
+            ) : null}
             <Button variant="primary" size="sm" onClick={onApply} loading={applying}>
               Apply
             </Button>

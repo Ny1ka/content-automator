@@ -25,6 +25,8 @@ export interface CaHost {
   kind?: 'resolve' | 'menubar';
   /** Mac app only: open a file in its default app, open the panel, quit */
   openPath?(path: string): Promise<void>;
+  /** Where the page can play a video file from. Only media files, one at a time. */
+  videoUrl?(path: string): Promise<string>;
   openWindow?(tab?: string): Promise<void>;
   quit?(): Promise<void>;
   /** menu-bar app only: the tray icon follows the engine */

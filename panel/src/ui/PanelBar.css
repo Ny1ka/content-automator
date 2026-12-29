@@ -4,3 +4,6 @@
 .ca-bar__title { flex: 1; margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
 .ca-bar:has(.has-back):not(:has(.ca-lights)) { padding-left: var(--space-2); }
 .ca-bar__title.has-back { margin-left: 2px; }
+.ca-bar__open { appearance: none; display: inline-flex; align-items: center; gap: 2px; max-width: 100%; margin-left: calc(var(--space-1) * -1); padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background var(--dur-fast) var(--ease-standard); }
+.ca-bar__open:hover, .ca-bar__open[aria-expanded="true"] { background: var(--fill-hover); }
+.ca-bar__open > .ca-icon { flex: none; color: var(--ink-muted); }
