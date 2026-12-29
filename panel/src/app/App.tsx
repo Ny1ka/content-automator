@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { discoverDaemon } from '../api/host';
 import { RpcClient } from '../api/rpc';
-import type { SettingsPatch } from '../api/types';
+import type { Settings, SettingsPatch } from '../api/types';
 import { ChatPanel, type ChatView, type Drafts } from '../chat/ChatPanel';
 import { ClipsScreen } from '../clips/ClipsScreen';
 import { FirstRun } from '../firstrun/FirstRun';
@@ -9,10 +9,10 @@ import { JobsScreen } from '../jobs/JobsScreen';
 import { EditScreen } from '../edit/EditScreen';
 import { PolishScreen } from '../polish/PolishScreen';
 import { PresetsScreen } from '../presets/PresetsScreen';
-import { SettingsSheet } from '../settings/SettingsSheet';
+import { SettingsView } from '../settings/SettingsView';
 import { Banner, Button, EmptyState, Tabs } from '../legacy';
 import { PanelBar, SettingRow, SettingsSection } from '../ui';
-import { DaemonProvider, useDaemon, useRpc } from './daemon';
+import { DaemonProvider, useDaemon, useRpc, type RpcResult } from './daemon';
 import { plainError } from './format';
 import { Panel, usePanel } from './Panel';
 import { useMenuBarIcon } from './useMenuBarIcon';
@@ -45,18 +45,18 @@ export function App({ client }: { client?: RpcClient }) {
 function Framed() {
   const [minimized, setMinimized] = useState(false);
   const { tab, ready } = useMenuBarIcon(minimized);
+  const settings = useRpc('settings.get', undefined, { onSettings: true });
   return (
-    <Panel tab={tab} onMinimized={setMinimized}>
-      <Shell ready={minimized ? ready : null} />
+    <Panel tab={tab} appearance={settings.data?.appearance} onMinimized={setMinimized}>
+      <Shell ready={minimized ? ready : null} settings={settings} />
     </Panel>
   );
 }
 
 /** `ready`: the chat whose edit got ready while the panel was minimized. It opens on that. */
-function Shell({ ready }: { ready: string | null }) {
+function Shell({ ready, settings }: { ready: string | null; settings: RpcResult<Settings> }) {
   const { client, state } = useDaemon();
   const { windowed, minimized, onMinimize } = usePanel();
-  const settings = useRpc('settings.get');
   const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
   const [tab, setTab] = useState(() => windowTab(window.location.hash) ?? 'edit');
   const [view, setView] = useState<'chat' | 'settings' | 'tabs'>(() => (windowTab(window.location.hash) ? 'tabs' : 'chat'));
@@ -95,49 +95,53 @@ function Shell({ ready }: { ready: string | null }) {
     [client, settings],
   );
 
+  /** Videos picked in Settings are a message like any other: the chat learns from them, and says how it goes. */
+  const learn = useCallback(
+    async (refs: string[]) => {
+      try {
+        const got = await client.call('chat.send', { thread: null, text: refs.length > 1 ? 'Learn a style from these videos' : 'Learn a style from this video', refs });
+        setSaveError(undefined);
+        openChat(got.thread.id);
+      } catch (e) {
+        setSaveError(`Couldn’t start learning: ${plainError(e instanceof Error ? e.message : String(e))}`);
+      }
+    },
+    [client, openChat],
+  );
+
   const s = settings.data;
   const engineDown = state !== 'open' && !s;
   const lost = state !== 'open' && !!s;
 
   if (view === 'settings' && s) {
+    const old = (t: string) => {
+      setTab(t);
+      setView('tabs');
+    };
     return (
-      <>
-        <PanelBar title="Settings" onBack={() => setView('chat')} windowed={windowed} onMinimize={onMinimize} />
-        <div className="ca-app">
-        <main className="ca-app__body">
-          {saveError ? <ErrorBanner text={saveError} /> : null}
-          <SettingsSheet
-            settings={s}
-            onSettings={onSettings}
-            onShowJobs={() => {
-              setTab('jobs');
-              setView('tabs');
-            }}
-          />
-          <SettingsSection title="Everything else">
-            <p className="caption ca-muted ca-app__note">These are moving into the chat one by one. Until then they work here.</p>
-            {TABS.map((t) => (
-              <SettingRow
-                key={t.id}
-                label={t.label}
-                control={
-                  <Button
-                    size="sm"
-                    aria-label={`Open ${t.label}`}
-                    onClick={() => {
-                      setTab(t.id);
-                      setView('tabs');
-                    }}
-                  >
-                    Open
-                  </Button>
-                }
-              />
-            ))}
-          </SettingsSection>
-        </main>
-        </div>
-      </>
+      <SettingsView
+        settings={s}
+        onSettings={onSettings}
+        onBack={() => setView('chat')}
+        onLearn={learn}
+        onShowJobs={() => old('jobs')}
+        problem={saveError}
+        bar={{ windowed, onMinimize }}
+      >
+        <SettingsSection title="Everything else" hint="These are moving into the chat one by one. Until then they work here.">
+          {TABS.map((t) => (
+            <SettingRow
+              key={t.id}
+              label={t.label}
+              control={
+                <Button size="sm" aria-label={`Open ${t.label}`} onClick={() => old(t.id)}>
+                  Open
+                </Button>
+              }
+            />
+          ))}
+        </SettingsSection>
+      </SettingsView>
     );
   }
 

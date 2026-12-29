@@ -37,11 +37,12 @@ export interface RpcResult<T> {
   set: (v: T) => void;
 }
 
-/** Call `method` whenever the connection opens, on job events (throttled) and/or on an interval. */
+/** Call `method` whenever the connection opens, on job events (throttled), when settings or styles
+ * change, and/or on an interval. */
 export function useRpc<M extends Method>(
   method: M,
   params?: Methods[M][0],
-  opts: { onEvents?: boolean; intervalMs?: number; skip?: boolean } = {},
+  opts: { onEvents?: boolean; onSettings?: boolean; intervalMs?: number; skip?: boolean } = {},
 ): RpcResult<Methods[M][1]> {
   const { client, state } = useDaemon();
   const [data, setData] = useState<Methods[M][1]>();
@@ -87,11 +88,18 @@ export function useRpc<M extends Method>(
     };
   }, [client, state, opts.onEvents, reload]);
 
+  useEffect(() => (opts.onSettings ? client.onSettings(reload) : undefined), [client, opts.onSettings, reload]);
+
   useEffect(() => {
     if (!opts.intervalMs || state !== 'open') return;
     const t = setInterval(reload, opts.intervalMs);
     return () => clearInterval(t);
   }, [state, opts.intervalMs, reload]);
 
-  return { data, error, loading, reload, set: setData };
+  const set = useCallback((v: Methods[M][1]) => {
+    seq.current++; // what's still on its way is older than this
+    setLoading(false);
+    setData(v);
+  }, []);
+  return { data, error, loading, reload, set };
 }

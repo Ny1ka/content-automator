@@ -63,7 +63,7 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
   const list = useChatList();
   const id = view.at === 'chat' ? view.id : null;
   const { chat, error } = useChat(id, () => onView({ at: 'home' }));
-  const presets = useRpc('presets.list');
+  const presets = useRpc('presets.list', undefined, { onSettings: true });
   const engine = useRpc('engine.status', undefined, { onEvents: true, intervalMs: 5000 });
   const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
   const [problem, setProblem] = useState<string>();

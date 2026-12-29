@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { host, type ShellState } from '../api/host';
 import { EdgeTab, type EdgeTabProps } from '../ui';
-import { applyTheme } from './theme';
+import { applyTheme, type ThemeMode } from './theme';
 import '../ui/Panel.css';
 import './Panel.css';
 
@@ -31,7 +31,7 @@ const STEP = 16;
  * this draws what's in it: the tint, the grip over Resolve, and the tab when it's minimized. The content
  * stays mounted throughout, so the chat, the scroll and a half-typed message survive every move.
  */
-export function Panel({ tab = 'idle', onMinimized, children }: { tab?: EdgeTabProps['state']; onMinimized?: (on: boolean) => void; children: ReactNode }) {
+export function Panel({ tab = 'idle', appearance = 'system', onMinimized, children }: { tab?: EdgeTabProps['state']; appearance?: ThemeMode; onMinimized?: (on: boolean) => void; children: ReactNode }) {
   const h = host();
   const [shell, setShell] = useState(firstShell);
   // While it slides to the edge the window narrows; the content keeps its width and is cut off instead.
@@ -40,7 +40,7 @@ export function Panel({ tab = 'idle', onMinimized, children }: { tab?: EdgeTabPr
   const attached = shell.mode === 'attached';
   useEffect(() => onMinimized?.(shell.minimized), [onMinimized, shell.minimized]);
 
-  useEffect(() => applyTheme(attached ? 'dark' : 'system'), [attached]);
+  useEffect(() => applyTheme(attached ? 'dark' : appearance), [attached, appearance]);
   useEffect(() => {
     if (h?.onShell || h?.kind === 'resolve') document.documentElement.dataset.window = 'vibrant';
   }, [h]);

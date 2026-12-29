@@ -101,20 +101,59 @@ for (const width of WIDTHS) {
       await noOverflow(page);
     });
 
-    test('settings sheet matches its baseline', async ({ page }) => {
-      await withDaemon(page, fakeState());
+    test('settings pages match their baselines', async ({ page }) => {
+      const st = fakeState();
+      st.presets.push(learnedPreset());
+      await withDaemon(page, st);
       await page.goto('/');
       await page.getByRole('button', { name: 'Settings' }).click();
-      await expect(page.getByText('Library: 23 files')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeHidden(); // folded under More settings
+      await expect(page.getByRole('button', { name: /^DaVinci Resolve.*Connected/ })).toBeVisible();
       await expect(page).toHaveScreenshot(`settings-${width}.png`, { fullPage: true });
       await noOverflow(page);
-      await page.locator('summary', { hasText: 'More settings' }).focus();
-      await page.keyboard.press('Enter'); // native <details>: opens from the keyboard
-      await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
-      await expect(page).toHaveScreenshot(`settings-more-${width}.png`, { fullPage: true });
-      await axe(page, 'settings, more');
+      await axe(page, 'settings');
+      for (const [row, id, ready] of [
+        [/^Usual style/, 'styles', 'Learned from 3 videos'],
+        [/^What edits include/, 'include', 'Sound effects'],
+        [/^Folders/, 'folders', 'Finished edits'],
+        [/^Memes and media/, 'media', 'Library: 23 files'],
+        [/^Twitch/, 'twitch', 'Not connected'],
+        [/^DaVinci Resolve/, 'resolve', 'Open edits in Resolve'],
+        [/^Appearance/, 'look', 'Same as this Mac'],
+        [/^This Mac/, 'mac', '665 MB'],
+      ] as const) {
+        await page.getByRole('button', { name: row }).click();
+        await expect(page.getByText(ready).first()).toBeVisible();
+        await expect(page).toHaveScreenshot(`settings-${id}-${width}.png`, { fullPage: true });
+        await noOverflow(page);
+        await axe(page, `settings: ${id}`);
+        await page.getByRole('button', { name: 'Back' }).click();
+      }
+    });
+
+    test('a style’s pages match their baselines', async ({ page }) => {
+      const st = fakeState();
+      st.presets.push(learnedPreset());
+      await withDaemon(page, st);
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await page.getByRole('button', { name: /^Usual style/ }).click();
+      await page.getByRole('button', { name: 'Open Funny short' }).click();
+      await expect(page.getByRole('button', { name: /^Last check/ })).toBeVisible();
+      await expect(page).toHaveScreenshot(`style-${width}.png`, { fullPage: true });
       await noOverflow(page);
+      await axe(page, 'style');
+      for (const [row, id, title] of [
+        [/^What it learned/, 'learned', 'What it learned'],
+        [/^Fine-tune/, 'tune', 'Fine-tune'],
+        [/^Last check/, 'check', 'Last check'],
+      ] as const) {
+        await page.getByRole('button', { name: row }).click();
+        await expect(page.getByRole('heading', { name: title })).toBeVisible();
+        await expect(page).toHaveScreenshot(`style-${id}-${width}.png`, { fullPage: true });
+        await noOverflow(page);
+        await axe(page, `style: ${id}`);
+        await page.getByRole('button', { name: 'Back' }).click();
+      }
     });
 
     test('clips screen matches its baseline', async ({ page }) => {
@@ -294,7 +333,8 @@ test('twitch connect and new-job Twitch fields match their baselines', async ({ 
   await withDaemon(page, busyQueue());
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
-  const twitch = page.getByRole('region', { name: 'Twitch' }).or(page.locator('section', { hasText: 'Reads chat replays' })).first();
+  await page.getByRole('button', { name: /^Twitch/ }).click();
+  const twitch = page.locator('section', { hasText: 'Reads chat replays' }).first();
   await page.getByRole('button', { name: 'Connect Twitch' }).click();
   await page.getByLabel('Client ID').fill('abcdefghij0123456789abcdefghij');
   await page.getByRole('button', { name: 'Connect Twitch' }).click();
@@ -302,6 +342,7 @@ test('twitch connect and new-job Twitch fields match their baselines', async ({ 
   await expect(twitch).toHaveScreenshot('settings-twitch-code-360.png');
   await axe(page, 'twitch code');
   await expect(page.getByText('Connected as nyika')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: 'Open Jobs' }).click();
   await page.getByRole('button', { name: 'New job' }).click();
   await page.getByRole('button', { name: 'Add Twitch link or chat' }).click();
@@ -335,9 +376,9 @@ test('every screen passes axe (WCAG 2.1 AA)', async ({ page }) => {
   await expect(page.getByText('RANKING STREAMERS.mp4', { exact: true })).toBeVisible();
   await axe(page, 'new job');
   await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByText('More settings', { exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
-  await axe(page, 'settings');
+  await page.getByRole('button', { name: /^This Mac/ }).click();
+  await expect(page.getByText('665 MB')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await page.getByRole('button', { name: 'Clear 665 MB' }).click();
   await axe(page, 'settings confirm');
 });
@@ -356,6 +397,31 @@ test('first run passes axe at every step', async ({ page }) => {
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('button', { name: 'Use Vertical short' })).toBeVisible();
   await axe(page, 'preset');
+});
+
+test('settings work in the smallest panel, in the light, by keyboard alone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 420 });
+  const st = fakeState();
+  st.presets.push(learnedPreset());
+  st.settings.appearance = 'light';
+  await withDaemon(page, st);
+  await page.goto('/#/window');
+  await page.getByRole('button', { name: 'Settings' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /^Usual style/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Learned from 3 videos')).toBeVisible();
+  await noOverflow(page);
+  await axe(page, 'styles, light');
+  await expect(page).toHaveScreenshot('settings-styles-light-320.png');
+  await page.getByRole('button', { name: /^Funny short/ }).focus();
+  await page.keyboard.press('Tab'); // its own chevron is the next stop
+  await expect(page.getByRole('button', { name: 'Open Funny short' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('switch', { name: 'Usual style' })).toBeVisible();
+  await noOverflow(page);
+  await axe(page, 'style, light');
+  await expect(page).toHaveScreenshot('style-light-320.png');
 });
 
 test('tabs are keyboard operable with a visible focus ring', async ({ page }) => {

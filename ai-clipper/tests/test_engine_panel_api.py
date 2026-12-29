@@ -66,6 +66,32 @@ def test_settings_rejects_bad_patches(tmp_path: Path, bad: dict[str, Any]) -> No
     assert s.get() == DEFAULTS  # nothing half-written
 
 
+def test_a_changed_setting_or_style_is_told_to_every_window(tmp_path: Path) -> None:
+    class Heard:
+        def __init__(self) -> None:
+            self.methods: dict[str, Any] = {}
+            self.listeners: list[Any] = []
+            self.on_start: list[Any] = []
+            self.told: list[str] = []
+
+        def add_method(self, name: str, fn: Any) -> None:
+            self.methods[name] = fn
+
+        def publish(self, method: str, params: dict[str, Any]) -> None:
+            self.told.append(method)
+
+    d = Heard()
+    register(d, Engine(tmp_path))
+    d.methods["settings.set"]({"folders": {"styles": str(tmp_path / "Styles")}})
+    slug = d.methods["presets.create"]({"name": "Funny"})["slug"]
+    d.methods["presets.update"]({"slug": slug, "patch": {"captions": {"enabled": False}}})
+    assert d.told == ["settings.event"] * 3
+    d.methods["presets.list"]({})
+    with pytest.raises(SettingsError):
+        d.methods["settings.set"]({"appearance": "pink"})
+    assert len(d.told) == 3  # reading, or a change that was refused, tells nobody
+
+
 def test_settings_survive_a_hand_edited_file(tmp_path: Path) -> None:
     (tmp_path / "settings.json").write_text(json.dumps({"resource_mode": "warp", "pause_while_live": False, "x": 1}))
     got = Settings(tmp_path).get()

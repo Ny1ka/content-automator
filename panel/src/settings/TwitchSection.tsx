@@ -52,7 +52,7 @@ export function TwitchSection({ pollMs = POLL_MS }: { pollMs?: number }) {
     body = (
       <SettingRow
         label={`Connected as ${s.login ?? 'your account'}`}
-        hint="Chat replays, markers and viewer clips are read when you add a Twitch link to a job"
+        hint="Chat replays, markers and viewer clips are read when you add a Twitch link"
         control={
           <Button size="sm" variant="ghost" onClick={() => run(async () => status.set(await client.call('twitch.disconnect')))}>
             Disconnect
@@ -93,7 +93,7 @@ export function TwitchSection({ pollMs = POLL_MS }: { pollMs?: number }) {
         ) : null}
         <SettingRow
           label="Not connected"
-          hint="Clip detection works without Twitch, with fewer signals"
+          hint="Finding clips works without it, with fewer signals"
           control={
             <Button
               size="sm"
@@ -109,7 +109,7 @@ export function TwitchSection({ pollMs = POLL_MS }: { pollMs?: number }) {
   }
 
   return (
-    <SettingsSection title="Twitch" hint="Reads chat replays, markers and viewer clips from your own channel. Read-only.">
+    <SettingsSection hint="Reads chat replays, markers and viewer clips from your own channel. Read-only.">
       {body}
       {error ? (
         <Banner tone="danger" icon="alert" compact>

@@ -72,7 +72,7 @@ export function MediaSection({ settings, onSettings, onShowJobs }: MediaSectionP
   }
 
   return (
-    <SettingsSection title="Media" hint="What the editor can put over your footage. Your library comes first; online sources are off until you turn one on.">
+    <SettingsSection hint="Your library comes first. Online sources stay off until you turn one on.">
       <SettingRow
         label={lib ? `Library: ${lib.files} ${lib.files === 1 ? 'file' : 'files'}` : 'Library'}
         hint={libHint}

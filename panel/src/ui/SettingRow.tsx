@@ -2,6 +2,7 @@ import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode 
 import { AspectGlyph } from './AspectGlyph';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
+import { IconButton } from './IconButton';
 import { Toggle } from './Toggle';
 import './SettingRow.css';
 
@@ -20,12 +21,15 @@ export interface SettingRowProps {
   busy?: boolean;
   onClick?: () => void;
   onChange?: (checked: boolean) => void;
+  /** `pick`: opens the thing's own page, from a chevron of its own beside the row */
+  onMore?: () => void;
+  moreLabel?: string;
   /** Any other control on the right (a badge, two buttons, a segmented control). */
   control?: ReactNode;
 }
 
 /** One setting: label and quiet hint on the left, the value or control on the right. */
-export function SettingRow({ kind, label, hint, value, icon, aspect, action, checked, disabled, busy, onClick, onChange, control }: SettingRowProps) {
+export function SettingRow({ kind, label, hint, value, icon, aspect, action, checked, disabled, busy, onClick, onChange, onMore, moreLabel, control }: SettingRowProps) {
   const id = useId();
   const labelId = `${id}-label`;
   const hintId = hint ? `${id}-hint` : undefined;
@@ -44,12 +48,19 @@ export function SettingRow({ kind, label, hint, value, icon, aspect, action, che
   );
   const what = kind ?? (control !== undefined ? 'text' : 'link');
   if (what === 'link' || what === 'pick') {
-    return (
+    const row = (
       <button type="button" className="ca-setting is-link" onClick={onClick} disabled={disabled} aria-pressed={what === 'pick' ? !!checked : undefined}>
         {text}
         {value ? <span className="ca-setting__value ca-truncate">{value}</span> : null}
         {what === 'link' ? <Icon name="chevron-right" size={14} /> : checked ? <Icon name="check" size={16} /> : null}
       </button>
+    );
+    if (!onMore) return row;
+    return (
+      <div className="ca-setting-pair">
+        {row}
+        <IconButton icon="chevron-right" size="sm" label={moreLabel ?? 'Open'} onClick={onMore} />
+      </div>
     );
   }
   const wired =

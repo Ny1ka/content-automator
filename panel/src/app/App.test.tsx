@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RpcClient } from '../api/rpc';
 import { detectResult, fakeState, fakeWebSocketClass, job, learnedPreset, learning, type FakeState } from '../../tests/fakeDaemon';
@@ -77,14 +77,19 @@ describe('panel shell', () => {
     const st = fakeState();
     mount(st, '');
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Memes and media/ }));
     await userEvent.click(await screen.findByRole('switch', { name: 'Wikimedia Commons' }));
     expect(st.settings.media_sources.commons).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^This Mac/ }));
     await userEvent.click(screen.getByRole('radio', { name: 'Fast' }));
     expect(st.settings.resource_mode).toBe('fast');
-    await userEvent.click(await screen.findByRole('button', { name: 'Clear 665 MB' }));
-    expect(st.calls.some((c) => c.method === 'storage.clear')).toBe(false);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Clear' })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(st.calls.some((c) => c.method === 'storage.clear')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear 665 MB' }));
     expect(await screen.findByText('Cleared 665 MB.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('heading', { name: 'What do you want to edit?' })).toBeInTheDocument();
   });
@@ -93,6 +98,7 @@ describe('panel shell', () => {
     const st = fakeState();
     mount(st, '');
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Memes and media/ }));
     expect(await screen.findByText('Library: 23 files')).toBeInTheDocument();
     expect(screen.getByText('9 memes · 12 reactions · 2 images')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Rescan' }));

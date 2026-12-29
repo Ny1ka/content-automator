@@ -913,7 +913,7 @@ def register(
         ),
     }
     for name, fn in methods.items():
-        daemon.add_method(name, fn)
+        daemon.add_method(name, _telling(daemon, fn) if name in CHANGES_SETTINGS else fn)
     from .media_api import register_media
 
     register_media(daemon, engine, settings, media_keys)
@@ -926,6 +926,30 @@ def register(
     register_export(daemon, engine, settings)
     register_chat(daemon, engine, settings, pol)
     return settings
+
+
+# Every open window reads its settings and styles again after one of these, whoever asked for it.
+CHANGES_SETTINGS = {
+    "settings.set",
+    "presets.create",
+    "presets.duplicate",
+    "presets.rename",
+    "presets.update",
+    "presets.putBack",
+    "presets.delete",
+    "presets.addRef",
+    "presets.removeRef",
+    "presets.import",
+}
+
+
+def _telling(daemon: Any, fn: Callable[[dict[str, Any]], Any]) -> Callable[[dict[str, Any]], Any]:
+    def run(p: dict[str, Any]) -> Any:
+        out = fn(p)
+        daemon.publish("settings.event", {})
+        return out
+
+    return run
 
 
 def _polish_router(settings: Settings) -> Any:

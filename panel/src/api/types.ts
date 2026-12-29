@@ -45,6 +45,11 @@ export interface Settings {
   ai: { tier1: boolean; tier2: boolean };
   media_sources: { commons: boolean; pexels: boolean; freesound: boolean };
   twitch: { client_id: string };
+  /** what edits without a style of the user's own include; 'auto' leaves it to the built-in style */
+  include: Record<'captions' | 'zooms' | 'sounds' | 'pictures' | 'music', 'auto' | 'on' | 'off'>;
+  resolve: { open_edits: boolean; build_anyway: boolean };
+  /** outside Resolve; over Resolve the panel is always dark */
+  appearance: 'system' | 'dark' | 'light';
 }
 
 /** A partial Settings, one level of nesting deep, as `settings.set` accepts it. */
@@ -465,6 +470,8 @@ export interface Methods extends ChatMethods {
   'presets.duplicate': [{ slug: string; name?: string }, PresetSummary];
   'presets.rename': [{ slug: string; name: string }, PresetSummary];
   'presets.update': [{ slug: string; patch: StylePatch }, PresetDetail];
+  'presets.values': [{ slug: string; patch: StylePatch }, Record<string, unknown>];
+  'presets.putBack': [{ slug: string; was: Record<string, unknown>; now: Record<string, unknown> }, Record<string, unknown>];
   'presets.delete': [{ slug: string }, { ok: boolean; trash: string }];
   'presets.addRef': [{ slug: string; value: string }, PresetDetail];
   'presets.removeRef': [{ slug: string; id: string }, PresetDetail];
@@ -490,7 +497,7 @@ export interface Methods extends ChatMethods {
   'polish.versions': [{ job: string; deliverable: string }, { versions: PolishVersion[] }];
   'polish.revert': [{ job: string; deliverable: string; version: number }, { version: number; timeline: string; versions: PolishVersion[]; resolve?: string; resolve_error?: string }];
   'polish.suggestions': [{ preset: string }, { preset: string; editable: boolean; suggestions: PolishSuggestion[] }];
-  'polish.dismiss': [{ preset: string; id: string }, { ok: boolean }];
+  'polish.dismiss': [{ preset: string; id: string; accepted?: boolean }, { ok: boolean }];
   'edit.understand': [{ guidance: string; style?: string }, EditUnderstanding];
   'edit.footage': [{ path: string }, EditFootageList];
   'edit.start': [EditStart, Job];

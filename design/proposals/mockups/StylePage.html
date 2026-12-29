@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Static mockup for Nyika's review (milestone 6). Not product code. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>A style's own page: mockup</title>
+<link rel="stylesheet" href="../../system-v2/tokens.css">
+<link rel="stylesheet" href="../../system-v2/components/bundle.css">
+<script src="vendor/react.production.min.js"></script>
+<script src="vendor/react-dom.production.min.js"></script>
+<script src="../../system-v2/components/bundle.js"></script>
+<style>
+  body { margin: 0; padding: 24px; background: #3a3a3c; font: 13px -apple-system, sans-serif; }
+  .shots { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .shot { width: 380px; border-radius: 12px; overflow: hidden; background: var(--surface, #1e1e20); color: var(--ink); }
+  .shot[data-theme="light"] { background: #f2f2f4; }
+  .page { display: flex; flex-direction: column; gap: 16px; padding: 16px; }
+  .row { display: flex; align-items: stretch; }
+  .row > :first-child { flex: 1; min-width: 0; }
+  .note { margin: 0; padding: 0 12px; }
+</style>
+</head>
+<body>
+<div id="root" class="shots"></div>
+<script>
+var C = window.CA, h = React.createElement;
+function row(p) { return h(C.SettingRow, Object.assign({ key: p.label }, p)); }
+function group(title, rows) {
+  return h('section', { key: title || rows[0].label, className: 'ca-settings-section' },
+    title ? h('h3', { className: 'heading note' }, title) : null, h('div', { className: 'ca-settings' }, rows.map(row)));
+}
+function shot(theme, title, kids) {
+  return h('div', { key: theme + title, className: 'shot', 'data-theme': theme }, h(C.PanelBar, { title: title, onBack: function () {} }), h('div', { className: 'page' }, kids));
+}
+var on = function (label, checked, hint) { return { kind: 'toggle', label: label, checked: checked, hint: hint }; };
+var own = [
+  group('', [on('Usual style', true, 'New edits start from it')]),
+  group('What it includes', [on('Captions', true), on('Zooms', true), on('Sound effects', true), on('Memes and pictures', false), on('Music', true)]),
+  group('Learned from', [
+    { kind: 'text', label: 'TikTok · 7412', value: 'Remove' }, { kind: 'text', label: 'best bits.mp4', value: 'Remove' },
+    { kind: 'button', label: 'Add a video', action: 'Choose' }, { kind: 'button', label: 'Learned Dec 18', action: 'Learn again' }]),
+  group('', [{ label: 'What it learned' }, { label: 'Fine-tune' }, { label: 'Last check', value: '86% match' }]),
+  group('', [{ kind: 'button', label: 'Name', hint: 'Funny short', action: 'Rename' }, { kind: 'button', label: 'Make a copy', action: 'Copy' },
+    { kind: 'button', label: 'Save as a file', hint: 'To use on another Mac', action: 'Export' }, { kind: 'button', label: 'Delete this style', action: 'Delete' }])
+];
+var builtin = [
+  group('', [on('Usual style', false, 'New edits start from it')]),
+  group('What it includes', [['Captions', 'On'], ['Zooms', 'On'], ['Sound effects', 'On'], ['Memes and pictures', 'Off'], ['Music', 'Off']].map(function (x) { return { kind: 'text', label: x[0], value: x[1] }; })),
+  group('', [{ kind: 'button', label: 'Make it yours', hint: 'Built-in styles can’t be changed. A copy can.', action: 'Copy' }])
+];
+function pick(label, hint, aspect, checked, more) {
+  return h('div', { key: label, className: 'row' }, row({ kind: 'pick', label: label, hint: hint, aspect: aspect, checked: checked }), more ? h(C.IconButton, { icon: 'chevron-right', label: 'Open ' + label }) : null);
+}
+var list = [
+  h('div', { key: 'l', className: 'ca-settings' }, pick('No style', 'Your words decide', undefined, false, false), pick('Funny short', 'Learned from 2 videos', '9:16', true, true), pick('Vertical short', 'Built in', '9:16', false, true), pick('Long-form', 'Built in', '16:9', false, true)),
+  group('', [{ kind: 'button', label: 'Learn a new style', hint: 'From one or two videos, or many clips by one creator', action: 'Add videos' }, { kind: 'button', label: 'Open a style from a file', action: 'Import' }])
+];
+ReactDOM.createRoot(document.getElementById('root')).render([
+  shot('dark', 'Usual style', list), shot('dark', 'Funny short', own), shot('dark', 'Vertical short', builtin), shot('light', 'Funny short', own)
+]);
+</script>
+</body>
+</html>
