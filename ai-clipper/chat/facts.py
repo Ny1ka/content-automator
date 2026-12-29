@@ -16,10 +16,10 @@ from pathlib import Path
 from typing import Any
 
 from edit_ir import EditIR, VersionStore
+from index.recorded import EVENING, Recording, recording, stream_day
 from index.view import IndexView
 
 from .answer import clock
-from .refer import EVENING, Recording, recording, stream_day
 
 log = logging.getLogger("chat.facts")
 

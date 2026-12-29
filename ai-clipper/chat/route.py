@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any, Literal, get_args
 
-from .refer import ONE_OF, match_option, moment, norm, one_of, one_slip, picks, yes_no
+from .refer import NTH, ONE_OF, match_option, moment, norm, one_of, one_slip, picks, yes_no
 from .wording import named
 
 Intent = Literal[
@@ -135,6 +135,9 @@ _BEST = re.compile(
 _MANY = re.compile(
     r"\b(clips|highlights?|moments|options|bits|parts|plays|spots|possibles|picks|previews|short ?list|candidates|contenders|snippets|stretches|bangers|clipp?able|clip-?worthy|worth clipping|reactions)\b"
 )
+_SOME_CLIPS = re.compile(  # "clips where I talk about Riot"
+    r"^(?:(?:the|any|some|all|more|my|best|funniest|good|please|a few|few|of) )*(?:clips|moments) (?:where|when|of|about|with|from|that)\b"
+)
 _CHOOSE = re.compile(
     r"\b(?:before i (?:decide|pick|choose|post|commit)|worth clipping|anything clipp?able|choose|pick (?:from|one|some|a few|out|between)|(?:so|and|then) i(?: can|'ll)? (?:pick|choose|decide)|browse|audition|short ?list|decide (?:after|later|from there)|"
     r"lay (?:them|em) out|previews?|options|look through|to (?:pick|choose) from|let me (?:see|pick|choose|browse|look))\b"
@@ -242,6 +245,14 @@ _ALTERNATE = re.compile(
 )
 _CLIP_REF = re.compile(
     r"\b(?:ones?|these|those|them|it|picked|checked|selected|ticked|starred|chose|opener|closer|cards?|(?:on|from) (?:your|the) list|the rest|both|apiece|each)\b"
+)
+_NTH_OTHER = re.compile(
+    rf"\b(?:{'|'.join(NTH)}|last) (?:[\w'-]+ )?(?:game|match|round|fight|map|set|half|hour|minute|part|bit|section|scene|win|loss|"
+    r"raid|comeback|clutch|rage|jumpscare|story|segment|run|pb|time|stream|vod)s?\b"
+)
+_A_CARD = re.compile(r"\b(?:ones?|clips?|cards?|these|those|ticked|picked|checked|selected|starred)\b")
+_FROM_A_DAY = re.compile(
+    r"\b(?:last night|yesterday|today|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:my|the) (?:last|latest|newest) (?:stream|vod))\b"
 )
 _SHIP = re.compile(
     rf"\b(?:{_MAKE}|ship|export|use|send|go with|take|go out|post|file apiece|as (?:actual |real )?(?:videos|files|shorts))\b"
@@ -402,8 +413,11 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
             t,
         ):
             return Route("clips", args={"more": True})
-        chosen = picks(t, ctx.clips)
+        # "the first game from yesterday" isn't the first card
+        chosen = None if _NTH_OTHER.search(t) else picks(t, ctx.clips)
         refers = _CLIP_REF.search(re.sub(r"\bit\b", "", t) if ctx.edit_open else t)  # "it" is the edit, then
+        if _FROM_A_DAY.search(t) and not _A_CARD.search(t):
+            chosen = refers = None
         if (not question or _REQUEST.search(t)) and (
             _SHIP.search(t)
             and (chosen or refers)
@@ -457,6 +471,8 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
 
     # 7. clips without a number are for choosing; a number of them is finished work
     m = _NEW_THING.search(t)
+    if not m and _SOME_CLIPS.search(t):
+        return Route("clips")
     looking = re.search(r"\b(?:show|see|find|pull (?:up|out)|list|any|what are|throw me)\b", t)
     if _MANY.search(t) and not (m and not looking) and (looking or not _PART.search(re.sub(r"\bparts?\b", "", t))):
         return Route("clips")
@@ -587,7 +603,7 @@ _HAPPENED = re.compile(
     r"lose|raid)\w*|talk(?:ed|ing)? about|said|mention(?:ed)?|saying|what (?:is|was|happens) at|kicked off|reason i|fill me in|catch me up|recap)\b"
 )
 _ON_STREAM = re.compile(
-    r"\b(?:on stream|(?:co-?)?streams?|(?:full )?vods?|last night|yesterday|subathon|midnight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b"
+    r"\b(?:on stream|(?:co-?)?streams?|(?:full )?vods?|markers|last night|yesterday|subathon|midnight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b"
 )
 
 

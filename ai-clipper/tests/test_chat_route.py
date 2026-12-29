@@ -9,9 +9,10 @@ from typing import Any
 import pytest
 
 from chat.intent import settle
-from chat.refer import choose, edit_span, for_edit, match_option, moment, named_style, picks, recording, when
+from chat.refer import choose, edit_span, for_edit, match_option, moment, named_style, picks, when
 from chat.route import Context, Route, route
 from eval.chat_eval import load, run
+from index.recorded import recording
 
 EDIT = Context(edit_open=True)
 
@@ -56,6 +57,14 @@ def test_the_rules_keep_their_score_on_the_development_cases(name: str, floor: f
         ("can you make a short of that?", Context(), "edit"),
         ("no, the other bot game", Context(working=True), "edit"),
         ("stop", Context(working=True), "stop"),
+        # the same words, with cards or an edit on show
+        ("make a short of the first game from yesterday", Context(clips=4), "edit"),
+        ("make a short of the second round", Context(clips=4), "edit"),
+        ("make a short of where I talk about it yesterday", Context(clips=4), "edit"),
+        ("build the first one from last night", Context(clips=4), "build"),
+        ("make the first and third", Context(clips=4), "build"),
+        ("Clips where I talk about Riot", Context(), "clips"),
+        ("moments when chat went off", Context(), "clips"),
     ],
 )  # fmt: skip
 def test_the_specs_own_examples(text: str, ctx: Context, intent: str) -> None:

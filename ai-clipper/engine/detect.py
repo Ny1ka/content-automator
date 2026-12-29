@@ -277,11 +277,19 @@ def keep(index_dir: Path, view: IndexView, clips: list[dict[str, Any]]) -> None:
         "k": 0, "seconds": 0.0, "tiers": {}, "sources": sources(view), "clips": [],
     }  # fmt: skip
     new = {c["id"] for c in clips}
-    rows = [*clips, *(c for c in found["clips"] if c["id"] not in new)]
+    rows = [*({**c, "asked": True} for c in clips), *(c for c in found["clips"] if c["id"] not in new)]
     top = max((c["raw_score"] for c in rows), default=0.0)
     for c in rows:
         c["score"] = round(max(0.0, c["raw_score"]) / top, 2) if top > 0 else 0.0
     save(index_dir, {**found, "created": time.time(), "clips": sorted(rows, key=lambda c: -c["raw_score"])})
+
+
+def save_new(index_dir: Path, result: dict[str, Any]) -> Path:
+    """Save what Detect clips found. What was found for a chat stays: its cards are still on show there."""
+    before: list[dict[str, Any]] = (load(index_dir) or {}).get("clips") or []
+    new = {c["id"] for c in result["clips"]}
+    kept = [c for c in before if c.get("asked") and c["id"] not in new]
+    return save(index_dir, {**result, "clips": [*result["clips"], *kept]})
 
 
 def load(index_dir: Path) -> dict[str, Any] | None:

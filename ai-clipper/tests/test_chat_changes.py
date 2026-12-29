@@ -553,6 +553,16 @@ def test_leaving_out_the_last_line_drops_the_plan_and_learned_words(edit: Edit) 
     assert edit.plan()["status"] == "discarded" and not edit.svc.store.wording()
 
 
+def test_a_plan_never_outlives_a_line_it_needs(edit: Edit) -> None:
+    edit.send("add a zoom at 0:08 and make the zoom bigger at 0:08", edit.t)
+    p, m = edit.plan(), edit.message_of("plan")
+    assert len(p["ops"]) == 2
+    edit.call("chat.act", message=m, action="leave_out", args={"ask": 0, "plan_id": p["plan_id"]})
+    assert edit.plan()["status"] == "discarded"
+    edit.press("apply")
+    assert not edit.jobs("polish.apply")
+
+
 def test_leaving_out_a_line_keeps_what_was_not_read(edit: Edit) -> None:
     edit.send(f"no zoom at 0:15, bigger captions, and {UNCLEAR}", edit.t)
     p = edit.plan()

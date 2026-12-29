@@ -613,6 +613,14 @@ describe('clips to pick from', () => {
     expect(calls(st, 'chat.act').map((c) => c.action)).toEqual(['pick', 'build']);
   });
 
+  it('builds in the style picked in the strip', async () => {
+    const { st } = await show();
+    await userEvent.click(await screen.findByRole('button', { name: /^Style: / }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Square short/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Build 1 short' }));
+    expect(calls(st, 'chat.act').at(-1)).toMatchObject({ action: 'build', args: { style: 'shorts_1x1' } });
+  });
+
   it('has nothing to build until one is picked, and shows more when there are more', async () => {
     const { st, m, list, emit } = await show();
     await userEvent.click(card(list, /^I can’t believe/));

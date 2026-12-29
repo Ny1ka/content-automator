@@ -20,7 +20,7 @@ from index.view import IndexView
 from . import answer
 from .edits import Footage, hours_to_read, pick_footage
 from .facts import Video, source_label
-from .refer import moment, norm
+from .refer import moment, norm, quoted, without_footage, without_quoted
 from .route import Route
 from .store import Message, Part, Thread
 
@@ -99,7 +99,9 @@ def topic(text: str) -> list[str]:
     """What to look for, in the words it was asked in."""
     from context.segments import STOP
 
-    words = re.findall(r"[A-Za-z0-9][\w'-]*", re.sub(r"[’‘]", "'", text))
+    if exact := quoted(text):
+        return exact.split()
+    words = re.findall(r"[A-Za-z0-9][\w'-]*", without_footage(text))
     return [w for w in words if w.lower() not in _ASKING and w.lower() not in STOP and len(w) > 2]
 
 
@@ -156,20 +158,34 @@ def _read(svc: ChatService, videos: list[Video]) -> list[Stream]:
     return [Stream(v, svc.facts.stream(v), svc.facts.day(v.path)) for v in videos if v.skimmed]
 
 
+def _agreed(turn: Turn) -> dict[str, Any]:
+    """Which footage they said yes to, so the question isn't asked again once it's been read."""
+    return {k: turn.args[k] for k in ("use", "back") if k in turn.args}
+
+
+def _needs_twitch(turn: Turn, streams: list[Stream]) -> bool:
+    """Markers were asked for with a link, and that page hasn't been read for this recording."""
+    if not turn.twitch or len(streams) != 1 or turn.args.get("asked_twitch"):
+        return False
+    v = streams[0].view
+    return not (v.has("twitch.json") and str(v.read_json("twitch.json").get("vod_id")) in turn.twitch)
+
+
 def _offer_to_read(svc: ChatService, turn: Turn, got: Footage, unread: list[Video]) -> None:
     """It's never started on its own (spec §6), unless the answer to this question was yes."""
     if turn.args.get("read"):
         for i, v in enumerate(unread):
             last = i == len(unread) - 1
             say = {"source": got.label if len(unread) == 1 else v.name, "then": turn.message.id if last else None,
-                   "quiet": True}  # fmt: skip
+                   "then_args": _agreed(turn), "quiet": True}  # fmt: skip
+            params = {"vod": v.path, **({"twitch_vod": turn.twitch} if turn.twitch and len(unread) == 1 else {})}
             svc.start(turn.thread.id, f"I'll read {got.label} first." if i == 0 else "", "index.submit",
-                      {"vod": v.path}, say)  # fmt: skip
+                      params, say)  # fmt: skip
         return
     hours, _n = hours_to_read(svc, unread, light=False)
     svc.ask(turn, answer.not_read_yet(got.label, hours, len(unread)), [
-        {"label": "Read it" if len(unread) == 1 else "Read them", "intent": "ask_stream", "args": {"read": True},
-         "yes": True},
+        {"label": "Read it" if len(unread) == 1 else "Read them", "intent": "ask_stream",
+         "args": {**_agreed(turn), "read": True}, "yes": True},
         {"label": "Not now", "intent": "discard", "yes": False},
     ])  # fmt: skip
 
@@ -189,14 +205,20 @@ def _answer(svc: ChatService, turn: Turn, got: Footage, streams: list[Stream], u
         _say_at(svc, turn, streams[0], at, None)
         return
     if m := _COUNT.search(t):
-        said = re.sub(
-            r"\b(?:last night|yesterday|today|on stream|in (?:the|this|that) \w+)\b|[?\"“”.!]", "", m.group("q")
+        rest = re.sub(
+            r"\b(?:last night|yesterday|today|on stream|in (?:the|this|that) \w+)\b|[?\".!]", "", m.group("q")
         )
-        said = said.strip(" '")
+        said = quoted(t) or rest.strip(" '")
         n = sum(len(search_transcript(s.view, said, limit=10_000)) for s in streams)
         say(answer.times_said(said, n))
         return
     if _MARKERS.search(t):
+        if _needs_twitch(turn, streams):
+            after = {"source": got.label, "then": turn.message.id, "then_args": {**_agreed(turn), "asked_twitch": True},
+                   "quiet": True}  # fmt: skip
+            svc.start(turn.thread.id, answer.GETTING_MARKERS, "index.submit",
+                      {"vod": streams[0].video.path, "twitch_vod": turn.twitch}, after)  # fmt: skip
+            return
         marks = [Line(s, x["start"], min(x["end"], x["start"] + 60), x["start"], title=x["title"])
                  for s in streams for x in seg.from_markers(s.view)][:LINES]  # fmt: skip
         if marks:
@@ -350,6 +372,19 @@ def _titles(view: IndexView) -> list[tuple[float, float, str]]:
 # ------------------------------------------------------------------ one moment
 
 
+_GOING_ON = re.compile(  # what the stream knows about a moment, and the edit doesn't
+    r"\bwhat(?:'s| is| was|s)? (?:happen\w*|going on|(?:did|do|was|were|am|is|are) (?:i|he|she|they|we|chat|being) ?(?:say|saying|said|talk\w*|do|doing)?|said)\b"
+)
+
+
+def tell_whats_there(svc: ChatService, turn: Turn) -> bool:
+    """ "What happens at 0:17" about the open edit: what's said there in the stream. False: it asks something else."""
+    if not _GOING_ON.search(norm(turn.text)) or (inside := _in_open_edit(svc, turn)) is None:
+        return False
+    _say_at(svc, turn, *inside)
+    return True
+
+
 def _in_open_edit(svc: ChatService, turn: Turn) -> tuple[Stream, float, float] | None:
     """ "what happens at 0:17" with an edit open is about the edit: (the stream it's from, when there, 0:17)."""
     from .refer import when
@@ -361,7 +396,7 @@ def _in_open_edit(svc: ChatService, turn: Turn) -> tuple[Stream, float, float] |
         or not cur
         or turn.footage
         or when(turn.text, svc.now())
-        or re.search(r"\b(?:vod|stream)\b", norm(turn.text))
+        or re.search(r"\b(?:vod|stream)\b", norm(without_quoted(turn.text)))
     ):
         return None
     source = svc.facts.source_of(cur, at)
@@ -391,6 +426,6 @@ def after_reading(svc: ChatService, t: Thread, m: Message, part: Part) -> bool:
     """The stream a question had to wait for has been read: answer it. True when that was the reason to read."""
     del m
     if then := part["say"].get("then"):
-        svc.answer_as(t.id, str(then), Route("ask_stream", "answer", True))
+        svc.answer_as(t.id, str(then), Route("ask_stream", "answer", True, dict(part["say"].get("then_args") or {})))
         return True
     return bool(part["say"].get("quiet"))

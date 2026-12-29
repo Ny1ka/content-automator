@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -122,7 +123,7 @@ def clip_file(view: IndexView, clip: dict[str, Any], *, timeout_s: float = 60.0)
     if not video.is_file():
         raise FileNotFoundError("that recording moved or was deleted")
     out.parent.mkdir(exist_ok=True)
-    tmp = out.with_suffix(".part.mp4")
+    tmp = out.with_name(f"{out.stem}.{uuid.uuid4().hex[:8]}.part.mp4")  # two windows can ask at once
     start, length = float(clip["start"]), float(clip["end"]) - float(clip["start"])
     cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-ss", f"{start:.2f}", "-i", str(video)]
     cmd += ["-t", f"{length:.2f}", "-map", "0:v:0", "-map", "0:a:0?", "-vf", f"scale=-2:{PREVIEW_HEIGHT}"]

@@ -5,6 +5,7 @@ small made-up stream. Reading a video and building an edit are faked; finding, r
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -14,13 +15,16 @@ import pytest
 
 from chat.clips import which
 from chat.stream import topic
-from engine.edit import validate
+from engine.detect import keep, load, save_new
+from engine.edit import picked_moments, validate
 from engine.moments import clip_file, rank
 from engine.worker import JobContext
 from eval.polish_fixture import ir as fixture_ir
+from index.recorded import behind, recording
 from index.view import IndexView
 from index.vod import vod_hash
 
+from .test_chat_changes import Edit
 from .test_chat_service import Chat
 from .test_chat_service import chat as chat  # the fixture
 
@@ -240,6 +244,14 @@ def test_which_clips_a_message_means(text: str, want: list[int]) -> None:
     assert [CARDS.index(c) for c in which(text, CARDS, ["a:2"])] == want
 
 
+def test_build_uses_the_style_in_the_strip(night: Chat) -> None:
+    t = night.send("find my best clips from last night")
+    night.work()
+    m = next(m["id"] for m in night.call("chat.get", id=t)["messages"] if any(p["type"] == "clips" for p in m["parts"]))
+    night.call("chat.act", message=m, action="build", args={"style": "shorts_1x1"})
+    assert night.jobs()[-1].params["style"] == "shorts_1x1"
+
+
 def test_the_edit_job_takes_picked_clips(tmp_path: Path) -> None:
     a, b = tmp_path / "a.mp4", tmp_path / "b.mp4"
     a.touch()
@@ -328,11 +340,55 @@ def test_a_stream_that_hasnt_been_read_is_offered_and_then_answered(chat: Chat) 
     [
         ("when did I talk about the rent hike on Sunday?", ["rent", "hike"]),
         ("what happened last night?", []),
+        ("When did I talk about Riot on Dec 20?", ["Riot"]),
+        ('when did I say "not today" on Friday?', ["not", "today"]),
         ("Where was I talking about my rent going up on the morning stream?", ["rent"]),
     ],
 )
 def test_what_a_question_is_about(text: str, want: list[str]) -> None:
     assert topic(text) == want
+
+
+def test_quoted_words_are_what_is_counted(night: Chat) -> None:
+    said = [(100.0, "not today chat"), (200.0, "it's not that"), (300.0, "I said not today")]
+    video = night.vod("2026-12-19 21-00-00.mp4")
+    stream(night.engine.root, video, said)
+    t = night.send('how many times did I say "not today" on Saturday?')
+    assert night.says(t)[-1] == "I heard “not today” twice."
+
+
+def test_what_was_agreed_to_is_kept_while_its_read(chat: Chat) -> None:
+    video = chat.vod("2026-12-10 21-04-11.mp4")
+
+    def read(ctx: JobContext) -> dict[str, Any]:
+        stream(chat.engine.root, video)
+        return {"vod_hash": "x"}
+
+    chat.engine.register("index", read)
+    t = chat.send("when did I talk about Riot on Friday?")
+    assert "Use that?" in chat.says(t)[-1]
+    chat.send("yes", t)
+    assert "haven't read" in chat.says(t)[-1]
+    chat.send("yes", t)
+    chat.work()
+    assert chat.says(t)[-1].startswith("It comes up here:")
+
+
+def test_markers_come_from_the_link_that_was_given(night: Chat, monkeypatch: pytest.MonkeyPatch) -> None:
+    start = datetime(2026, 12, 20, 21, 4, 11).timestamp()
+    monkeypatch.setitem(night.daemon.methods, "twitch.stream", lambda p: {"start": start, "duration_s": HOUR})
+    video = night.tmp / "vods" / "2026-12-20 21-04-11.mp4"
+
+    def read(ctx: JobContext) -> dict[str, Any]:
+        page = {"vod_id": ctx.job.params["twitch_vod"], "markers": [{"t": 700.0, "text": "the clutch"}]}
+        (night.engine.root / "index" / vod_hash(video) / "twitch.json").write_text(json.dumps(page))
+        return {"vod_hash": "x"}
+
+    night.engine.register("index", read)
+    t = night.send("where are my markers? https://www.twitch.tv/videos/123456")
+    assert night.says(t)[-1] == "I'll get your markers from Twitch first."
+    night.work()
+    assert "11:40  the clutch" in night.says(t)[-1]
 
 
 # ------------------------------------------------------------------ a link to Twitch
@@ -363,7 +419,76 @@ def test_a_twitch_link_without_a_connection(night: Chat, monkeypatch: pytest.Mon
     assert not night.jobs("chat.clips")
 
 
+def test_the_only_recording_is_asked_about_not_assumed(night: Chat, monkeypatch: pytest.MonkeyPatch) -> None:
+    def no(_: dict[str, Any]) -> Any:
+        raise ValueError("Twitch isn't connected")
+
+    monkeypatch.setitem(night.daemon.methods, "twitch.stream", no)
+    t = night.send("https://www.twitch.tv/videos/123456 find the best clips")
+    assert night.says(t)[-1].endswith("Is it that one?") and not night.jobs("chat.clips")
+    night.send("yes", t)
+    [job] = night.jobs("chat.clips")
+    assert job.params["twitch_vod"] == "123456"
+
+
+def test_a_recording_without_a_date_in_its_name(night: Chat, monkeypatch: pytest.MonkeyPatch) -> None:
+    f = night.vod("stream.mp4")
+    end = datetime(2026, 12, 8, 23, 0).timestamp()
+    os.utime(f, (end, end))
+    page = {"start": end - 9000, "duration_s": 9000.0}
+    monkeypatch.setitem(night.daemon.methods, "twitch.stream", lambda p: page)
+    t = night.send("https://www.twitch.tv/videos/5 find the best clips")
+    assert night.jobs("chat.clips")[-1].params["footage"] == [str(f.resolve())], night.says(t)
+
+
+def test_where_a_recording_and_a_stream_line_up() -> None:
+    at = datetime(2026, 12, 20, 21, 0).timestamp()
+    late = recording("2026-12-20 21-02-00.mp4", at + HOUR, HOUR)
+    assert behind(late, HOUR, at, HOUR) == -120  # 10:00 on Twitch is 8:00 here
+    downloaded = recording("stream.mp4", at + 2 * HOUR, HOUR)
+    assert behind(downloaded, HOUR, at + 1800, HOUR) == 0
+    only_a_day = recording("2026-12-20.mp4", at + 90 * HOUR, HOUR)
+    assert behind(only_a_day, HOUR, at - 3 * HOUR, 2 * HOUR) == 0
+
+
 # ------------------------------------------------------------------ the engine's side
+
+
+def test_detecting_again_keeps_what_the_chat_found(tmp_path: Path) -> None:
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"x" * 100)
+    d = stream(tmp_path, video)
+    clip = {"id": "asked", "raw_score": 1.0, "start": 1.0, "end": 9.0}
+    keep(d, IndexView(d), [clip])
+    for new in ("one", "two"):
+        save_new(d, {"clips": [{**clip, "id": new}]})
+    assert [c["id"] for c in (load(d) or {})["clips"]] == ["two", "asked"]
+
+
+def test_picked_clips_keep_their_place_and_take_a_length() -> None:
+    rows = [{"footage": f, "start": s, "end": s + 40, "title": "Stream moment"} for f, s in
+            (("a", 100.0), ("gone", 5.0), ("b", 300.0), ("b", 900.0))]  # fmt: skip
+    got = picked_moments(rows, ["a", "b"], [HOUR, HOUR], None)
+    assert [(m.source, m.start, m.end, m.picked) for m in got] == [
+        (0, 100.0, 140.0, 100.0), (1, 300.0, 340.0, 300.0), (1, 900.0, 940.0, 900.0)]  # fmt: skip
+    short = picked_moments(rows, ["a", "b"], [HOUR, HOUR], 15.0)
+    assert all(15 <= m.end - m.start < 25 for m in short) and short[0].start > 100
+    assert short[0].to_json()["picked"] == 100.0  # its card is still the one that was made
+
+
+def test_two_clips_with_one_title_are_two_edits(tmp_path: Path) -> None:
+    from engine.build import build
+    from tests.test_passes import make_index
+
+    view = make_index(tmp_path, tmp_path / "vod.mp4")
+    names = [
+        build(
+            view, presets=["shorts_9x16"], window=w, label={"title": "Stream moment"}, tag=tag, check=False,
+            render=False, edits_root=tmp_path / "edits", renders_root=tmp_path / "r",
+        )[0].deliverable
+        for w, tag in (((2.0, 8.0), "2s"), ((9.0, 15.0), "9s"))
+    ]  # fmt: skip
+    assert names == ["stream_moment_2s_shorts_9x16", "stream_moment_9s_shorts_9x16"]
 
 
 def test_ranking_only_where_most_of_it_is(tmp_path: Path) -> None:
@@ -389,3 +514,21 @@ def test_a_clip_as_a_video_of_its_own(tmp_path: Path) -> None:
 
     assert abs(probe(out).duration_s - 3.0) < 0.2 and probe(out).height == 540
     assert clip_file(v, {"start": 1.0, "end": 4.0}) == out
+
+
+@pytest.mark.parametrize("q", ["What happened at 0:08?", "what happens at 0:08", "what was I saying at 0:08?"])
+def test_a_time_in_the_open_edit_is_looked_up_in_its_stream(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, q: str
+) -> None:
+    edit = Edit(tmp_path, monkeypatch)
+    video = edit.vod("2026-12-20 21-04-11.mp4")
+    stream(edit.engine.root, video)
+    seen: list[float] = []
+
+    def source_of(_cur: object, at: float) -> tuple[str, float]:
+        seen.append(at)
+        return str(video), 300.0
+
+    monkeypatch.setattr(edit.svc.facts, "source_of", source_of)
+    edit.send(q, edit.t)
+    assert seen == [8.0] and edit.new()[-1].startswith("Around 0:08: “so I applied for the Riot internship")

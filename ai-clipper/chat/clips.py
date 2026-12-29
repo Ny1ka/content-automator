@@ -173,7 +173,8 @@ def _review(svc: ChatService, clip: dict[str, Any], status: str | None) -> None:
 
 def build_picked(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:
     """The button under the cards."""
-    del args
+    if (style := args.get("style")) is not None and style != t.style:  # the one in the strip, as with a message
+        t = svc.store.update_thread(t.id, style=str(style))
     _i, p = _part(m)
     picked: list[str] = p.get("picked") or []
     if chosen := [c for c in p["clips"] if key(c) in picked]:
@@ -299,7 +300,8 @@ def made(svc: ChatService, part: Part, result: dict[str, Any]) -> None:
     except (KeyError, StopIteration):
         return
     videos: list[dict[str, Any]] = result.get("deliverables") or []
-    windows = {(d.get("footage"), round(float(d["moment"]["start"]), 1)) for d in videos}
+    at = [(d.get("footage"), d["moment"]) for d in videos]  # `picked`: where the card's clip starts, whatever was made
+    windows = {(f, round(float(m.get("picked", m["start"])), 1)) for f, m in at}
     done = [key(c) for c in p["clips"] if (c["footage"], round(float(c["start"]), 1)) in windows]
     svc.store.update_part(m.id, i, made=list(dict.fromkeys([*(p.get("made") or []), *done])))
     svc.redraw(m.id)

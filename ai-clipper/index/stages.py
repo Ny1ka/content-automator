@@ -19,6 +19,7 @@ import shutil
 import subprocess
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -752,10 +753,16 @@ def stage_twitch(ctx: StageContext) -> dict[str, Any]:
     if not vod_id and not chat_path:
         raise StageSkipped("no Twitch VOD id or chat file given")
     out: dict[str, Any] = {"vod_id": vod_id, "chat": False, "clips": [], "markers": [], "warnings": []}
+    late = 0.0
+    if vod_id:
+        out.update(_twitch_api(str(vod_id), out["warnings"]))
+        late = _line_up(ctx, out)
     if chat_path:
         from twitch.chat import chat_signals, parse_chat
 
         msgs = parse_chat(Path(str(chat_path)))
+        if late:
+            msgs = [replace(m, t=m.t + late) for m in msgs if 0 <= m.t + late <= ctx.vod.duration_s]
         _write_json(ctx.path("chat.json"), chat_signals(msgs, ctx.vod.duration_s))
         # the messages themselves, for chat-card callbacks in pass 6 (M5.4); kept on this Mac only
         rows = (json.dumps({"t": round(m.t, 2), "user": m.user, "text": m.text}, ensure_ascii=False) for m in msgs)
@@ -765,8 +772,6 @@ def stage_twitch(ctx: StageContext) -> dict[str, Any]:
         out["chat"] = True
         out["chat_messages"] = len(msgs)
         ctx.progress(0.4, f"{len(msgs)} chat messages")
-    if vod_id:
-        out.update(_twitch_api(str(vod_id), out["warnings"]))
     _write_json(ctx.path("twitch.json"), out)
     return {
         "chat": out["chat"],
@@ -774,6 +779,30 @@ def stage_twitch(ctx: StageContext) -> dict[str, Any]:
         "markers": len(out["markers"]),
         "warnings": out["warnings"],
     }
+
+
+def _line_up(ctx: StageContext, out: dict[str, Any]) -> float:
+    """Twitch counts from when the stream started, and OBS may have started before or after that. Puts clips and
+    markers in this recording's own time, and returns how far they moved."""
+    from twitch.helix import _ts, parse_duration  # pyright: ignore[reportPrivateUsage]
+
+    from .recorded import behind, recording
+
+    video: dict[str, Any] = out.get("video") or {}
+    try:
+        started, length = _ts(str(video["created_at"])).timestamp(), parse_duration(str(video["duration"]))
+        modified = Path(ctx.vod.path).stat().st_mtime
+    except (KeyError, ValueError, OSError):
+        return 0.0
+    end = ctx.vod.duration_s
+    late = behind(recording(ctx.vod.path, modified, end), end, started, length)
+    if late:
+        for name, at in (("clips", "vod_offset"), ("markers", "t")):
+            before: list[dict[str, Any]] = out.get(name) or []
+            rows = [{**r, at: round(float(r[at]) + late, 2)} for r in before]
+            out[name] = [r for r in rows if 0 <= float(r[at]) < end]
+        out["offset_s"] = late
+    return late
 
 
 def _twitch_api(vod_id: str, warnings: list[str]) -> dict[str, Any]:

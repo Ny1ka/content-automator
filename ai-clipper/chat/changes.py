@@ -313,6 +313,9 @@ def leave_out(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> 
         return
     asked = next((x for x in reversed(svc.store.messages(t.id)) if x.role == "user"), m)
     plan(svc, Turn(t, asked, Route("change"), ""), t.current, [*asks, *(p.get("left") or [])], into=m)
+    after = _plan_in(svc.store.message(m.id))
+    if after and after[1]["plan_id"] == p["plan_id"]:  # what's left makes no plan: this one has the line in it
+        drop_plan(svc, svc.store.thread(t.id))
 
 
 def _ask(
@@ -647,6 +650,10 @@ def do_notes(svc: ChatService, turn: Turn) -> None:
 
 
 def do_ask_edit(svc: ChatService, turn: Turn) -> None:
+    from .stream import tell_whats_there
+
+    if tell_whats_there(svc, turn):
+        return
     cur = edit_of(svc, turn)
     view = svc.facts.edit(cur) if cur else None
     if cur is None or view is None:

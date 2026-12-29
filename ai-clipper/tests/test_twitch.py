@@ -7,6 +7,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
@@ -283,6 +284,28 @@ def test_stage_twitch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     kept = [json.loads(x) for x in (tmp_path / "chat_messages.jsonl").read_text().splitlines()]
     assert len(kept) == 3 and set(kept[0]) == {"t", "user", "text"}  # for chat-card callbacks (M5.4)
     assert json.loads((tmp_path / "twitch.json").read_text())["vod_id"] == "777"
+
+
+def test_twitch_times_become_the_recordings_own(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    video = tmp_path / "2026-12-20 21-02-00.mp4"
+    video.touch()
+    start = datetime(2026, 12, 20, 21, 0).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    page: dict[str, Any] = {
+        "video": {"created_at": start, "duration": "1h0m0s"},
+        "clips": [{"vod_offset": 600.0, "duration": 30.0}, {"vod_offset": 60.0, "duration": 30.0}],
+        "markers": [{"t": 700.0, "text": "x"}],
+    }
+
+    def api(vod_id: str, warnings: list[str]) -> dict[str, Any]:
+        del vod_id, warnings
+        return page
+
+    monkeypatch.setattr("index.stages._twitch_api", api)
+    vod: Any = SimpleNamespace(duration_s=3600.0, path=str(video))
+    stage_twitch(StageContext(vod=vod, dir=tmp_path, params={"twitch_vod": "7"}, stage="twitch"))
+    out = json.loads((tmp_path / "twitch.json").read_text())
+    assert [c["vod_offset"] for c in out["clips"]] == [480.0]  # the other was before OBS started
+    assert out["markers"][0]["t"] == 580.0 and out["offset_s"] == -120.0
 
 
 class FakeView:

@@ -280,7 +280,7 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
                   current={now}
                   onSay={(text) => void send(text)}
                   onAct={(message, action, args) =>
-                    client.call('chat.act', { message, action, args }).catch((e: Error) => setProblem(`Couldn’t do that: ${plainError(e.message)}`))
+                    client.call('chat.act', { message, action, args: action === 'build' && draft.style !== undefined ? { ...args, style: draft.style } : args }).catch((e: Error) => setProblem(`Couldn’t do that: ${plainError(e.message)}`))
                   }
                 />
               ))}

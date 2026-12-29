@@ -91,12 +91,12 @@ def pick_footage(svc: ChatService, turn: Turn) -> Footage | None:
             return got
         svc.say(turn.thread.id, "I couldn't find a video in what you added. Add a video file, or a folder with some.")
         return None
-    if turn.twitch:
-        return _from_twitch(svc, turn, turn.twitch)
     if use := turn.args.get("use"):
         videos = _videos(svc, [str(use)])
         if videos:
             return Footage(videos, source_label(videos, now=svc.now()), "film")
+    if turn.twitch:
+        return _from_twitch(svc, turn, turn.twitch)
     if (w := when(turn.text, svc.now())) is not None:
         recorded = svc.facts.recordings(200)
         by_path = {v.path: v for v in recorded}
@@ -132,17 +132,26 @@ def _from_twitch(svc: ChatService, turn: Turn, link: str) -> Footage | None:
         page = svc.call("twitch.stream", {"vod": link})
     except (ValueError, RuntimeError, OSError) as err:
         log.info("couldn't look up a stream on Twitch", extra={"error": type(err).__name__})
-        if len(recorded) == 1:
-            return Footage(recorded, source_label(recorded, now=svc.now()), "film")
-        svc.say(turn.thread.id, answer.TWITCH_UNKNOWN)
+        named = when(turn.text, svc.now())  # "read last night's stream", with its link
+        on_day = choose([v.when for v in recorded], named) if named else []
+        if named and len(on_day) == 1:
+            videos = [v for v in recorded if v.path == on_day[0].path]
+            return Footage(videos, source_label(videos, day=named.label), "film")
+        if len(recorded) != 1:
+            svc.say(turn.thread.id, answer.TWITCH_UNKNOWN)
+            return None
+        only = recorded[0]
+        svc.ask(turn, answer.twitch_is_it(only.name), [
+            {"label": "Use it", "intent": turn.route.intent, "args": {**turn.args, "use": only.path}, "yes": True},
+            {"label": "No, leave it", "intent": "discard", "yes": False},
+        ])  # fmt: skip
         return None
     start = datetime.fromtimestamp(float(page["start"]))
     end = start + timedelta(seconds=float(page["duration_s"]))
     best, most = None, 0.0
     for v in recorded:
-        length = svc.facts.video(v.path, measure=True).duration_s or 0.0
-        stop = max(v.when.end, v.when.start + timedelta(seconds=length))
-        both = (min(end, stop) - max(start, v.when.start)).total_seconds()
+        was = svc.facts.video(v.path, measure=True).when
+        both = (min(end, was.end) - max(start, was.start)).total_seconds()
         if both > most:
             best, most = v, both
     if best is None or most < SAME_STREAM_S:

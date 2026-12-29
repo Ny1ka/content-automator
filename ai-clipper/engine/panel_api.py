@@ -457,7 +457,7 @@ def detect_handler(engine: Engine) -> Callable[[JobContext], dict[str, Any]]:
     def run(ctx: JobContext) -> dict[str, Any]:
         from ai.router import Router
 
-        from .detect import detect_clips, save
+        from .detect import detect_clips, save_new
         from .settings import ai_config
 
         p = ctx.job.params
@@ -468,7 +468,7 @@ def detect_handler(engine: Engine) -> Callable[[JobContext], dict[str, Any]]:
             router=Router(ai_config(engine.root)),
             progress=lambda stage, f: ctx.progress(f"detect:{stage}", min(0.99, f)),
         )
-        save(d, result)
+        save_new(d, result)
         return {"vod_hash": result["vod_hash"], "clips": len(result["clips"]), "tiers": result["tiers"]}
 
     return run

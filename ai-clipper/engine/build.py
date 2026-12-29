@@ -88,6 +88,7 @@ def build(
     window: tuple[float, float] | None = None,
     candidate: int | None = None,
     label: dict[str, Any] | None = None,
+    tag: str = "",
     rank: int | None = None,
     kind: str | None = None,
     library: Path | None = None,
@@ -108,6 +109,7 @@ def build(
     adjust: Callable[[StylePack], StylePack] | None = None,
 ) -> list[BuildResult]:
     """`adjust`: a last word on each style before it's used (what Settings says edits include).
+    `tag`: goes in the edit's name, to tell apart two from one stream whose titles are the same.
     `launch`: start Resolve in the background if it's closed. Without it, a build whose Resolve has closed
     becomes a video. `media` makes the pass-6 media finder (`engine.media_api.make_finder`), only for presets that use
     inserts. With `use_ai`, the on-device model also chooses insert lines (INSERT_PLAN)."""
@@ -144,7 +146,8 @@ def build(
         style, folder = load_pack(preset, styles_dir)
         if adjust is not None:
             style = adjust(style)
-        name = f"{slugify(meta.get('label', {}).get('title', '') or f'c{candidate or rank or 0}')}_{style.slug}"
+        title = slugify(meta.get("label", {}).get("title", "") or f"c{candidate or rank or 0}")
+        name = "_".join(x for x in (title, tag, style.slug) if x)
         if candidate or rank:
             name = f"c{(candidate or rank or 0):02d}_{name}"
         version = (store.versions(job, name) or [0])[-1] + 1

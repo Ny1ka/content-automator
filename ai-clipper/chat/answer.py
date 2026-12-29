@@ -309,6 +309,10 @@ TWITCH_UNKNOWN = (
 )
 
 
+def twitch_is_it(name: str) -> str:
+    return f"I can't look up that Twitch link. The only recording I see is {name}. Is it that one?"
+
+
 def no_recording_of(day: str, folder: str) -> str:
     return (f"That stream is from {day}, and I don't see a recording of it in {folder}. Download it from Twitch, "
             "then add the file here.")  # fmt: skip
@@ -374,6 +378,7 @@ def one_failed(failed: Sequence[dict[str, str]]) -> str:
 
 # ------------------------------------------------------------------ questions about a stream
 
+GETTING_MARKERS = "I'll get your markers from Twitch first."
 NO_MARKERS = "I don't see any markers on that stream. They come from Twitch, so I need its link to read them."
 CANT_TELL = "I can't tell from that recording."
 

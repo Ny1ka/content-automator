@@ -193,12 +193,12 @@ def cmd_detect(a: argparse.Namespace, root: Path) -> int:
             return _watch(client, str(job["id"]))
     from ai.router import Router
 
-    from .detect import detect_clips, save
+    from .detect import detect_clips, save_new
     from .settings import ai_config
 
     engine = Engine(root)
     res = detect_clips(engine.view(a.vod), k=a.k, router=Router(ai_config(root)), progress=lambda s, f: None)
-    save(engine.index_dir(a.vod), res)
+    save_new(engine.index_dir(a.vod), res)
     print(f"{len(res['clips'])} clips in {res['seconds']}s from {', '.join(res['sources'])}; tiers {res['tiers']}")
     for c in res["clips"]:
         why = ", ".join(x["label"] for x in c["signals"])

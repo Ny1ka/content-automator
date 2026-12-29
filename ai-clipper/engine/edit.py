@@ -281,9 +281,11 @@ class Moment:
     candidate: int | None = None  # rank among detected candidates, when it is one
     source: int = 0  # which footage (an index into the job's videos)
     score: float = 0.0
+    picked: float | None = None  # where the clip that was picked starts, when it was one
 
     def to_json(self) -> dict[str, Any]:
-        return {"start": round(self.start, 2), "end": round(self.end, 2), "label": self.label}
+        at = {"start": round(self.start, 2), "end": round(self.end, 2), "label": self.label}
+        return at if self.picked is None else {**at, "picked": self.picked}
 
 
 def _clamp(a: float, b: float, length: float | None, duration: float, *, short: bool) -> tuple[float, float]:
@@ -298,6 +300,21 @@ def _clamp(a: float, b: float, length: float | None, duration: float, *, short: 
     mid = (a + b) / 2
     s = max(0.0, min(mid - want / 2, duration - want))
     return s, min(duration, s + want)
+
+
+def picked_moments(
+    picked: list[dict[str, Any]], readable: list[str], durations: list[float], length_s: float | None
+) -> list[Moment]:
+    """The clips someone picked, as they are, or around their middle when a length was asked for ("15 seconds each")."""
+    out: list[Moment] = []
+    for w in picked:
+        if w["footage"] not in readable:
+            continue
+        vi = readable.index(w["footage"])
+        start, end = float(w["start"]), min(float(w["end"]), durations[vi])
+        a, b = _clamp(start, end, length_s, durations[vi], short=False) if length_s else (start, end)
+        out.append(Moment(a, b, str(w["title"]), source=vi, picked=start))
+    return out
 
 
 def find_moments(views: Any, u: Understanding, fmt: str) -> tuple[list[Moment], list[Moment]]:
@@ -645,12 +662,7 @@ def run_edit(
             a, b = _clamp(a, b, u.length_s, float(views[0].duration), short=False)
         moments, others = [Moment(a, b, "the part you picked")], []
     elif picked:
-        at = {f: vi for vi, f in enumerate(readable)}
-        there = [(at[w["footage"]], w) for w in picked if w["footage"] in at]
-        moments = [
-            Moment(float(w["start"]), min(float(w["end"]), float(views[vi].duration)), str(w["title"]), source=vi)
-            for vi, w in there
-        ]
+        moments = picked_moments(picked, readable, [float(v.duration) for v in views], u.length_s)
         others: list[Moment] = []
     else:
         moments, others = find_moments(views, u, fmt)
@@ -691,6 +703,7 @@ def run_edit(
             presets=[slug],
             label=None if m.candidate else {"title": m.label if picked and m.label else title_for(view, m)},
             window=None if m.candidate else (m.start, m.end),
+            tag="" if m.picked is None else f"{m.picked:.0f}s",  # two clips can have the same title
             candidate=m.candidate,
             styles_dir=settings.folder("styles"),
             library=settings.folder("library"),

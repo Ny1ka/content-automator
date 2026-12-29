@@ -11,11 +11,10 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from pathlib import Path
+
+from index.recorded import DAY_STARTS, EVENING, STAMP, Recording, stream_day
 
 EDGE_S = 3.0  # "the start" and "the end" of an edit (docs/CHAT_UI_SPEC.md §5)
-DAY_STARTS = 6  # a stream at 2 am belongs to the evening before
-EVENING = 17
 
 _UNITS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
@@ -28,6 +27,7 @@ _ORD = {
     "sixth": 6, "6th": 6, "seventh": 7, "7th": 7, "eighth": 8, "8th": 8,
 }  # fmt: skip
 _ORD_RX = "|".join(_ORD)
+NTH = tuple(_ORD)
 NUM = r"\d+|one|two|three|four|five|six|seven|eight|nine|ten"
 
 
@@ -35,6 +35,19 @@ def norm(text: str) -> str:
     """Lower case, plain quotes, single spaces. Punctuation stays: "0:08" and "?" matter."""
     t = text.lower().replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"').replace("–", "-")
     return re.sub(r"\s+", " ", t).strip()
+
+
+_QUOTED = re.compile(r'"([^"]{2,80})"')
+
+
+def quoted(text: str) -> str | None:
+    """The words someone put in quotes: exactly those, whatever else they could mean."""
+    m = _QUOTED.search(re.sub("[“”]", '"', text))
+    return m.group(1).strip(" .,?!") or None if m else None
+
+
+def without_quoted(text: str) -> str:
+    return _QUOTED.sub(" ", re.sub("[“”]", '"', text))
 
 
 def one_slip(a: str, b: str) -> bool:
@@ -232,43 +245,6 @@ def without_span(text: str) -> str:
 # ------------------------------------------------------------------ which recording
 
 
-@dataclass(frozen=True)
-class Recording:
-    path: str
-    start: datetime
-    end: datetime
-
-
-_STAMP = re.compile(r"(20\d\d)[-_. ]?([01]\d)[-_. ]?([0-3]\d)(?:[ _T-]+([0-2]\d)[-_:.]([0-5]\d)(?:[-_:.]([0-5]\d))?)?")
-
-
-def recording(path: str, modified: float, duration_s: float | None = None) -> Recording:
-    """When a video was recorded: from its name (OBS writes "2026-12-20 21-04-11"), else its file date, which
-    is when the recording ended."""
-    length = timedelta(seconds=duration_s or 0.0)
-    m = _STAMP.search(Path(path).stem)
-    if m:
-        try:
-            y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
-            if m.group(4):
-                start = datetime(y, mo, d, int(m.group(4)), int(m.group(5)), int(m.group(6) or 0))
-                return Recording(path, start, start + length)
-            # a date with no time: the evening of that day, or the file's own time when that agrees
-            end = datetime.fromtimestamp(modified)
-            if stream_day(end - length) == datetime(y, mo, d).date():
-                return Recording(path, end - length, end)
-            start = datetime(y, mo, d, EVENING)
-            return Recording(path, start, start + length)
-        except ValueError:
-            pass
-    end = datetime.fromtimestamp(modified)
-    return Recording(path, end - length, end)
-
-
-def stream_day(t: datetime) -> date:
-    return (t - timedelta(hours=DAY_STARTS)).date()
-
-
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 _MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
 _MONTH_DAY = re.compile(
@@ -289,7 +265,7 @@ class When:
 
 
 def when(text: str, now: datetime) -> When | None:
-    t = norm(text)
+    t = norm(without_quoted(text))
     today = stream_day(now)
     if re.search(r"\blast night(?:'?s)?\b", t):
         # after midnight "last night" can still be this evening's stream; `choose` handles both
@@ -317,7 +293,7 @@ def when(text: str, now: datetime) -> When | None:
             d = date(today.year, mo, int(m.group("d1") or m.group("d2")))
             d = d if d <= today else d.replace(year=today.year - 1)
             return When(f"{_MONTHS[mo - 1].capitalize()} {d.day}", d)
-        if m := _STAMP.search(t):
+        if m := STAMP.search(t):
             return When(m.group(0), date(int(m.group(1)), int(m.group(2)), int(m.group(3))))
     except ValueError:  # "feb 31"
         return None
@@ -377,6 +353,14 @@ _STYLE_NAMING = r"\b(?:in|with|using|use) (?:my |the |a )?(?:[\w'-]+ ){0,4}(?:st
 _LEAD = re.compile(
     r"^(?:(?:hey|hi|yo|ok|okay|so|um|and|also|now|please|pls|no+|nah|wait|actually|sorry|i mean(?:t)?|instead)[ ,]+)+"
 )
+
+
+def without_footage(text: str) -> str:
+    """A question without the words that only pick the recording, in the case it was written in."""
+    t = re.sub(r"[’‘]", "'", text)
+    for rx in _FOOTAGE_WORDS:
+        t = re.sub(rx, " ", t, flags=re.IGNORECASE)
+    return t
 
 
 def for_edit(text: str) -> str:
