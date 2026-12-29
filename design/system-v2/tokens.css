@@ -1,0 +1,108 @@
+/* Content Automator Glass — generated from tokens.json */
+@font-face { font-family: "Rubik"; src: url("fonts/Rubik-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Rubik"; src: url("fonts/Rubik-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Rubik"; src: url("fonts/Rubik-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+:root, [data-theme="dark"] {
+  --panel: #2c2c2c9e;
+  --panel-solid: #262626;
+  --menu: #333333;
+  --well: #0000002e;
+  --fill: #ffffff0f;
+  --fill-hover: #ffffff1f;
+  --line: #ffffff1a;
+  --line-strong: #ffffff80;
+  --ink: #efefef;
+  --ink-muted: #cccccc;
+  --signal: #3fd9b0;
+  --signal-strong: #6be6c5;
+  --signal-soft: #3fd9b026;
+  --on-signal: #052b21;
+  --range: #ffc163;
+  --range-soft: #ffb54726;
+  --on-range: #2e1d00;
+  --danger: #ffbdb4;
+  --danger-soft: #ff7a6b1f;
+  --on-danger: #2e0702;
+  --warn: #f2d35b;
+  --warn-soft: #f2d35b1f;
+  --focus: #ffffff;
+  --scrim: #000000b3;
+  --video: #000000;
+  --on-video: #eceef1;
+  --shadow-window: 0 0 0 1px #00000066, 0 24px 64px #00000080;
+  --shadow-pop: 0 0 0 1px #ffffff1a, 0 12px 32px #00000080;
+}
+[data-theme="light"] {
+  --panel: #f6f6f6c7;
+  --panel-solid: #f4f4f4;
+  --menu: #ffffff;
+  --well: #ffffff8c;
+  --fill: #0000000d;
+  --fill-hover: #0000001a;
+  --line: #0000001f;
+  --line-strong: #00000080;
+  --ink: #141414;
+  --ink-muted: #404040;
+  --signal: #05553f;
+  --signal-strong: #087459;
+  --signal-soft: #0a7a5f1a;
+  --on-signal: #ffffff;
+  --range: #6b3e00;
+  --range-soft: #e08a001f;
+  --on-range: #ffffff;
+  --danger: #92200f;
+  --danger-soft: #c4321f14;
+  --on-danger: #ffffff;
+  --warn: #5f4c00;
+  --warn-soft: #7a62001a;
+  --focus: #141414;
+  --scrim: #000000b3;
+  --video: #000000;
+  --on-video: #eceef1;
+  --shadow-window: 0 0 0 1px #0000001f, 0 24px 64px #00000040;
+  --shadow-pop: 0 0 0 1px #0000001a, 0 12px 32px #00000029;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-window: 26px;
+  --radius-full: 999px;
+  --glass-blur: 22px;
+  --glass-saturate: 220%;
+  --glass-dim-dark: 42%;
+  --glass-lift-light: 50%;
+  --control-sm: 26px;
+  --control-md: 30px;
+  --control-lg: 36px;
+  --panel-width: 380px;
+  --panel-min: 320px;
+  --panel-max: 560px;
+  --float-width: 420px;
+  --float-height: 560px;
+  --float-min-height: 420px;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-shimmer: 1800ms;
+  --stagger-word: 24ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: "Rubik", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+.display { font-family: var(--font-sans); font-size: 20px; line-height: 26px; font-weight: 500; }
+.title { font-family: var(--font-sans); font-size: 15px; line-height: 20px; font-weight: 500; }
+.heading { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 500; }
+.body { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
+.caption { font-family: var(--font-sans); font-size: 13px; line-height: 17px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; }
+.code { font-family: var(--font-mono); font-size: 12px; line-height: 18px; font-weight: 400; font-variant-numeric: tabular-nums; }

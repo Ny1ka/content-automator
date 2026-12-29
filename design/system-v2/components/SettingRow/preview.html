@@ -1,0 +1,12 @@
+<!-- @dsCard group="Navigation" height=300 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>SettingRow — preview</title><style></style></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-settings', style: { maxWidth: 400 } }, h(C.SettingRow, { label: 'Usual style', value: 'Funny short' }), h(C.SettingRow, { kind: 'toggle', label: 'Pause while I’m live', on: true }), h(C.SettingRow, { kind: 'pick', aspect: '9:16', label: 'Funny short', hint: 'Learned from 3 videos', checked: true }), h(C.SettingRow, { kind: 'button', label: 'Recordings', hint: '~/Movies', action: 'Change' }), h(C.SettingRow, { kind: 'text', label: 'Resolve Studio', value: 'Connected' })));
+</script>
+</body>
+</html>

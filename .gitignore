@@ -4,3 +4,6 @@ content-automator-design-system.zip
 
 # installer output (ai-clipper/installer/build.py)
 /dist/
+
+# chat UI spec + design source archive; unpacked into design/system-v2/, design/proposals/mockups/chat/ and docs/
+content-automator-chat-ui.zip

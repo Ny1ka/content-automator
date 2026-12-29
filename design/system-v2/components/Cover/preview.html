@@ -1,0 +1,41 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Content Automator Glass</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--panel-solid); color: var(--ink); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; height: 288px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; }
+  .sig { fill: var(--signal); } .rng { fill: var(--range); } .ink { fill: var(--ink); } .mut { fill: var(--line-strong); } .on { fill: var(--on-signal); } .pan { fill: var(--panel); } .bar { fill: var(--fill-hover); }
+  .words { position: absolute; left: var(--space-6); bottom: var(--space-6); max-width: 440px; }
+  .name { margin: 0; font-size: 64px; line-height: .98; font-weight: 500; letter-spacing: -.02em; color: var(--ink); }
+  .tag { margin: var(--space-2) 0 0 3px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<svg class="art" viewBox="0 0 480 288" width="480" height="288" aria-hidden="true">
+<!--
+  blocks      signal 320x64 clip · range 176x64 clip · line-strong 240x64 clip · signal 160x64 clip, all running under the panel; ink bars on the panel
+  arrangement timeline clips in four lanes, crossed by one full-height panel flush to the right edge: the sidebar over the edit
+  pattern     "a literal motif": lane-height bars at a 72px pitch, seen again, tinted, through the panel
+  scales      clip corners radius-md; gutters space-2; panel 200 wide, square corners
+-->
+<rect class="sig" x="16" y="8" width="320" height="64" rx="8"/><rect class="mut" x="344" y="8" width="160" height="64" rx="8"/>
+<rect class="rng" x="80" y="80" width="176" height="64" rx="8"/><rect class="sig" x="264" y="80" width="240" height="64" rx="8"/>
+<rect class="mut" x="16" y="152" width="240" height="64" rx="8"/><rect class="rng" x="264" y="152" width="144" height="64" rx="8"/>
+<rect class="sig" x="144" y="224" width="160" height="64" rx="8"/><rect class="mut" x="312" y="224" width="192" height="64" rx="8"/>
+<rect class="pan" x="280" y="0" width="200" height="288"/>
+<rect class="ink" x="296" y="24" width="88" height="8" rx="4"/><rect class="ink" x="296" y="48" width="136" height="8" rx="4"/><rect class="ink" x="296" y="72" width="112" height="8" rx="4"/>
+<rect class="bar" x="292" y="200" width="176" height="76" rx="14"/><rect class="sig" x="436" y="244" width="24" height="24" rx="6"/>
+</svg>
+<div class="words">
+<h1 class="name">Content Automator Glass</h1>
+<p class="tag">A see-through chat panel for editing streams.</p>
+</div>
+</div>
+</body>
+</html>

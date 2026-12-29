@@ -1,0 +1,12 @@
+<!-- @dsCard group="Results" height=330 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>PlanPreview — preview</title><style></style></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render((function () { var ops = [{ kind: 'caption', label: 'Bigger captions', detail: 'Size 64 to 80, same font and place' }, { kind: 'zoom', label: 'No zoom at the start', detail: 'Removes the 1.25× push at 0:08' }]; return h('div', { className: 'ca-stack', style: { maxWidth: 400 } }, h(C.PlanPreview, { version: 'v2', ops: ops }), h(C.PlanPreview, { version: 'v2', status: 'applied', ops: ops.slice(0, 1) })); })());
+</script>
+</body>
+</html>

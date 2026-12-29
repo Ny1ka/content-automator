@@ -1,0 +1,12 @@
+<!-- @dsCard group="Chat" height=210 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>PlusMenu — preview</title><style></style></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { style: { position: 'absolute', left: 24, bottom: 24 } }, h(C.PlusMenu, { defaultOpen: true, items: [{ id: 'footage', icon: 'film', label: 'Add footage' }, { id: 'reference', icon: 'wand', label: 'Copy a video’s style' }, { id: 'range', icon: 'flag', label: 'Use the range in Resolve' }] })));
+</script>
+</body>
+</html>

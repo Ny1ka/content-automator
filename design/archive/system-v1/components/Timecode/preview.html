@@ -1,0 +1,12 @@
+<!-- @dsCard group="Editing" height=48 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Timecode — preview</title></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(h('div', { className: 'ca-row', style: { gap: 16 } }, h(C.Timecode, null, '00:41:12:08'), h(C.Timecode, null, '00:34'), h(C.Timecode, { className: 'ca-muted' }, '+00:02.5')));
+</script>
+</body>
+</html>

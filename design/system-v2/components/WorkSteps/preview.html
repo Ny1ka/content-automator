@@ -1,0 +1,12 @@
+<!-- @dsCard group="Chat" height=210 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>WorkSteps — preview</title><style></style></head>
+<body>
+<div id="root" class="ca-demo"></div>
+<script>
+  var C = window.CA, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render((function () { var s = function (at) { return ['Reading your last 3 streams', 'Finding where you lose to the bot', 'Editing in your Funny short style', 'Checking it matches the style'].map(function (l, i) { return { label: l, status: i < at ? 'done' : i === at ? 'active' : 'pending' }; }); }; return h('div', { className: 'ca-stack', style: { gap: 20 } }, h(C.WorkSteps, { steps: s(4), summary: 'Edited in 7 min' }), h(C.WorkSteps, { steps: s(1), eta: '4 min left', defaultOpen: true })); })());
+</script>
+</body>
+</html>
