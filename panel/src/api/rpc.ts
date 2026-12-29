@@ -1,5 +1,5 @@
 import type { ChatEvent } from '../chat/types';
-import type { JobEvent, Method, Methods } from './types';
+import type { EngineNotice, JobEvent, Method, Methods } from './types';
 
 export type ConnState = 'idle' | 'connecting' | 'open' | 'closed';
 
@@ -36,6 +36,7 @@ export class RpcClient {
   private pending = new Map<number, Pending>();
   private eventListeners = new Set<(e: JobEvent) => void>();
   private chatListeners = new Set<(e: ChatEvent) => void>();
+  private noticeListeners = new Set<(n: EngineNotice) => void>();
   private stateListeners = new Set<(s: ConnState) => void>();
   private retry = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -68,6 +69,11 @@ export class RpcClient {
   onChat(fn: (e: ChatEvent) => void): () => void {
     this.chatListeners.add(fn);
     return () => this.chatListeners.delete(fn);
+  }
+
+  onNotice(fn: (n: EngineNotice) => void): () => void {
+    this.noticeListeners.add(fn);
+    return () => this.noticeListeners.delete(fn);
   }
 
   onState(fn: (s: ConnState) => void): () => void {
@@ -156,6 +162,10 @@ export class RpcClient {
     }
     if (msg.method === 'chat.event') {
       for (const fn of this.chatListeners) fn(msg.params as ChatEvent);
+      return;
+    }
+    if (msg.method === 'notify') {
+      for (const fn of this.noticeListeners) fn(msg.params as EngineNotice);
       return;
     }
     if (typeof msg.id !== 'number') return;

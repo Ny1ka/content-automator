@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaHost, FileDrop, ShellState } from '../api/host';
@@ -185,6 +185,80 @@ describe('a chat', () => {
     await userEvent.click(picture!);
     expect(openPath).toHaveBeenCalledTimes(2);
     expect(within(card).queryByRole('button', { name: 'Open in Resolve' })).toBeNull();
+  });
+
+  it('plays in the panel, closes again, and leaves it to the Mac when it can’t', async () => {
+    const openPath = vi.fn(async () => undefined);
+    const videoUrl = vi.fn(async (p: string) => `asset://${p}`);
+    fakeHost({ openPath, videoUrl });
+    await open(fakeState({ chats: mockupChats(), resolve: { state: 'offline' } }));
+    const card = await screen.findByRole('article');
+    await userEvent.click((await within(card).findAllByRole('button', { name: 'Play' }))[1]!);
+    const title = 'I can’t believe the bot beat me';
+    const video = await waitFor(() => document.querySelector(`video[aria-label="${title}"]`)!);
+    expect(video).toHaveAttribute('src', expect.stringContaining('asset:///Users/me/'));
+    await userEvent.click(within(card).getByRole('button', { name: 'Close the video' }));
+    expect(document.querySelector('video')).toBeNull();
+    expect(openPath).not.toHaveBeenCalled();
+
+    await userEvent.click(within(card).getAllByRole('button', { name: 'Play' })[1]!);
+    fireEvent.error(await waitFor(() => document.querySelector('video')!));
+    expect(document.querySelector('video')).toBeNull();
+    expect(openPath).toHaveBeenCalledOnce();
+  });
+
+  it('makes the video first when a version only has a timeline, then plays it', async () => {
+    fakeHost({ videoUrl: async (p) => `asset://${p}` });
+    const st = fakeState({ chats: mockupChats(), resolve: { state: 'offline' } });
+    const m = st.chats[0]!.messages.at(-1)!;
+    const card = m.parts.find((p) => p.type === 'result')!;
+    const { view } = card;
+    card.view = { ...view!, video: null };
+    const { emit } = await open(st);
+    const shown = await screen.findByRole('article');
+    await userEvent.click((await within(shown).findAllByRole('button', { name: 'Play' }))[1]!);
+    expect(calls(st, 'chat.act')).toEqual([{ message: m.id, action: 'render', args: undefined }]);
+    expect(document.querySelector('video')).toBeNull();
+    emit({ thread: 't1', type: 'message', message: { ...m, thread: 't1', parts: m.parts.map((p) => (p.type === 'result' ? { ...p, view } : p)) } });
+    await waitFor(() => expect(document.querySelector('video')).not.toBeNull());
+  });
+
+  it('says so once when Resolve closes under an open edit, and keeps the chat as it was', async () => {
+    let shell: (s: ShellState) => void = () => undefined;
+    fakeHost({ openPath: async () => undefined, onShell: (cb) => ((shell = cb), cb({ mode: 'attached', minimized: false, width: 380 }), () => undefined) });
+    const st = fakeState({ chats: mockupChats() });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await open(st);
+      await screen.findByRole('button', { name: 'Open in Resolve' });
+      await userEvent.type(await box(), 'half a sent');
+      const log = screen.getByRole('log');
+      st.resolve = { state: 'offline' };
+      act(() => shell({ mode: 'free', minimized: false, width: 420 }));
+      await act(() => vi.advanceTimersByTimeAsync(5100));
+      const line = () => screen.queryByText(/Your edit is saved as a video\. Open Resolve to see it on a timeline\./);
+      expect(line()).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Open in Resolve' })).toBeNull();
+      expect(screen.getByRole('log')).toBe(log); // the same chat, not opened again
+      expect(await box()).toHaveValue('half a sent');
+
+      st.resolve = { state: 'connected' };
+      await act(() => vi.advanceTimersByTimeAsync(5100));
+      expect(line()).toBeNull();
+      st.resolve = { state: 'offline' };
+      await act(() => vi.advanceTimersByTimeAsync(5100));
+      expect(line()).toBeInTheDocument();
+      await userEvent.type(await box(), '{Enter}');
+      expect(line()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says nothing about Resolve when it was never open', async () => {
+    await open(fakeState({ chats: mockupChats(), resolve: { state: 'missing' } }));
+    await screen.findByRole('article');
+    expect(screen.queryByText(/Resolve is closed/)).toBeNull();
   });
 
   it('says it’s paused only where something is waiting', async () => {
@@ -482,6 +556,33 @@ describe('around the panel', () => {
     expect(screen.getByRole('button', { name: 'Open Content Automator, edit ready' })).toBeInTheDocument();
     act(() => shell({ mode: 'attached', minimized: false, width: 380 }));
     expect(await screen.findByRole('article', { name: 'I can’t believe the bot beat me' })).toBeInTheDocument();
+  });
+
+  it('shows the engine’s notifications, but not for the chat on screen, and a click opens theirs', async () => {
+    let click: (thread: string) => void = () => undefined;
+    let allowed = false;
+    const canNotify = vi.fn(async (ask: boolean) => (allowed ||= ask));
+    const notify = vi.fn(async () => undefined);
+    fakeHost({ canNotify, notify, onOpenChat: (cb) => ((click = cb), () => undefined) });
+    const st = fakeState({ chats: mockupChats() });
+    const { WS, answer } = mount(st);
+    await home();
+    await waitFor(() => expect(canNotify.mock.calls).toEqual([[false]]));
+    expect(calls(st, 'notify.here')).toEqual([]); // not allowed: the engine keeps showing its own
+    answer('t2', [work()]);
+    answer('t2', [work()]);
+    await waitFor(() => expect(calls(st, 'notify.here')).toEqual([{ on: true }]));
+    expect(canNotify.mock.calls).toEqual([[false], [true]]); // asked once, when something was being made
+
+    const tell = (thread: string | null) => act(() => WS.instances.at(-1)!.emit('notify', { title: 'Your edit is ready', body: 'The Door Dash part', thread }));
+    tell('t2');
+    expect(notify).toHaveBeenCalledExactlyOnceWith({ title: 'Your edit is ready', body: 'The Door Dash part', thread: 't2' });
+    act(() => click('t2'));
+    expect(await screen.findByRole('log')).toHaveTextContent('The Door Dash part');
+    tell('t2');
+    expect(notify).toHaveBeenCalledOnce();
+    tell(null);
+    expect(notify).toHaveBeenCalledTimes(2);
   });
 
   it('drops the width it held for the slide once it’s a window of its own', async () => {

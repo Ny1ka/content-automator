@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { cx } from './cx';
 import { Button } from './Button';
 import { Icon } from './Icon';
@@ -20,8 +19,6 @@ export interface EditResultProps {
   onPlay?: () => void;
   onOpen?: () => void;
   onReveal?: () => void;
-  /** Under the buttons: the player, when it's open. */
-  children?: ReactNode;
 }
 
 export function EditResult(p: EditResultProps) {

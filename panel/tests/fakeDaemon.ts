@@ -534,6 +534,8 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       return { versions: st.versions };
     case 'chat.act':
       return { ok: true };
+    case 'notify.here':
+      return { ok: true };
     case 'chat.stop':
       return { stopped: 1 };
     case 'resolve.status':

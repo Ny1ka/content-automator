@@ -9,6 +9,8 @@ pub mod host;
 pub mod login;
 #[cfg(target_os = "macos")]
 pub mod native;
+#[cfg(target_os = "macos")]
+pub mod notify;
 pub mod shell;
 
 use serde_json::{json, Value};
@@ -169,6 +171,37 @@ async fn allow_video(app: AppHandle, path: String) -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Whether this app may show notifications. `ask`: put macOS's question to the user if it never was.
+#[tauri::command]
+async fn can_notify(ask: bool) -> bool {
+    #[cfg(target_os = "macos")]
+    return tauri::async_runtime::spawn_blocking(move || notify::allowed(ask))
+        .await
+        .unwrap_or(false);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = ask;
+        false
+    }
+}
+
+#[tauri::command]
+fn show_notification(title: String, body: String, chat: Option<String>) {
+    #[cfg(target_os = "macos")]
+    notify::show(&title, &body, chat.as_deref());
+    #[cfg(not(target_os = "macos"))]
+    let _ = (title, body, chat);
+}
+
+/// The chat of a notification that was clicked, if the page hasn't opened it yet.
+#[tauri::command]
+fn take_chat() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    return notify::take_chat();
+    #[cfg(not(target_os = "macos"))]
+    None
+}
+
 #[tauri::command]
 fn open_window(app: AppHandle, tab: Option<String>) -> Result<(), String> {
     if let (Some(w), Some(tab)) = (panel(&app), tab) {
@@ -306,6 +339,9 @@ pub fn run() {
             choose_footage,
             open_path,
             allow_video,
+            can_notify,
+            show_notification,
+            take_chat,
             open_window,
             shell_state,
             minimize,
@@ -329,6 +365,7 @@ pub fn run() {
                     dir.join("window.json"),
                 )?);
                 say_ready();
+                notify::start(app.handle());
             }
             let handle = app.handle().clone();
             win.on_window_event(move |e| {

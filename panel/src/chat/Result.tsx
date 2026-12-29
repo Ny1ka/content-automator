@@ -1,12 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { host } from '../api/host';
 import { useDaemon, useRpc } from '../app/daemon';
 import { plainError } from '../app/format';
 import { EditResult } from '../ui';
+import { Player } from './Player';
 import type { ResultPart, ResultView } from './types';
 
-/** A finished edit. With Resolve open its main button opens it there, otherwise it plays. */
-export function Result({ part, view, enter, quiet }: { part: ResultPart; view: ResultView; enter: boolean; quiet?: boolean }) {
+export interface ResultProps {
+  part: ResultPart;
+  view: ResultView;
+  enter: boolean;
+  quiet?: boolean;
+  /** Make the video of a version that only has a timeline. */
+  onRender: () => void;
+}
+
+/** A finished edit. With Resolve open its main button opens it there, otherwise it plays, right here. */
+export function Result({ part, view, enter, quiet, onRender }: ResultProps) {
   const { client } = useDaemon();
   const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
   const [opening, setOpening] = useState<string>();
@@ -21,7 +31,29 @@ export function Result({ part, view, enter, quiet }: { part: ResultPart; view: R
     : undefined);
   const h = host();
   const video = view.video;
-  const play = video && h?.openPath ? () => void h.openPath?.(video).catch(() => setSaid('Couldn’t play it. The video may have been moved.')) : undefined;
+  const [playing, setPlaying] = useState(false);
+  const [asked, setAsked] = useState(false); // Play was pressed before there was a video, which is being made
+  useEffect(() => {
+    if (!asked || !video) return;
+    setAsked(false);
+    setPlaying(true);
+  }, [asked, video]);
+  const elsewhere = () => {
+    setPlaying(false);
+    const failed = () => setSaid('Couldn’t play it. The video may have been moved.');
+    if (video && h?.openPath) h.openPath(video).catch(failed);
+    else failed();
+  };
+  const play =
+    !h?.videoUrl && !h?.openPath ? undefined
+    : () => {
+        setSaid(undefined);
+        if (!video) {
+          onRender(); // pressed again, the engine knows it's on it, or tries again when that failed
+          setAsked(true);
+        } else if (h.videoUrl) setPlaying((on) => !on);
+        else elsewhere();
+      };
   const openInResolve = async () => {
     setSaid(undefined);
     try {
@@ -42,7 +74,7 @@ export function Result({ part, view, enter, quiet }: { part: ResultPart; view: R
         aspect={view.aspect}
         thumbnail={view.thumbnail ?? undefined}
         match={view.match ?? undefined}
-        openLabel={connected ? 'Open in Resolve' : 'Play'}
+        openLabel={connected ? 'Open in Resolve' : playing ? 'Close the video' : 'Play'}
         opening={busy}
         onPlay={play}
         onOpen={connected ? () => void openInResolve() : play}
@@ -52,6 +84,7 @@ export function Result({ part, view, enter, quiet }: { part: ResultPart; view: R
             : undefined
         }
       />
+      {playing && video ? <Player video={video} title={view.title} aspect={view.aspect} onFail={elsewhere} /> : null}
       {note ? (
         <p className="caption ca-muted" role="status">
           {note}

@@ -494,6 +494,15 @@ export interface Methods extends ChatMethods {
   'edit.footage': [{ path: string }, EditFootageList];
   'edit.start': [EditStart, Job];
   /** `version`: which one to open; the current one without it. */
+  /** This window shows the engine's notifications itself, so that a click on one opens its chat. */
+  'notify.here': [{ on: boolean }, { ok: boolean }];
   'edit.resolve': [{ job: string; deliverable: string; version?: number }, Job];
 }
 export type Method = keyof Methods;
+
+/** Something finished or failed. `thread`: the chat it was asked for in. */
+export interface EngineNotice {
+  title: string;
+  body: string;
+  thread: string | null;
+}

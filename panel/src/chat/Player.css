@@ -1,0 +1,2 @@
+/* A finished edit playing under its card. A tall one leaves room for the card and the message box. */
+.ca-player { display: block; align-self: center; max-width: 100%; max-height: 60vh; border-radius: var(--radius-md); background: var(--fill); }

@@ -27,6 +27,11 @@ export interface CaHost {
   openPath?(path: string): Promise<void>;
   /** Where the page can play a video file from. Only media files, one at a time. */
   videoUrl?(path: string): Promise<string>;
+  /** Whether the shell can show notifications that open a chat. `ask`: ask macOS's question if it never was. */
+  canNotify?(ask: boolean): Promise<boolean>;
+  notify?(n: { title: string; body: string; thread: string | null }): Promise<void>;
+  /** A notification was clicked: the chat it was about. */
+  onOpenChat?(cb: (thread: string) => void): () => void;
   openWindow?(tab?: string): Promise<void>;
   quit?(): Promise<void>;
   /** menu-bar app only: the tray icon follows the engine */

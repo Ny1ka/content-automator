@@ -237,6 +237,35 @@ for (const [scheme, width, height] of [['light', 420, 560], ['dark', 320, 420]] 
   });
 }
 
+for (const [scheme, width, height] of [['light', 420, 560], ['dark', 320, 420]] as const) {
+  test(`playing an edit after Resolve closed (${scheme}, ${width} wide)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme });
+    const st = chats();
+    await withDaemon(page, st, { tall: false });
+    await macHost(page, { mode: 'attached', minimized: false, width });
+    await page.addInitScript(() => Object.assign((window as unknown as { caHost: object }).caHost, { videoUrl: async () => '/clip.mp4' }));
+    await page.route('**/clip.mp4', (r) => r.fulfill({ path: 'e2e/clip.mp4', contentType: 'video/mp4', headers: { 'accept-ranges': 'bytes' } }));
+    await page.goto('/#/window');
+    await page.getByRole('button', { name: /bot beat me/ }).click();
+    await expect(page.getByRole('button', { name: 'Open in Resolve' })).toBeVisible();
+    st.resolve = { state: 'offline' };
+    await page.evaluate(() => (window as unknown as { moveTo2: (s: object) => void }).moveTo2({ mode: 'free' }));
+    await expect(page.getByText('Resolve is closed')).toBeVisible({ timeout: 8000 });
+    await expect(page).toHaveScreenshot(`chat-closed-${width}.png`);
+    await axe(page, 'resolve closed');
+    await noOverflow(page);
+    await page.getByRole('button', { name: 'Play' }).last().click();
+    const video = page.locator('.ca-player');
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.2);
+    await expect(video).toBeInViewport({ ratio: 0.95 }); // it scrolled there by itself
+    await axe(page, 'playing');
+    await noOverflow(page);
+    await page.getByRole('button', { name: 'Close the video' }).click();
+    await expect(video).toHaveCount(0);
+  });
+}
+
 test('the picker plays the picked part of the real video, and stops at its end', async ({ page }) => {
   await page.setViewportSize({ width: 380, height: 800 });
   const st = chats();

@@ -58,6 +58,14 @@ export function tauriHost(call: Invoke = invoke, dragDrop: DragDropListen = list
     chooseFootage: (defaultPath) => call<string[]>('choose_footage', { defaultPath: defaultPath ?? null }),
     openPath: (path) => call<void>('open_path', { path }),
     videoUrl: async (path) => convertFileSrc(await call<string>('allow_video', { path })),
+    canNotify: (ask) => call<boolean>('can_notify', { ask }),
+    notify: ({ title, body, thread }) => call<void>('show_notification', { title, body, chat: thread }),
+    onOpenChat: (cb) => {
+      const take = () => void call<string | null>('take_chat').then((id) => id && cb(id));
+      const listening = listen<null>('ca-chat', take);
+      listening.then(take, take); // the click may be what started the app
+      return later(listening);
+    },
     openWindow: (tab) => call<void>('open_window', { tab: tab ?? null }),
     setStatus: (state: TrayState) => call<void>('set_status', { state }),
     onShell: (cb) => {

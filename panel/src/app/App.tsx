@@ -16,6 +16,7 @@ import { DaemonProvider, useDaemon, useRpc } from './daemon';
 import { plainError } from './format';
 import { Panel, usePanel } from './Panel';
 import { useMenuBarIcon } from './useMenuBarIcon';
+import { useNotifications } from './useNotifications';
 import './App.css';
 
 const TABS = [
@@ -54,18 +55,21 @@ function Framed() {
 /** `ready`: the chat whose edit got ready while the panel was minimized. It opens on that. */
 function Shell({ ready }: { ready: string | null }) {
   const { client, state } = useDaemon();
-  const { windowed, onMinimize } = usePanel();
+  const { windowed, minimized, onMinimize } = usePanel();
   const settings = useRpc('settings.get');
   const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
   const [tab, setTab] = useState(() => windowTab(window.location.hash) ?? 'edit');
   const [view, setView] = useState<'chat' | 'settings' | 'tabs'>(() => (windowTab(window.location.hash) ? 'tabs' : 'chat'));
   const [chat, setChat] = useState<ChatView>({ at: 'home' });
   const [drafts, setDrafts] = useState<Drafts>({});
-  useEffect(() => {
-    if (!ready) return;
-    setChat((c) => (c.at === 'chat' && c.id === ready ? c : { at: 'chat', id: ready, since: Date.now() / 1000 }));
+  const openChat = useCallback((id: string) => {
+    setChat((c) => (c.at === 'chat' && c.id === id ? c : { at: 'chat', id, since: Date.now() / 1000 }));
     setView('chat');
-  }, [ready]);
+  }, []);
+  useEffect(() => {
+    if (ready) openChat(ready);
+  }, [ready, openChat]);
+  useNotifications(openChat, view === 'chat' && chat.at === 'chat' && !minimized ? chat.id : null);
   useEffect(() => {
     const onHash = () => {
       const t = windowTab(window.location.hash);

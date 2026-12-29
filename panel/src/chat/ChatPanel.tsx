@@ -109,6 +109,7 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
 
   const send = async (text: string, extra: Omit<Draft, 'text'> = { added: [] }) => {
     setProblem(undefined);
+    setClosed(false);
     void host()?.typing?.(false);
     const p: ChatSend = { thread: id, text };
     const footage = extra.added.filter((a) => a.kind === 'footage').map((a) => a.value);
@@ -157,6 +158,17 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
 
   const connected = resolve.data?.state === 'connected';
   const shown = openResult(chat);
+  // Resolve closing under an open edit is worth a line. Being closed from the start isn't.
+  const wasConnected = useRef(false);
+  const [closed, setClosed] = useState(false);
+  const known = !!resolve.data;
+  const hasEdit = !!shown;
+  useEffect(() => {
+    if (!known) return;
+    if (connected || !hasEdit) setClosed(false);
+    else if (wasConnected.current) setClosed(true);
+    wasConnected.current = connected;
+  }, [known, connected, hasEdit]);
   const duration = shown?.view.duration_s;
   const ranges = draft.ranges ?? [];
   const setRanges = (f: (r: ChatRange[]) => ChatRange[]) => change(key, (d) => ({ ...d, ranges: f(d.ranges ?? []).slice(-MAX_RANGES) }));
@@ -304,6 +316,10 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
         ) : paused ? (
           <Alert icon="pause" title={engine.data?.reason === 'hand' ? 'Paused while you’re streaming' : 'Paused while you’re live'}>
             It picks up again when you stop streaming.
+          </Alert>
+        ) : closed && shown ? (
+          <Alert title="Resolve is closed">
+            {shown.view.video ? 'Your edit is saved as a video.' : 'Your edit is safe. Press Play to make a video of it.'} Open Resolve to see it on a timeline.
           </Alert>
         ) : null}
         <ContextStrip

@@ -85,6 +85,21 @@ describe('menu-bar app host', () => {
     expect(unlisten).toHaveBeenCalledOnce();
   });
 
+  it('opens the chat of a clicked notification, also when the click started the app', async () => {
+    const waiting = ['t1', null, 't2'];
+    let clicked: (() => void) | undefined;
+    const call = vi.fn(async (cmd: string) => (cmd === 'take_chat' ? waiting.shift() : undefined));
+    const h = tauriHost(call as never, undefined, (async (_e: string, f: () => void) => ((clicked = f), () => undefined)) as never);
+    const got: string[] = [];
+    h.onOpenChat!((id) => got.push(id));
+    await vi.waitFor(() => expect(got).toEqual(['t1']));
+    clicked!();
+    clicked!();
+    await vi.waitFor(() => expect(got).toEqual(['t1', 't2']));
+    await h.notify!({ title: 'a', body: 'b', thread: 't1' });
+    expect(call).toHaveBeenLastCalledWith('show_notification', { title: 'a', body: 'b', chat: 't1' });
+  });
+
   it('turns Tauri window drops into CSS-pixel drops for the drop zones', async () => {
     expect(toFileDrop({ type: 'drop', paths: ['/m/a.mp4'], position: { x: 200, y: 100 } }, 2)).toEqual({ type: 'drop', paths: ['/m/a.mp4'], x: 100, y: 50 });
     expect(toFileDrop({ type: 'enter', paths: ['/m/a.mp4'], position: { x: 2, y: 2 } }, 1).type).toBe('over');

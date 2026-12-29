@@ -7,12 +7,14 @@ import './Panel.css';
 
 interface PanelCtx {
   attached: boolean;
+  /** Only the tab on Resolve's edge is showing. */
+  minimized: boolean;
   /** Draw the bar with room for the Mac's window buttons. */
   windowed: boolean;
   onMinimize?: () => void;
 }
 
-const Ctx = createContext<PanelCtx>({ attached: true, windowed: false });
+const Ctx = createContext<PanelCtx>({ attached: true, minimized: false, windowed: false });
 export const usePanel = () => useContext(Ctx);
 
 /** Resolve's own plugin window counts as attached; a browser tab (dev, tests) as free on `#/window`. */
@@ -61,8 +63,8 @@ export function Panel({ tab = 'idle', onMinimized, children }: { tab?: EdgeTabPr
   }, [h]);
   const canMinimize = attached && !!h?.minimize;
   const ctx = useMemo(
-    () => ({ attached, windowed: h?.kind === 'resolve' || (!attached && !!h?.onShell), onMinimize: canMinimize ? minimize : undefined }),
-    [attached, h, canMinimize, minimize],
+    () => ({ attached, minimized: shell.minimized, windowed: h?.kind === 'resolve' || (!attached && !!h?.onShell), onMinimize: canMinimize ? minimize : undefined }),
+    [attached, shell.minimized, h, canMinimize, minimize],
   );
 
   const grab = useRef<{ x: number; width: number }>();
