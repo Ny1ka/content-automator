@@ -29,13 +29,14 @@ const STEP = 16;
  * this draws what's in it: the tint, the grip over Resolve, and the tab when it's minimized. The content
  * stays mounted throughout, so the chat, the scroll and a half-typed message survive every move.
  */
-export function Panel({ tab = 'idle', children }: { tab?: EdgeTabProps['state']; children: ReactNode }) {
+export function Panel({ tab = 'idle', onMinimized, children }: { tab?: EdgeTabProps['state']; onMinimized?: (on: boolean) => void; children: ReactNode }) {
   const h = host();
   const [shell, setShell] = useState(firstShell);
   // While it slides to the edge the window narrows; the content keeps its width and is cut off instead.
   const [held, setHeld] = useState<number>();
   useEffect(() => h?.onShell?.(setShell), [h]);
   const attached = shell.mode === 'attached';
+  useEffect(() => onMinimized?.(shell.minimized), [onMinimized, shell.minimized]);
 
   useEffect(() => applyTheme(attached ? 'dark' : 'system'), [attached]);
   useEffect(() => {
@@ -47,11 +48,12 @@ export function Panel({ tab = 'idle', children }: { tab?: EdgeTabProps['state'];
       return;
     }
     if (held === undefined) return;
+    if (!attached) return setHeld(undefined); // its own window, with a width of its own
     const back = () => window.innerWidth >= held - 1 && setHeld(undefined);
     back();
     window.addEventListener('resize', back);
     return () => window.removeEventListener('resize', back);
-  }, [shell.minimized, shell.width, held]);
+  }, [shell.minimized, shell.width, held, attached]);
 
   const minimize = useCallback(() => {
     setHeld(window.innerWidth);

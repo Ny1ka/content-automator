@@ -7,6 +7,7 @@ import { DropZone } from '../ui';
 import { altLabel, editStages, editorSay, findStageName, fmtHMS, footageSummary, readingLabel, refLabel, startHint } from './format';
 
 function mount(st: FakeState) {
+  window.location.hash = '#/tabs/edit'; // the old screens are behind Settings
   const WS = fakeWebSocketClass(st);
   const client = new RpcClient(async () => ({ url: 'ws://127.0.0.1:1', token: 't' }), { WebSocket: WS as unknown as typeof WebSocket });
   render(<App client={client} />);
@@ -16,7 +17,7 @@ const calls = (st: FakeState, m: string) => st.calls.filter((c) => c.method === 
 beforeEach(() => localStorage.clear());
 
 describe('New edit', () => {
-  it('is the first tab, and starts an edit from a style, a video and a sentence', async () => {
+  it('is a tab, and starts an edit from a style, a video and a sentence', async () => {
     const st = fakeState();
     st.presets.push(learnedPreset());
     mount(st);

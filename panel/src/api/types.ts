@@ -1,3 +1,4 @@
+import type { ChatMethods } from '../chat/types';
 import type { IconName } from '../ui';
 
 // Shapes the engine daemon returns (ai-clipper/engine/daemon.py, panel_api.py, settings.py).
@@ -38,7 +39,7 @@ export interface Settings {
   pause_while_live: boolean;
   /** the "I'm streaming" switch: hold jobs until it's off (M7.2) */
   paused_by_hand: boolean;
-  /** a preset slug: a builtin or one of the user's (M4.1) */
+  /** a preset slug (a builtin or one of the user's, M4.1), or 'none': the words decide */
   default_preset: string;
   folders: { vods: string; library: string; renders: string; styles: string };
   ai: { tier1: boolean; tier2: boolean };
@@ -433,7 +434,7 @@ export interface EditResult {
 }
 
 /** method -> [params, result] */
-export interface Methods {
+export interface Methods extends ChatMethods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
   'jobs.list': [{ states?: JobState[]; limit?: number }, Job[]];
   'jobs.cancel': [{ id: string }, Job];
@@ -492,6 +493,7 @@ export interface Methods {
   'edit.understand': [{ guidance: string; style?: string }, EditUnderstanding];
   'edit.footage': [{ path: string }, EditFootageList];
   'edit.start': [EditStart, Job];
-  'edit.resolve': [{ job: string; deliverable: string }, Job];
+  /** `version`: which one to open; the current one without it. */
+  'edit.resolve': [{ job: string; deliverable: string; version?: number }, Job];
 }
 export type Method = keyof Methods;

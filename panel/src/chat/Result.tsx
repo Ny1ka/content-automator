@@ -1,0 +1,61 @@
+import { useState } from 'react';
+import { host } from '../api/host';
+import { useDaemon, useRpc } from '../app/daemon';
+import { plainError } from '../app/format';
+import { EditResult } from '../ui';
+import type { ResultPart, ResultView } from './types';
+
+/** A finished edit. With Resolve open its main button opens it there, otherwise it plays. */
+export function Result({ part, view, enter }: { part: ResultPart; view: ResultView; enter: boolean }) {
+  const { client } = useDaemon();
+  const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
+  const [opening, setOpening] = useState<string>();
+  const [said, setSaid] = useState<string>();
+  const jobs = useRpc('jobs.list', { limit: 20 }, { onEvents: true, skip: !opening, intervalMs: opening ? 1500 : undefined });
+  const job = opening ? jobs.data?.find((j) => j.id === opening) : undefined;
+  const busy = !!opening && (!job || job.state === 'queued' || job.state === 'running');
+  const note =
+    said ??
+    (job?.state === 'done' ? `${String(job.result?.timeline ?? view.timeline)} is open in Resolve.`
+    : job?.state === 'failed' ? `Couldn’t open it in Resolve: ${plainError(job.error)}`
+    : undefined);
+  const h = host();
+  const video = view.video;
+  const play = video && h?.openPath ? () => void h.openPath?.(video).catch(() => setSaid('Couldn’t play it. The video may have been moved.')) : undefined;
+  const openInResolve = async () => {
+    setSaid(undefined);
+    try {
+      setOpening((await client.call('edit.resolve', { job: part.job, deliverable: part.deliverable, version: part.version })).id);
+    } catch (e) {
+      setSaid(`Couldn’t open it in Resolve: ${plainError(e instanceof Error ? e.message : String(e))}`);
+    }
+  };
+  const connected = resolve.data?.state === 'connected';
+  return (
+    <div className="ca-chat__result">
+      <EditResult
+        enter={enter}
+        title={view.title}
+        range={view.range}
+        duration={view.duration}
+        aspect={view.aspect}
+        thumbnail={view.thumbnail ?? undefined}
+        match={view.match ?? undefined}
+        openLabel={connected ? 'Open in Resolve' : 'Play'}
+        opening={busy}
+        onPlay={play}
+        onOpen={connected ? () => void openInResolve() : play}
+        onReveal={
+          video
+            ? () => void client.call('files.reveal', { path: video }).catch(() => setSaid('Couldn’t find that video. It may have been moved.'))
+            : undefined
+        }
+      />
+      {note ? (
+        <p className="caption ca-muted" role="status">
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}

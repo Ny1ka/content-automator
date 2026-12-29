@@ -1,39 +1,10 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { MOCKUP_GUIDANCE, detectResult, fakeState, job, learnedPreset, polishRange, reply, type FakeState } from '../tests/fakeDaemon';
+import { expect, test } from '@playwright/test';
+import { MOCKUP_GUIDANCE, detectResult, fakeState, job, learnedPreset, polishRange, type FakeState } from '../tests/fakeDaemon';
+import { WS_URL, axe, macHost, noOverflow, withDaemon } from './helpers';
 
 const WIDTHS = [360, 560] as const;
-const WS_URL = 'ws://127.0.0.1:59999';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
-
-/** Point the panel at a fake daemon: the dev discovery endpoint plus a mocked WebSocket. */
-async function withDaemon(page: Page, st: FakeState | null, { tall = true } = {}) {
-  if (tall) {
-    // The panel scrolls inside its window. Let it grow instead, so a full-page screenshot has all of it.
-    await page.addInitScript(() =>
-      document.addEventListener('DOMContentLoaded', () => {
-        const s = document.createElement('style');
-        s.textContent = 'html, body, #root { height: auto } .ca-window { position: relative; min-height: 100vh } .ca-window, .ca-window > .ca-app { overflow: visible }';
-        document.head.append(s);
-      }),
-    );
-  }
-  // the fake jobs carry a fixed clock (fakeDaemon NOW); pin the page an hour later so "Finished 5:06 PM"
-  // doesn't turn into a date as the real calendar moves on
-  await page.clock.setFixedTime(new Date((1_797_700_000 + 3600) * 1000));
-  await page.route('**/__ca/daemon', (route) =>
-    st ? route.fulfill({ json: { url: WS_URL, token: 't' } }) : route.fulfill({ status: 404, body: '{}' }),
-  );
-  if (st) {
-    await page.routeWebSocket(WS_URL, (ws) => {
-      ws.onMessage((m) => {
-        const out = reply(st, String(m));
-        if (out) ws.send(out);
-      });
-    });
-  }
-}
 
 function busyQueue(): FakeState {
   return fakeState({
@@ -53,17 +24,6 @@ function firstRun(resolveOk: boolean): FakeState {
   return st;
 }
 
-async function axe(page: Page, label: string) {
-  // Rejected clip cards are dimmed to 55% by the design system; see design/proposals/ClipCard-rejected-contrast.md.
-  const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('.ca1-clip.is-rejected').analyze();
-  expect(res.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(' ') + " " + JSON.stringify(n.any[0]?.data)).join(', ')}`)).toEqual([]);
-}
-
-async function noOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-}
-
 for (const width of WIDTHS) {
   test.describe(`at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
@@ -79,7 +39,7 @@ for (const width of WIDTHS) {
       const st = fakeState();
       st.presets.push(learnedPreset());
       await withDaemon(page, st);
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await expect(page.getByRole('button', { name: 'Edit video' })).toBeDisabled();
       await expect(page.getByRole('button', { name: /Funny short/ })).toBeVisible();
       await expect(page).toHaveScreenshot(`edit-empty-${width}.png`, { fullPage: true });
@@ -108,7 +68,7 @@ for (const width of WIDTHS) {
       const st = fakeState();
       st.presets.push(learnedPreset());
       await withDaemon(page, st);
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await page.getByRole('button', { name: /Funny short/ }).click();
       await page.getByRole('button', { name: 'Use your recordings folder (Movies)' }).click();
       await expect(page.getByText('Movies · 3 videos · 1 indexed')).toBeVisible();
@@ -123,7 +83,7 @@ for (const width of WIDTHS) {
       st.jobs = [job({ id: 'e1', kind: 'edit', state: 'done', progress: 1, params: { footage: '/Users/me/Movies/2026-12-18 stream.mp4', style: 'funny_short' }, result: st.edit.result as unknown as Record<string, unknown> })];
       await page.addInitScript(() => localStorage.setItem('ca.edit.job', 'e1'));
       await withDaemon(page, st);
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await expect(page.getByText('I can’t believe the bot beat me')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Use 48:12 instead' })).toBeVisible();
       await expect(page).toHaveScreenshot(`edit-done-${width}.png`, { fullPage: true });
@@ -133,7 +93,7 @@ for (const width of WIDTHS) {
 
     test('jobs screen matches its baseline', async ({ page }) => {
       await withDaemon(page, busyQueue());
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await page.getByRole('tab', { name: 'Jobs' }).click();
       await expect(page.getByText('6 min left')).toBeVisible();
       await expect(page.getByRole('tab', { name: 'New edit' })).toBeVisible();
@@ -161,7 +121,7 @@ for (const width of WIDTHS) {
       const st = busyQueue();
       st.detect = detectResult();
       await withDaemon(page, st);
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await page.getByRole('tab', { name: 'Clips' }).click();
       await expect(page.getByText('4 moments found in 1 m 58 s')).toBeVisible();
       await expect(page.locator('.ca1-thumb__img').first()).toBeVisible();
@@ -177,7 +137,7 @@ for (const width of WIDTHS) {
       const st = busyQueue();
       st.detect = detectResult();
       await withDaemon(page, st);
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await page.getByRole('tab', { name: 'Clips' }).click();
       await page.getByRole('radio', { name: 'Segments' }).click();
       await expect(page.getByRole('listitem', { name: /Door Dash Wrapped/ })).toBeVisible();
@@ -199,7 +159,7 @@ for (const width of WIDTHS) {
       st.presets.splice(1, 0, learnedPreset());
       st.settings.default_preset = 'funny_short';
       await withDaemon(page, st);
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await page.getByRole('tab', { name: 'Presets' }).click();
       await expect(page.getByRole('region', { name: 'Funny short preset' })).toBeVisible();
       await expect(page.getByText('reel_0412.mp4')).toBeVisible();
@@ -232,7 +192,7 @@ for (const width of WIDTHS) {
       };
       st.polish.suggestions = [{ id: 'zoom.down', text: 'Lower default zoom 1.25→1.15 for Funny short?', patch: { zoom: { scale: 1.15 } }, evidence: 3 }];
       await withDaemon(page, st);
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await page.getByRole('tab', { name: 'Polish' }).click();
       await expect(page.getByText('funny_short · v3')).toBeVisible();
       await page.getByRole('group', { name: 'Items in the range' }).getByRole('button', { name: /^zoom_0014/ }).click();
@@ -252,7 +212,7 @@ for (const width of WIDTHS) {
       const st = fakeState();
       st.polish.selection = { state: 'offline' };
       await withDaemon(page, st);
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await page.getByRole('tab', { name: 'Polish' }).click();
       await expect(page.getByText('Nothing to polish')).toBeVisible();
       await expect(page).toHaveScreenshot(`polish-empty-${width}.png`, { fullPage: true });
@@ -261,7 +221,7 @@ for (const width of WIDTHS) {
 
     test('first run matches its baseline', async ({ page }) => {
       await withDaemon(page, firstRun(false));
-      await page.goto('/');
+      await page.goto('/#/tabs/edit');
       await expect(page.getByText('Can’t reach DaVinci Resolve')).toBeVisible();
       await expect(page).toHaveScreenshot(`firstrun-resolve-${width}.png`);
       await page.getByRole('button', { name: 'Keep going headless' }).click();
@@ -274,32 +234,6 @@ for (const width of WIDTHS) {
   });
 }
 
-/** The Mac app around the page: how the panel sits, and what the page asks of it. */
-async function macHost(page: Page, first: { mode: 'attached' | 'free'; minimized: boolean; width: number }) {
-  await page.addInitScript(
-    ({ url, first }) => {
-      let tell: (s: unknown) => void = () => undefined;
-      let now = first;
-      const set = (s: Partial<typeof first>) => tell((now = { ...now, ...s }));
-      Object.assign(window, {
-        moveTo2: set,
-        caHost: {
-          kind: 'menubar',
-          daemonInfo: async () => ({ ok: true, url, token: 't' }),
-          resolveStatus: async () => ({}),
-          chooseFile: async () => null,
-          openPath: async () => {},
-          setStatus: async () => {},
-          onShell: (cb: typeof tell) => ((tell = cb), cb(now), () => undefined),
-          minimize: async (on: boolean) => set({ minimized: on }),
-          setWidth: async (width: number) => set({ width }),
-        },
-      });
-    },
-    { url: WS_URL, first },
-  );
-}
-
 for (const scheme of ['dark', 'light'] as const) {
   test(`the free window follows the Mac (${scheme}), at its smallest`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 420 });
@@ -307,7 +241,7 @@ for (const scheme of ['dark', 'light'] as const) {
     await withDaemon(page, fakeState({ resolve: { state: 'offline' } }), { tall: false });
     await macHost(page, { mode: 'free', minimized: false, width: 380 });
     await page.goto('/#/window');
-    await expect(page.getByRole('tab', { name: 'New edit' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What do you want to edit?' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
     await expect(page.getByRole('button', { name: 'Minimize to the edge' })).toBeHidden(); // the Mac's own button does it
     await axe(page, `free ${scheme}`);
@@ -324,7 +258,7 @@ test('over Resolve it is dark, minimizes to the tab and comes back with everythi
   await macHost(page, { mode: 'attached', minimized: false, width: 380 });
   await page.goto('/#/window');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const box = page.getByRole('textbox', { name: /How should it be edited/ });
+  const box = page.getByRole('textbox', { name: 'Message the editor' });
   await box.fill('the bot part, big capt');
   await page.getByRole('button', { name: 'Minimize to the edge' }).click();
   await expect(page.getByRole('button', { name: 'Open Content Automator, working' })).toBeVisible();
@@ -343,7 +277,7 @@ test('paused-while-live and build picker match their baselines', async ({ page }
   const st = busyQueue();
   st.engine = { ...st.engine, paused: true, obs: { obs_running: true, streaming: true, recording: false } };
   await withDaemon(page, st);
-  await page.goto('/');
+  await page.goto('/#/tabs/edit');
   await page.getByRole('tab', { name: 'Jobs' }).click();
   await expect(page.getByText('OBS is streaming. Jobs pick up where they left off when you stop.')).toBeVisible();
   await expect(page).toHaveScreenshot('jobs-paused-360.png', { fullPage: true });
@@ -368,8 +302,7 @@ test('twitch connect and new-job Twitch fields match their baselines', async ({ 
   await expect(twitch).toHaveScreenshot('settings-twitch-code-360.png');
   await axe(page, 'twitch code');
   await expect(page.getByText('Connected as nyika')).toBeVisible({ timeout: 8000 });
-  await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('tab', { name: 'Jobs' }).click();
+  await page.getByRole('button', { name: 'Open Jobs' }).click();
   await page.getByRole('button', { name: 'New job' }).click();
   await page.getByRole('button', { name: 'Add Twitch link or chat' }).click();
   await expect(page.getByLabel('Chat replay file')).toBeVisible();
@@ -391,7 +324,8 @@ test('every screen passes axe (WCAG 2.1 AA)', async ({ page }) => {
   await axe(page, 'gallery');
 
   await withDaemon(page, busyQueue());
-  await page.goto('/');
+  await page.goto('about:blank'); // a real load, so the fake engine is there
+  await page.goto('/#/tabs/edit');
   await expect(page.getByRole('button', { name: 'Edit video' })).toBeVisible();
   await axe(page, 'new edit');
   await page.getByRole('tab', { name: 'Jobs' }).click();
@@ -400,7 +334,7 @@ test('every screen passes axe (WCAG 2.1 AA)', async ({ page }) => {
   await page.getByRole('button', { name: 'New job' }).click();
   await expect(page.getByText('RANKING STREAMERS.mp4', { exact: true })).toBeVisible();
   await axe(page, 'new job');
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
   await page.getByText('More settings', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Clear 665 MB' })).toBeVisible();
   await axe(page, 'settings');
@@ -426,9 +360,9 @@ test('first run passes axe at every step', async ({ page }) => {
 
 test('tabs are keyboard operable with a visible focus ring', async ({ page }) => {
   await withDaemon(page, fakeState());
-  await page.goto('/');
+  await page.goto('/#/tabs/edit');
   await expect(page.getByRole('tab', { name: 'New edit' })).toBeVisible();
-  await page.keyboard.press('Tab'); // settings button in the header
+  await page.keyboard.press('Tab'); // back to Settings
   await page.keyboard.press('Tab'); // the selected tab
   const edit = page.getByRole('tab', { name: 'New edit' });
   await expect(edit).toBeFocused();
@@ -469,9 +403,7 @@ test('the built panel runs from file:// with the plugin host, like inside Resolv
   const { pathToFileURL } = await import('node:url');
   const { resolve } = await import('node:path');
   await page.goto(pathToFileURL(resolve('dist/index.html')).href);
-  await expect(page.getByRole('tablist')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'New edit' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit video' })).toBeVisible(); // New edit, the first tab
+  await expect(page.getByRole('heading', { name: 'What do you want to edit?' })).toBeVisible();
   await expect.poll(() => st.calls.map((c) => c.method)).toContain('presets.list');
   expect(errors).toEqual([]);
 });

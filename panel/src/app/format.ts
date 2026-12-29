@@ -26,6 +26,12 @@ export function fmtClock(epochS: number, now = Date.now()): string {
   return today ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
 }
 
+/** How long ago, as short as it goes: "now", "5m", "2h", "10d". */
+export function ago(epochS: number, now = Date.now()): string {
+  const m = Math.max(0, Math.floor((now / 1000 - epochS) / 60));
+  return m < 1 ? 'now' : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`;
+}
+
 export function basename(p: string): string {
   return p.split('/').filter(Boolean).pop() ?? p;
 }

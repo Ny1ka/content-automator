@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { cx } from './cx';
 import { Icon } from './Icon';
-import { Thinking } from './Thinking';
+import './Thinking.css';
 import './WorkSteps.css';
 
 export interface WorkStep {
@@ -25,13 +25,19 @@ export function WorkSteps({ steps, eta, paused, summary, defaultOpen }: WorkStep
     !now ? <span>{summary}</span>
     : paused ? <span>{now.label}</span>
     : now.status === 'failed' ? <span className="ca-work__failed">{now.label}</span>
-    : <Thinking key={now.label} text={now.label} />;
+    : <span key={now.label} className="ca-thinking">{now.label}</span>;
   const inner = (
     <>
       {line}
       {now && (paused || eta) ? <span className="ca-tc caption">{paused ? 'Paused' : eta}</span> : null}
     </>
   );
+  // Said when it changes. It can't be inside the button: a live region there drops out of the button's name.
+  const spoken = now && !paused ? (
+    <span className="ca-visually-hidden" role="status">
+      {now.label}
+    </span>
+  ) : null;
   if (!steps.length) return <div className="ca-work"><span className="ca-work__line">{inner}</span></div>;
   return (
     <div className="ca-work">
@@ -39,6 +45,7 @@ export function WorkSteps({ steps, eta, paused, summary, defaultOpen }: WorkStep
         {inner}
         <Icon name="chevron-right" size={14} />
       </button>
+      {spoken}
       {open ? (
         <ol className="ca-steps">
           {steps.map((s, i) => (

@@ -6,6 +6,7 @@ import { App } from '../app/App';
 import { gainWarning, parseTs, planSay, versionRows } from './format';
 
 function mount(st: FakeState) {
+  window.location.hash = '#/tabs/edit'; // the old screens are behind Settings
   const WS = fakeWebSocketClass(st);
   const client = new RpcClient(async () => ({ url: 'ws://127.0.0.1:1', token: 't' }), { WebSocket: WS as unknown as typeof WebSocket });
   render(<App client={client} />);

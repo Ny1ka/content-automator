@@ -1,7 +1,10 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
+import type { ChatMessageData, ChatPart, ChatSource, ChatThread, ResultView, WorkView } from '../src/chat/types';
 import type { EditFootage, EditResult, EditUnderstanding, PolishOutcome, PolishRangeView, PolishSelection, PolishSuggestion, PolishVersion, AiStatus, MediaStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
 
 export interface FakeState {
+  /** the chats, newest first */
+  chats: ChatThread[];
   settings: Settings;
   jobs: Job[];
   resolve: ResolveStatus;
@@ -17,6 +20,8 @@ export interface FakeState {
   polish: FakePolish;
   edit: FakeEdit;
   calls: { method: string; params: Record<string, unknown> }[];
+  /** Methods that get done but whose answer never arrives. */
+  silent?: string[];
 }
 
 /** New edit: what the guidance reads back as, the footage's facts, and what a started edit does. */
@@ -59,7 +64,7 @@ export function mockupUnderstanding(): EditUnderstanding {
   };
 }
 
-const NOW = 1_797_700_000; // fixed clock for stable screenshots
+export const NOW = 1_797_700_000; // fixed clock for stable screenshots
 
 export function job(over: Partial<Job> & Pick<Job, 'id'>): Job {
   return {
@@ -346,8 +351,67 @@ const POLISH_PLAN: PolishOutcome = {
   ],
 };
 
+export const STREAMS: ChatSource = { label: 'Your last 3 streams', icon: 'folder', count: 3 };
+
+let said = 0;
+/** One chat message; its time is just before the fake clock's now unless given. */
+export function say(role: 'user' | 'editor', parts: (ChatPart | string)[], created_at = NOW): ChatMessageData {
+  return { id: `m${++said}`, thread: '', role, created_at, parts: parts.map((p) => (typeof p === 'string' ? { type: 'text', text: p } : p)) };
+}
+
+export function thread(id: string, title: string, messages: ChatMessageData[], over: Partial<ChatThread> = {}): ChatThread {
+  return {
+    id, title, updated_at: NOW, working: false, style: null, current: null, source: STREAMS, paused: false,
+    messages: messages.map((m) => ({ ...m, thread: id })), ...over,
+  };
+}
+
+export function work(over: Partial<WorkView> = {}): ChatPart {
+  const steps: WorkView['steps'] = [
+    { label: 'Reading your last 3 streams', status: 'done' },
+    { label: 'Finding where you lose to the bot', status: 'active' },
+    { label: 'Editing in your Funny short style', status: 'pending' },
+    { label: 'Checking it matches the style', status: 'pending' },
+  ];
+  return { type: 'work', job_id: 'j1', view: { steps, eta: '4 min left', paused: false, summary: '', over: false, ...over } };
+}
+
+export function worked(summary = 'Edited in 7 min'): ChatPart {
+  const w = work() as Extract<ChatPart, { type: 'work' }>;
+  return { ...w, view: { ...w.view, steps: w.view.steps.map((s) => ({ ...s, status: 'done' })), eta: '', summary, over: true } };
+}
+
+export function result(over: Partial<ResultView> = {}): ChatPart {
+  return {
+    type: 'result', job: 'e1', deliverable: 'short_01', version: 1,
+    view: {
+      title: 'I can’t believe the bot beat me', range: '1:12:40–1:13:38', source: '2026-12-18 stream.mp4', duration: '0:58', aspect: '1080 / 1920',
+      thumbnail: null, video: '/Users/me/Movies/Content Automator/Renders/bot.mp4', timeline: 'short_01_v1', version: 1, current: 1, match: 'Matches Funny short', ...over,
+    },
+  };
+}
+
+export const ASKED = 'a 60 second short of where I lose to the bot, big captions';
+export const UNDERSTOOD = 'A 60-second vertical short of where you lose to the bot, in your Funny short style. I’ll look through your last 3 streams.';
+
+/** The spec's main example (docs/CHAT_UI_SPEC.md §12) once it's finished, and a few older ones. */
+export function mockupChats(): ChatThread[] {
+  const day = 86400;
+  return [
+    thread('t1', 'I can’t believe the bot beat me', [
+      say('user', [ASKED]),
+      say('editor', [UNDERSTOOD, worked()]),
+      say('editor', ['Done. Three moments fit, and I used the best one.', result(), { type: 'text', text: 'The others are at 48:12 and 2:01:40.', suggest: ['Use 48:12 instead', 'Use 2:01:40 instead'] }]),
+    ], { updated_at: NOW - 2 * 3600, current: { job: 'e1', deliverable: 'short_01', version: 1 } }),
+    ...['The Door Dash part', 'Guesses Peru from one bollard', '5,000 points with 2 seconds left', 'Twitch vs YouTube stats'].map((title, i) =>
+      thread(`t${i + 2}`, title, [say('user', [title]), say('editor', ['Done.'])], { updated_at: NOW - (10 + i) * day }),
+    ),
+  ];
+}
+
 export function fakeState(over: Partial<FakeState> = {}): FakeState {
   return {
+    chats: [],
     edit: { understood: mockupUnderstanding(), footage: { duration_s: 8464, height: 1080, indexed: true }, startAs: 'running', result: editResult() },
     settings: {
       schema: 1,
@@ -422,12 +486,33 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       const next = structuredClone(st.settings) as unknown as Record<string, unknown>;
       for (const [k, v] of Object.entries(params)) {
         if (!(k in next)) throw new FakeRpcError(-32602, `SettingsError: unknown setting '${k}'`);
-        if (k === 'default_preset' && !st.presets.some((p) => p.slug === v)) throw new FakeRpcError(-32602, "ValueError: there's no preset with that id");
+        if (k === 'default_preset' && v !== 'none' && !st.presets.some((p) => p.slug === v)) throw new FakeRpcError(-32602, "ValueError: there's no preset with that id");
         next[k] = v && typeof v === 'object' ? { ...(next[k] as object), ...v } : v;
       }
       st.settings = next as unknown as Settings;
       return st.settings;
     }
+    case 'chat.list':
+      return { threads: st.chats.map(({ messages: _m, source: _s, paused: _p, ...t }) => t), source: STREAMS };
+    case 'chat.get': {
+      const t = st.chats.find((x) => x.id === params.id);
+      if (!t) throw new FakeRpcError(-32602, `KeyError: ${String(params.id)}`);
+      return structuredClone(t);
+    }
+    case 'chat.send': {
+      const text = String(params.text ?? '');
+      let t = st.chats.find((x) => x.id === params.thread);
+      if (params.thread && !t) throw new FakeRpcError(-32602, `KeyError: ${String(params.thread)}`);
+      if (!t) st.chats.unshift((t = thread(`n${++said}`, text, [])));
+      const m = { ...say('user', text ? [text] : [], Date.now() / 1000), thread: t.id };
+      t.messages.push(m);
+      const { messages: _m, source: _s, paused: _p, ...summary } = t;
+      return { thread: summary, message: m };
+    }
+    case 'chat.act':
+      return { ok: true };
+    case 'chat.stop':
+      return { stopped: 1 };
     case 'resolve.status':
       return st.resolve;
     case 'ai.status':
@@ -736,6 +821,7 @@ export function fakeWebSocketClass(st: FakeState, opts: { refuse?: () => boolean
     }
     send(data: string) {
       const out = reply(st, data);
+      if (st.silent?.includes((JSON.parse(data) as { method: string }).method)) return;
       if (out) setTimeout(() => !this.closed && this.onmessage?.({ data: out }), 0);
     }
     emit(method: string, params: unknown) {

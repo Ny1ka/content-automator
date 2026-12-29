@@ -1,0 +1,59 @@
+import type { AttachmentProps } from '../ui';
+
+/** Something added to the next message. */
+export interface Added {
+  kind: 'footage' | 'style' | 'twitch';
+  /** a path or a link */
+  value: string;
+}
+
+export const VIDEO = ['mp4', 'mov', 'mkv', 'm4v', 'webm', 'flv', 'ts'];
+const TWITCH_VOD = /^https?:\/\/(?:www\.|m\.)?twitch\.tv\/videos\/\d+/i;
+const LINK = /^https?:\/\/[^\s/]+\.[^\s/]+\S*$/i;
+
+const last = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p;
+
+/** A path that can be footage: a video, or something without an extension (a folder). */
+export function isFootage(path: string): boolean {
+  const name = last(path);
+  const dot = name.lastIndexOf('.');
+  return dot <= 0 || VIDEO.includes(name.slice(dot + 1).toLowerCase()) || path.endsWith('/');
+}
+
+/** Pasted text that is only a link or a video's path becomes something added; anything else is just text. */
+export function fromPaste(text: string): Added | null {
+  const t = text.trim().replace(/^file:\/\//, '').replace(/^'(.*)'$/, '$1');
+  if (TWITCH_VOD.test(t)) return { kind: 'twitch', value: t };
+  if (LINK.test(t)) return { kind: 'style', value: t };
+  if (/^(?:\/|~\/)[^\n]+$/.test(t) && VIDEO.includes(last(t).split('.').pop()!.toLowerCase())) return { kind: 'footage', value: t };
+  return null;
+}
+
+/** Without doubles, and with one Twitch page at most (a stream has one). */
+export function withAdded(now: Added[], more: Added[]): Added[] {
+  const out = [...now];
+  for (const a of more) {
+    if (out.some((x) => x.value === a.value)) continue;
+    if (a.kind === 'twitch') out.splice(0, out.length, ...out.filter((x) => x.kind !== 'twitch'));
+    out.push(a);
+  }
+  return out;
+}
+
+export function asAttachment(a: Added): AttachmentProps {
+  const link = a.value.includes('://');
+  const name = link ? a.value.split('://')[1]!.replace(/^www\./, '').replace(/\/$/, '') : last(a.value);
+  if (a.kind === 'twitch') return { name, meta: 'Chat from this stream', icon: 'chat' };
+  if (a.kind === 'style') return { name, meta: 'Style to copy' };
+  return { name, icon: isFolder(a.value) ? 'folder' : 'film' };
+}
+
+const isFolder = (path: string) => !VIDEO.includes(last(path).split('.').pop()!.toLowerCase());
+
+/** What the strip says while footage is added: that's what the message will use. */
+export function addedLabel(added: Added[]): string | null {
+  const footage = added.filter((a) => a.kind === 'footage');
+  if (!footage.length) return null;
+  if (footage.length > 1) return `The ${footage.length} you added`;
+  return isFolder(footage[0]!.value) ? 'The folder you added' : 'The video you added';
+}

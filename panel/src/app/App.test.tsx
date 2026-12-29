@@ -7,7 +7,9 @@ import { DaemonProvider } from './daemon';
 import { TwitchSection } from '../settings/TwitchSection';
 import { SettingRow, Toggle } from '../legacy';
 
-function mount(st: FakeState) {
+/** The old screens are behind Settings now; `#/tabs/<tab>` opens one straight away. */
+function mount(st: FakeState, route = '#/tabs/edit') {
+  window.location.hash = route;
   const WS = fakeWebSocketClass(st);
   const client = new RpcClient(async () => ({ url: 'ws://127.0.0.1:1', token: 't' }), { WebSocket: WS as unknown as typeof WebSocket });
   render(<App client={client} />);
@@ -48,6 +50,18 @@ describe('panel shell', () => {
     expect(screen.getByText('Index · old.mp4')).toBeInTheDocument();
   });
 
+  it('keeps every old screen one click away in Settings, and comes back to the chat', async () => {
+    mount(fakeState(), '');
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    for (const name of ['New edit', 'Jobs', 'Clips', 'Presets', 'Polish']) {
+      await userEvent.click(await screen.findByRole('button', { name: `Open ${name}` }));
+      expect(screen.getByRole('tab', { name, selected: true })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { name: 'What do you want to edit?' })).toBeInTheDocument();
+  });
+
   it('indexes a VOD from the New job list', async () => {
     const st = fakeState();
     mount(st);
@@ -61,7 +75,7 @@ describe('panel shell', () => {
 
   it('writes settings through the daemon and asks before clearing storage', async () => {
     const st = fakeState();
-    mount(st);
+    mount(st, '');
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
     await userEvent.click(await screen.findByRole('switch', { name: 'Wikimedia Commons' }));
     expect(st.settings.media_sources.commons).toBe(true);
@@ -72,12 +86,12 @@ describe('panel shell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(await screen.findByText('Cleared 665 MB.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('tablist')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What do you want to edit?' })).toBeInTheDocument();
   });
 
   it('sets up media: library rescan, picture search, and a source key kept in the Keychain', async () => {
     const st = fakeState();
-    mount(st);
+    mount(st, '');
     await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
     expect(await screen.findByText('Library: 23 files')).toBeInTheDocument();
     expect(screen.getByText('9 memes · 12 reactions · 2 images')).toBeInTheDocument();
@@ -102,7 +116,7 @@ describe('panel shell', () => {
     const st = fakeState({ resolve: { state: 'offline' } });
     st.settings.first_run_done = false;
     st.ai.tier2.available = false;
-    mount(st);
+    mount(st, '');
     expect(await screen.findByText('Can’t reach DaVinci Resolve')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Keep going headless' }));
     expect(st.settings.headless).toBe(true);
@@ -113,7 +127,7 @@ describe('panel shell', () => {
     await userEvent.click(screen.getByRole('button', { name: /Square short/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Use Square short' }));
     expect(st.settings).toMatchObject({ first_run_done: true, default_preset: 'shorts_1x1' });
-    expect(await screen.findByRole('tablist')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'What do you want to edit?' })).toBeInTheDocument();
   });
 
   it('starts the model download from first run and shows its progress', async () => {

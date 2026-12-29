@@ -1,13 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { host } from '../api/host';
 import type { EdgeTabProps } from '../ui';
 import { useDaemon, useRpc } from './daemon';
 
 /**
  * Keep what lives outside the panel in step with the engine: the menu-bar icon, "I'm streaming" in its
- * menu, and what the tab on Resolve's edge shows (returned).
+ * menu, and what the tab on Resolve's edge shows (returned), with the chat of an edit that got ready there.
  */
-export function useMenuBarIcon(): EdgeTabProps['state'] {
+export function useMenuBarIcon(minimized: boolean): { tab: EdgeTabProps['state']; ready: string | null } {
   const { client, state } = useDaemon();
   const h = host();
   const outside = !!h?.setStatus;
@@ -33,5 +33,13 @@ export function useMenuBarIcon(): EdgeTabProps['state'] {
       }),
     [h, client, engine.reload],
   );
-  return state === 'open' && working && !paused ? 'working' : 'idle';
+  const [ready, setReady] = useState<string | null>(null);
+  useEffect(() => {
+    if (!minimized) return;
+    setReady(null); // what was ready before has been seen
+    return client.onChat((e) => {
+      if (e.type === 'message' && e.message.role === 'editor' && e.message.parts.some((p) => p.type === 'result')) setReady(e.thread);
+    });
+  }, [client, minimized]);
+  return { tab: state === 'open' && working && !paused ? 'working' : ready ? 'done' : 'idle', ready };
 }

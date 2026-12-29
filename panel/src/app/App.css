@@ -13,3 +13,4 @@
 .ca-build-picker { border-top: 1px solid var(--line); padding-top: var(--space-3); }
 .ca-build-picker > p { margin: 0; }
 .ca-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ca-app__note { margin: 0; }

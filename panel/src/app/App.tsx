@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { discoverDaemon } from '../api/host';
 import { RpcClient } from '../api/rpc';
 import type { SettingsPatch } from '../api/types';
+import { ChatPanel, type ChatView, type Drafts } from '../chat/ChatPanel';
 import { ClipsScreen } from '../clips/ClipsScreen';
 import { FirstRun } from '../firstrun/FirstRun';
 import { JobsScreen } from '../jobs/JobsScreen';
@@ -10,7 +11,7 @@ import { PolishScreen } from '../polish/PolishScreen';
 import { PresetsScreen } from '../presets/PresetsScreen';
 import { SettingsSheet } from '../settings/SettingsSheet';
 import { Banner, Button, EmptyState, Tabs } from '../legacy';
-import { PanelBar } from '../ui';
+import { PanelBar, SettingRow, SettingsSection } from '../ui';
 import { DaemonProvider, useDaemon, useRpc } from './daemon';
 import { plainError } from './format';
 import { Panel, usePanel } from './Panel';
@@ -25,9 +26,9 @@ const TABS = [
   { id: 'polish', label: 'Polish' },
 ];
 
-/** The tab a `#/window/<tab>` route asks for (the menu-bar app's "Review clips"), if it's a real tab. */
+/** The old screen a `#/window/<tab>` or `#/tabs/<tab>` route asks for, if it's a real one. */
 export function windowTab(hash: string): string | null {
-  const id = /^#\/window\/(\w+)/.exec(hash)?.[1];
+  const id = /^#\/(?:window|tabs)\/(\w+)/.exec(hash)?.[1];
   return id && TABS.some((t) => t.id === id) ? id : null;
 }
 
@@ -41,21 +42,30 @@ export function App({ client }: { client?: RpcClient }) {
 }
 
 function Framed() {
-  const tab = useMenuBarIcon();
+  const [minimized, setMinimized] = useState(false);
+  const { tab, ready } = useMenuBarIcon(minimized);
   return (
-    <Panel tab={tab}>
-      <Shell />
+    <Panel tab={tab} onMinimized={setMinimized}>
+      <Shell ready={minimized ? ready : null} />
     </Panel>
   );
 }
 
-function Shell() {
+/** `ready`: the chat whose edit got ready while the panel was minimized. It opens on that. */
+function Shell({ ready }: { ready: string | null }) {
   const { client, state } = useDaemon();
   const { windowed, onMinimize } = usePanel();
   const settings = useRpc('settings.get');
   const resolve = useRpc('resolve.status', undefined, { intervalMs: 5000 });
   const [tab, setTab] = useState(() => windowTab(window.location.hash) ?? 'edit');
-  const [view, setView] = useState<'tabs' | 'settings'>('tabs');
+  const [view, setView] = useState<'chat' | 'settings' | 'tabs'>(() => (windowTab(window.location.hash) ? 'tabs' : 'chat'));
+  const [chat, setChat] = useState<ChatView>({ at: 'home' });
+  const [drafts, setDrafts] = useState<Drafts>({});
+  useEffect(() => {
+    if (!ready) return;
+    setChat((c) => (c.at === 'chat' && c.id === ready ? c : { at: 'chat', id: ready, since: Date.now() / 1000 }));
+    setView('chat');
+  }, [ready]);
   useEffect(() => {
     const onHash = () => {
       const t = windowTab(window.location.hash);
@@ -88,7 +98,7 @@ function Shell() {
   if (view === 'settings' && s) {
     return (
       <>
-        <PanelBar title="Settings" onBack={() => setView('tabs')} windowed={windowed} onMinimize={onMinimize} />
+        <PanelBar title="Settings" onBack={() => setView('chat')} windowed={windowed} onMinimize={onMinimize} />
         <div className="ca-app">
         <main className="ca-app__body">
           {saveError ? <ErrorBanner text={saveError} /> : null}
@@ -100,6 +110,27 @@ function Shell() {
               setView('tabs');
             }}
           />
+          <SettingsSection title="Everything else">
+            <p className="caption ca-muted ca-app__note">These are moving into the chat one by one. Until then they work here.</p>
+            {TABS.map((t) => (
+              <SettingRow
+                key={t.id}
+                label={t.label}
+                control={
+                  <Button
+                    size="sm"
+                    aria-label={`Open ${t.label}`}
+                    onClick={() => {
+                      setTab(t.id);
+                      setView('tabs');
+                    }}
+                  >
+                    Open
+                  </Button>
+                }
+              />
+            ))}
+          </SettingsSection>
         </main>
         </div>
       </>
@@ -111,7 +142,7 @@ function Shell() {
       title="Content Automator"
       windowed={windowed}
       onMinimize={onMinimize}
-      onSettings={s?.first_run_done ? () => setView('settings') : undefined}
+      onBack={view === 'tabs' && s?.first_run_done ? () => setView('settings') : undefined}
     />
   );
 
@@ -151,6 +182,14 @@ function Shell() {
       </>
     );
   }
+
+  if (view === 'chat' && s) {
+    return (
+      <ChatPanel settings={s} view={chat} onView={setChat} onSettings={() => setView('settings')} drafts={drafts} onDrafts={setDrafts} lost={lost} />
+    );
+  }
+
+  if (!s) return header;
 
   return (
     <>
