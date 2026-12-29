@@ -2,6 +2,7 @@
 //! (`index.html#/menubar`) and, on demand, the full window (`index.html#/window`). The engine does the
 //! work; this shell only gives the page the host functions in `host.rs`.
 
+pub mod follow;
 pub mod host;
 pub mod login;
 
