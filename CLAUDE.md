@@ -70,7 +70,8 @@ Legacy CLIs still run as modules, e.g. `uv run python -m cli.transcribe_cli <vod
   the community `apple-foundation-models` wheel until then (ADR 0006).
 
 - The Mac app is single-instance by app ID, and Nyika's installed copy is usually running. Test builds need
-  their own: `TAURI_CONFIG='{"identifier":"com.contentautomator.paneltest"}'` plus a separate `CA_DATA_DIR`.
+  their own: `pnpm tauri build --config '{"identifier":"com.contentautomator.paneltest"}'` (`tauri build` ignores
+  the `TAURI_CONFIG` variable; plain `cargo build` reads it) plus a separate `CA_DATA_DIR`.
   `CA_FOLLOW_OWNER=<app>` makes the panel follow a stand-in instead of Resolve (ADR 0041).
 
 ## Design system (UI work)

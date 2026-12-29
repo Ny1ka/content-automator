@@ -49,6 +49,12 @@ def test_an_instruction_is_never_passed_over() -> None:
     assert [a.said for a in got] == ["bigger captions", "make it feel like a movie"]
 
 
+@pytest.mark.parametrize("said", ["dont touch the captions", "leave the captions alone", "keep the zooms as they are"])
+def test_told_to_leave_something_alone_it_does(said: str) -> None:
+    assert [a.text for a in split.split(f"{said} but make the music quieter", 40)] == ["make the music quieter"]
+    assert [(a.text, a.maybe) for a in split.split(said, 40)] == [("", ())]
+
+
 def test_words_the_user_explained_come_first() -> None:
     known = {"make the words chonky": "bigger captions"}
     assert split.split("make the words chonky", 40)[0].maybe

@@ -96,6 +96,12 @@ _TOLD = re.compile(
     r"^(?:make|add|give|put|get|do|don'?t|use|turn|cut|take|let|have|keep|move|change|fix|try|need|want|more|less|no|"
     r"can|could|should|swap|show|bring|drop|throw|stick|remove|lose)\b"
 )
+# Not to do something: doing nothing is what's asked.
+_HANDS_OFF = re.compile(
+    r"^(?:(?:pls |please |but |just )*(?:don'?t|do not|never) (?:touch|change|mess with|alter|edit|do anything (?:to|with))\b"
+    r"|(?:pls |please |but |just )*(?:leave|keep) .*\b(?:alone|as (?:is|it is|they are|it was)|(?:how|the way) (?:it|they) (?:is|are|was|were)|"
+    r"the same|unchanged|untouched)\b)"
+)
 # A time that none of the patterns above could place. Without it the change would be made to the whole edit.
 _LOST = re.compile(
     rf"\b{CLOCK}\b|\b(?:at|after|before|from|between|until|till|past|around|near) (?:the |about )?"
@@ -314,6 +320,10 @@ def split(text: str, duration: float, known: Mapping[str, str] | None = None) ->
             _REMARK.match(c.text) and not _reads(words) or _ABOUT_THEM.match(c.text) and not _reads(c.text)
         ):
             continue  # why, not what
+        if _HANDS_OFF.match(c.text):
+            if len(placed) == 1:
+                out.append(Ask("", c.text, c.span))
+            continue
         theirs = (known or {}).get(own_words(c.text) or "")
         likely = (theirs, ()) if theirs else _likely(short, words, noun)
         if likely is None and len(placed) > 1:
