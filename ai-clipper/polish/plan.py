@@ -31,6 +31,7 @@ from .ops import (
     Trim,
     apply_ops,
 )
+from .plain import choice, plain
 
 # Tuned by hand on the polish eval suite (eval/polish_cases.yaml, M6.7); no eval moved them yet.
 PAUSE_MIN_S = 0.3  # a gap between words shorter than this isn't a pause
@@ -52,6 +53,14 @@ class PlanLine:
     detail: str  # the consequence in plain words
 
 
+@dataclass(frozen=True)
+class Step:
+    """Ops inside one range, in the frames of the edit as it is when this step's turn comes."""
+
+    span: Span
+    ops: list[Op]
+
+
 @dataclass
 class Plan:
     ops: list[Op]
@@ -60,6 +69,9 @@ class Plan:
     applied: Applied
     source: str = "rule"  # rule | tier1 | tier2 | tier3
     say: str = ""
+    steps: list[Step] = field(default_factory=lambda: list[Step]())
+    changes: list[dict[str, str]] = field(default_factory=lambda: list[dict[str, str]]())  # polish.plain
+    skipped: list[tuple[str, str]] = field(default_factory=lambda: list[tuple[str, str]]())  # (the ask, why not)
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -70,6 +82,9 @@ class Plan:
             "version": self.applied.ir.version,
             "source": self.source,
             "say": self.say,
+            "changes": self.changes,
+            "ripple": self.applied.ripple,
+            "skipped": [{"ask": a, "why": w} for a, w in self.skipped],
         }
 
 
@@ -78,9 +93,15 @@ class Ask:
     question: str
     options: list[str] = field(default_factory=lambda: list[str]())
     source: str = "rule"
+    fill: str = ""  # what the answer settles: the intent's "target", "value" or "item"
+    fills: list[str] = field(default_factory=lambda: list[str]())  # its value for each option
+    labels: list[str] = field(default_factory=lambda: list[str]())  # the options without item ids
+    part: int = 0  # which of the parts it's about, when there are several
 
     def to_json(self) -> dict[str, Any]:
-        return {"kind": "ask", "question": self.question, "options": self.options, "source": self.source}
+        out = {"kind": "ask", "question": self.question, "options": self.options, "source": self.source}
+        return {**out, "fill": self.fill, "fills": self.fills or self.options, "labels": self.labels or self.options,
+                "part": self.part}  # fmt: skip
 
 
 @dataclass
@@ -137,6 +158,8 @@ def build(
         applied=applied,
         source=source,
         say=_say(ops, ctx),
+        steps=[Step(ctx.span, ops)],
+        changes=plain(ops, ctx),
     )
 
 
@@ -168,7 +191,16 @@ def _infer(intent: Intent, ctx: RangeContext) -> str:
     if intent.action in ("bigger", "smaller"):
         has_c, has_z = bool(ctx.items("caption")), bool(ctx.items("zoom"))
         if has_c and has_z:
-            raise _NeedAsk(Ask("Bigger captions or a bigger zoom?", ["Captions", "Zoom"]))
+            raise _NeedAsk(
+                Ask(
+                    "Bigger captions or a bigger zoom?"
+                    if intent.action == "bigger"
+                    else "Smaller captions or a smaller zoom?",
+                    ["Captions", "Zoom"],
+                    fill="target",
+                    fills=["captions", "zoom"],
+                )
+            )
         return "captions" if has_c else "zoom" if has_z else "captions"
     if intent.action in ("louder", "quieter", "mute"):
         return "voice"
@@ -176,7 +208,7 @@ def _infer(intent: Intent, ctx: RangeContext) -> str:
         kinds = [k for k in ("zoom", "sfx", "media") if ctx.items(k)]
         if len(kinds) == 1:
             return kinds[0]
-        raise _NeedAsk(Ask("Which one should move?", [_noun(k) for k in kinds]))
+        raise _NeedAsk(Ask("Which one should move?", [_noun(k) for k in kinds], fill="target", fills=kinds))
     return "any"
 
 
@@ -234,7 +266,15 @@ def _ops(intent: Intent, ctx: RangeContext) -> list[Op]:  # noqa: C901, PLR0911,
     if a == "swap":
         media = _items(ctx, intent, "media")
         if len(media) > 1 and not intent.many:
-            raise _NeedAsk(Ask("Which insert should change?", [f"{m.id} {label(m)}" for m in media]))
+            raise _NeedAsk(
+                Ask(
+                    "Which picture should change?",
+                    [f"{m.id} {label(m)}" for m in media],
+                    fill="item",
+                    fills=[m.id for m in media],
+                    labels=[choice(ctx, m.id) for m in media],
+                )
+            )
         return [ReplaceMedia(item=m.id, query=intent.value or None) for m in media]
     if a == "bw":
         return [SetEffect(start=s, end=e, effect="bw")]
@@ -340,7 +380,7 @@ def _add(ctx: RangeContext, intent: Intent, tgt: str) -> list[Op]:
     if tgt == "sfx":
         name = intent.value
         if not name:
-            raise _NeedAsk(Ask("Which sound?", ctx.sfx_names[:6] or ["boom", "whoosh", "ding"]))
+            raise _NeedAsk(Ask("Which sound?", ctx.sfx_names[:6] or ["boom", "whoosh", "ding"], fill="value"))
         at = w.start if w else s
         zooms = ctx.items("zoom")
         if not w and zooms and re.search(r"zoom", intent.word or ""):
@@ -359,11 +399,19 @@ def _add(ctx: RangeContext, intent: Intent, tgt: str) -> list[Op]:
         return [Add(kind="zoom", start=a, end=b, params={"scale": scale})]
     if tgt == "media":
         if not intent.value:
-            raise _NeedAsk(Ask("What should the insert show?"))
+            raise _NeedAsk(Ask("What should the picture show?", fill="value"))
         a = w.start if w else s
         b = min(e, a + ctx.frames(ADD_MEDIA_S))
         return [Add(kind="media", start=a, end=max(a + 1, b), params={"query": intent.value, "fit": "contain"})]
-    raise _NeedAsk(Ask("Add what: a zoom, a sound or an insert?", ["Zoom", "Sound", "Insert"]))
+    raise _NeedAsk(
+        Ask(
+            "Add what: a zoom, a sound or an insert?",
+            ["Zoom", "Sound", "Insert"],
+            fill="target",
+            fills=["zoom", "sfx", "media"],
+            labels=["A zoom", "A sound", "A picture"],
+        )
+    )
 
 
 def _retime(ctx: RangeContext, intent: Intent, tgt: str) -> list[Op]:

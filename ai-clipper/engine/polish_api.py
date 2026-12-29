@@ -3,7 +3,9 @@
 - `polish.selection`: the range from Resolve's In/Out on the current timeline (or a duration marker with a
   note: several make a review pass), with its chips, lanes, transcript and versions. Without Resolve the
   caller names the job, deliverable, version and range.
-- `polish.request`: a plan (or a question, or "nothing to change") for a request on a range.
+- `polish.request`: a plan (or a question, or "nothing to change") for a request on a range, or for `parts`:
+  [{in_s, out_s, text, targets?, answers?}], one plan for all of them (without in_s and out_s: the whole
+  edit). `ai: false`: what the rules can't read is left out, for a caller that has already used its model call.
 - `polish.apply`: a `polish.apply` job: the next version, patched into Resolve or rendered with FFmpeg.
 - `polish.discard`, `polish.versions`, `polish.revert`: the plan card's Discard, the VersionList, undo.
 - `polish.suggestions`, `polish.dismiss`: preset changes proposed from repeated corrections (M6.6).
@@ -17,7 +19,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from edit_ir import Span, seconds_to_frames
+from edit_ir import EditIR, Span, seconds_to_frames
+from polish.parts import Part, replay
 
 from .polish import PolishService, Selection
 from .settings import Settings
@@ -60,12 +63,30 @@ def _selection(svc: PolishService, p: dict[str, Any]) -> Selection:
     if "in" in p and "out" in p:
         a, b = int(p["in"]), int(p["out"])
     else:
-        a, b = seconds_to_frames(float(p["in_s"]), fps), seconds_to_frames(float(p["out_s"]), fps)
+        end = min(float(p["out_s"]), ir.duration / float(fps) + 1)
+        a, b = seconds_to_frames(float(p["in_s"]), fps), seconds_to_frames(end, fps)
     a, b = max(0, a), min(ir.duration, b)
     if b <= a:
         raise ValueError("the range is empty: set In and Out on the timeline")
     targets: list[Any] = list(p.get("targets") or [])
     return Selection(job, deliv, version, Span(a, b), [str(t) for t in targets])
+
+
+def request(svc: PolishService, p: dict[str, Any]) -> dict[str, Any]:
+    if not p.get("parts"):
+        return svc.request(_selection(svc, p), str(p["text"]))
+    asked: list[dict[str, Any]] = list(p["parts"])
+    whole = {"in_s": 0.0, "out_s": float("inf")}
+    where = {k: p[k] for k in ("job", "deliverable", "version") if k in p}
+    sels = [_selection(svc, {**whole, **{k: v for k, v in x.items() if v is not None}, **where}) for x in asked]
+    parts: list[Part] = []
+    for s, x in zip(sels, asked, strict=True):
+        answers: dict[str, Any] = x.get("answers") or {}
+        parts.append(Part(s.span, str(x["text"]), s.targets, {k: str(v) for k, v in answers.items()}))
+    span = Span(min(s.span.start for s in sels), max(s.span.end for s in sels))
+    around = Selection(sels[0].job, sels[0].deliverable, sels[0].version, span)
+    text = str(p.get("text") or "; ".join(x.text for x in parts))
+    return svc.request_parts(around, parts, text, ai=p.get("ai") is not False)
 
 
 def selection(svc: PolishService, p: dict[str, Any], reader: Any = read_resolve_selection) -> dict[str, Any]:
@@ -101,34 +122,77 @@ def apply_handler(svc: PolishService, settings: Settings) -> Any:
     def run(ctx: JobContext) -> dict[str, Any]:
         from resolve_api.connect import running
 
-        pending = svc.take(str(ctx.job.params["plan_id"]))
+        p = ctx.job.params
+        plan_id = str(p["plan_id"])
+        before = svc.made(str(p["job"]), str(p["deliverable"]), plan_id) if p.get("job") else None
+        pending = svc.take(plan_id) if before is None else None
+        if pending is not None:
+            job, deliv = pending.sel.job, pending.sel.deliverable
+        else:
+            job, deliv = str(p["job"]), str(p["deliverable"])
         renders = settings.folder("renders")
-        sel = pending.sel
-        work = renders / sel.job / ".work" / f"{sel.deliverable}_polish"
+        work = renders / job / ".work" / f"{deliv}_polish"
         out: dict[str, Any] = {}
         if running():
             ctx.progress("polish:resolve", 0.1)
             try:
-                got = apply_in_resolve(svc, pending, work)
-                if got is not None:
-                    out = got
-            except Exception as err:  # noqa: BLE001  # say what failed; the plan is saved below
+                if pending is not None:
+                    out = apply_in_resolve(svc, pending, work) or {}
+                elif before is not None:
+                    out = finish_in_resolve(svc, job, deliv, before, work) or {}
+            except Exception as err:  # noqa: BLE001  # say what failed; the version is rendered below
                 log.warning("polish in Resolve failed", extra={"error": str(err)})
-                out = {"resolve_error": str(err)}
+                out = {"resolve_error": str(err), "clash": isinstance(err, HandEditsClash)}
         if "version" not in out:
-            _, new, path = svc.save(pending)
+            # it can have been saved before Resolve failed, or before the engine was stopped: never save it twice
+            v = before or svc.made(job, deliv, plan_id)
+            if v is None:
+                assert pending is not None
+                v = svc.save(pending)[1].version
+            new = svc.store.load(job, deliv, v)
             from compile.ffmpeg import compile_ffmpeg
 
             ctx.progress("polish:render", 0.4)
             video = renders / new.job / f"{new.timeline.name}.mp4"
             rr = compile_ffmpeg(new, video, work_dir=work / new.timeline.name)
-            out |= {"version": new.version, "timeline": new.timeline.name, "ir": str(path), "video": str(rr.out),
+            path = svc.store.root / job / deliv / f"v{v}.ir.json"
+            out |= {"version": v, "timeline": new.timeline.name, "ir": str(path), "video": str(rr.out),
                     "render_s": rr.render_s}  # fmt: skip
         ctx.progress("polish:done", 1.0)
-        out |= {"job": sel.job, "deliverable": sel.deliverable, "versions": svc.store.history(sel.job, sel.deliverable)}
+        out |= {"job": job, "deliverable": deliv, "versions": svc.store.history(job, deliv)}
         return out
 
     return run
+
+
+class HandEditsClash(RuntimeError):
+    """The change can't be made on top of what the user did by hand. Their timeline stays as it is."""
+
+
+def finish_in_resolve(svc: PolishService, job: str, deliv: str, version: int, work: Path) -> dict[str, Any] | None:
+    """A version that was saved, but maybe not put in Resolve before the engine was stopped."""
+    from compile.patch import patch_resolve
+    from resolve_api import ResolveApp, try_connect
+
+    raw = try_connect()
+    proj = ResolveApp(raw).current_project() if raw is not None else None
+    base_v = next((h["base"] for h in svc.store.history(job, deliv) if h["version"] == version), None)
+    if proj is None or base_v is None:
+        return None
+    base: EditIR = svc.store.load(job, deliv, int(base_v))
+    new = svc.store.load(job, deliv, version)
+    if proj.timeline(base.timeline.name) is None:
+        return None
+    folder = svc.store.root / job / deliv
+    map_file = folder / f"v{base.version}.map.json"
+    old_map: dict[str, Any] = json.loads(map_file.read_text()) if map_file.exists() else {}
+    res = patch_resolve(proj, base, new, work_dir=work / new.timeline.name, old_map=old_map,
+                        map_path=folder / f"v{version}.map.json")  # fmt: skip
+    if (made := proj.timeline(new.timeline.name)) is not None:
+        proj.set_current(made)
+    ResolveApp(raw).save_project()
+    return {"version": version, "timeline": new.timeline.name, "ir": str(folder / f"v{version}.ir.json"),
+            "resolve": res.to_json()}  # fmt: skip
 
 
 def apply_in_resolve(svc: PolishService, pending: Any, work: Path, *, project: Any = None) -> dict[str, Any] | None:
@@ -140,7 +204,7 @@ def apply_in_resolve(svc: PolishService, pending: Any, work: Path, *, project: A
     from compile.drift import detect, observed_map, reconcile
     from compile.patch import patch_resolve
     from compile.resolve import compile_resolve
-    from polish.ops import OpError, apply_ops
+    from polish.ops import OpError
     from resolve_api import ResolveApp, try_connect
 
     app: Any = None
@@ -174,9 +238,11 @@ def apply_in_resolve(svc: PolishService, pending: Any, work: Path, *, project: A
         (map_dir / f"v{rv}.map.json").write_text(json.dumps(observed_map(tl, rec, old_map, drift), indent=1))
         try:
             nxt = svc.store.next_version(base.job, base.deliverable)
-            again = apply_ops(rec, pending.sel.span, pending.plan.ops, svc.env(rec), version=nxt).ir
+            again = replay(rec, pending.plan.steps, svc.env(rec), version=nxt)
         except OpError as err:
-            raise RuntimeError(f"your hand edits clash with this change ({err}); ask again on the new version") from err
+            raise HandEditsClash(
+                f"your hand edits clash with this change ({err}); ask again on the new version"
+            ) from err
         b2, new, path = svc.save(pending, ir=again, base=rec)
         res = patch_resolve(proj, rec, new, work_dir=work / new.timeline.name,
                             old_map=observed_map(tl, rec, old_map, drift),
@@ -267,7 +333,14 @@ def register_polish(daemon: Any, engine: Any, settings: Settings, *, router: Any
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
 
         pid = str(p["plan_id"])
-        return _job(engine.queue.submit("polish.apply", {"plan_id": pid}, dedupe_key=f"polish:{pid}"))
+        params = {"plan_id": pid}
+        try:  # where it belongs, so a run that was cut short after saving finds the version it made
+            sel = svc.take(pid).sel
+            params |= {"job": sel.job, "deliverable": sel.deliverable}
+        except KeyError:
+            if "job" in p:
+                params |= {"job": str(p["job"]), "deliverable": str(p["deliverable"])}
+        return _job(engine.queue.submit("polish.apply", params, dedupe_key=f"polish:{pid}"))
 
     def dismiss(p: dict[str, Any]) -> dict[str, Any]:
         from polish.feedback import dismiss as do_dismiss
@@ -279,7 +352,7 @@ def register_polish(daemon: Any, engine: Any, settings: Settings, *, router: Any
 
     methods: dict[str, Callable[[dict[str, Any]], Any]] = {
         "polish.selection": lambda p: selection(svc, p),
-        "polish.request": lambda p: svc.request(_selection(svc, p), str(p["text"])),
+        "polish.request": lambda p: request(svc, p),
         "polish.apply": submit_apply,
         "polish.discard": lambda p: svc.discard(str(p["plan_id"])),
         "polish.versions": lambda p: {"versions": svc.store.history(str(p["job"]), str(p["deliverable"]))},

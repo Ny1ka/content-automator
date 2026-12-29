@@ -100,12 +100,30 @@ def model_inputs(request: str, ctx: RangeContext) -> dict[str, Any]:
     }
 
 
+def settle(intent: Intent, answers: Mapping[str, str]) -> Intent:
+    """Fill in what a question was asked about ("Bigger captions or a bigger zoom?"). What was said stays."""
+    out: dict[str, str] = {}
+    if (t := answers.get("target")) and intent.target == "any":
+        out["target"] = t
+    if (v := answers.get("value")) and intent.action == "add" and not intent.value:
+        out["value"] = v
+    if (i := answers.get("item")) and intent.action == "swap" and not intent.item:
+        out["item"] = i
+    return Intent.model_validate({**intent.model_dump(), **out}) if out else intent
+
+
 def interpret(
-    request: str, ctx: RangeContext, env: PolishEnv | None = None, router: Any = None, *, version: int | None = None
+    request: str,
+    ctx: RangeContext,
+    env: PolishEnv | None = None,
+    router: Any = None,
+    *,
+    version: int | None = None,
+    answers: Mapping[str, str] | None = None,
 ) -> Outcome:
     intents = parse(request)
     if intents is not None:
-        return build(intents, ctx, env, source="rule", version=version)
+        return build([settle(i, answers or {}) for i in intents], ctx, env, source="rule", version=version)
     if router is None:
         return Say(
             "I couldn't match that to an edit, and no on-device model is set up for the rest. "
@@ -117,7 +135,7 @@ def interpret(
             "I couldn't turn that into an edit. Try “no zoom here”, “captions bigger” or “cut the pause”.",
             source="tier0",
         )
-    return from_model(res.value, ctx, env, res.tier, version=version)
+    return from_model(settle(res.value, answers or {}), ctx, env, res.tier, version=version)
 
 
 def from_model(

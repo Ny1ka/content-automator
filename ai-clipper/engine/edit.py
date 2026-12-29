@@ -492,6 +492,7 @@ def validate(p: dict[str, Any], known_styles: Sequence[str]) -> dict[str, Any]:
         out["window"] = [float(w[0]), float(w[1])]  # pyright: ignore[reportUnknownArgumentType]
         if len(footage) != 1:
             raise ValueError("a picked part needs exactly one video")
+        out["fit"] = bool(p.get("fit"))
     target = str(p.get("target") or "auto")
     if target not in ("auto", "resolve", "ffmpeg"):
         raise ValueError("target must be auto, resolve or ffmpeg")
@@ -597,7 +598,10 @@ def run_edit(
     fmt = ASPECT_FORMAT.get(aspect or "", u.format or "short")
     if p.get("window"):
         w = p["window"]
-        moments, others = [Moment(float(w[0]), float(w[1]), "the part you picked")], []
+        a, b = float(w[0]), float(w[1])
+        if p.get("fit") and u.length_s:  # "make it 30 seconds": the same moment, in another length
+            a, b = _clamp(a, b, u.length_s, float(views[0].duration), short=False)
+        moments, others = [Moment(a, b, "the part you picked")], []
     else:
         moments, others = find_moments(views, u, fmt)
     if not moments:

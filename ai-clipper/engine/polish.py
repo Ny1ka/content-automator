@@ -1,9 +1,10 @@
 """The polish service (M6.3): read a selection, plan a request, apply it as a new version, revert.
 
-The panel and the CLI both go through this. A plan is kept in memory until it's applied or discarded
-(the PlanPreview's Apply/Discard). Applying saves the next IR version with its change log entry, logs the
-ops to the preset's feedback (M6.6), then patches Resolve (a duplicate of the base version's timeline,
-ADR 0033) or renders with FFmpeg when Resolve isn't the target.
+The panel, the chat and the CLI go through this. A plan is kept on disk next to its edit, with the result it
+showed, until it's applied or discarded: Apply still works after a restart, and does exactly what was shown. It can
+cover several parts of the edit at once (`polish.parts`). Applying saves the next IR version with its change log
+entry, logs the ops to the preset's feedback (M6.6), then patches Resolve (a duplicate of the base version's
+timeline, ADR 0033) or renders with FFmpeg when Resolve isn't the target.
 """
 
 from __future__ import annotations
@@ -11,22 +12,24 @@ from __future__ import annotations
 import json
 import logging
 import re
-import threading
 import time
 import uuid
 import wave
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from edit_ir import EditIR, Item, Span, VersionStore, frames_to_seconds, seconds_to_frames
 from polish.context import RangeContext, chips, label, words_for
-from polish.ops import FoundMedia, PolishEnv
-from polish.plan import Plan, short_tc
+from polish.ops import Applied, FoundMedia, OpList, PolishEnv
+from polish.parts import Part, plan_parts
+from polish.plan import Plan, PlanLine, Step, short_tc
 
 log = logging.getLogger("engine.polish")
 
-PLAN_TTL_S = 30 * 60
+PLAN_KEPT_S = 30 * 24 * 3600
+_PLAN_ID = re.compile(r"^[0-9a-f]{12}$")
 _NAME_V = re.compile(r"^(?P<base>.+)_v(?P<v>\d+)$")
 
 
@@ -44,7 +47,7 @@ class _Pending:
     sel: Selection
     request: str
     plan: Plan
-    at: float
+    id: str = ""
 
 
 class PolishService:
@@ -66,8 +69,6 @@ class PolishService:
         self.view_for = view_for
         self.router = router
         self.media = media
-        self._plans: dict[str, _Pending] = {}
-        self._lock = threading.Lock()
 
     # -- finding deliverables ----------------------------------------------------------------------------------
     def locate(self, timeline_name: str) -> tuple[str, str, int] | None:
@@ -142,38 +143,85 @@ class PolishService:
 
     # -- plan, apply, discard ----------------------------------------------------------------------------------
     def request(self, sel: Selection, text: str) -> dict[str, Any]:
-        from polish.interpret import interpret
+        return self.request_parts(sel, [Part(sel.span, text, sel.targets)], text)
 
+    def request_parts(self, sel: Selection, parts: Sequence[Part], text: str, *, ai: bool = True) -> dict[str, Any]:
+        """One plan for asks about one or more parts. `sel` names the edit and the span around all of them."""
         ir = self.load(sel)
-        ctx = self.context(sel, ir)
         nxt = self.store.next_version(sel.job, sel.deliverable)
-        out = interpret(text, ctx, self.env(ir), router=self.router, version=nxt)
+
+        def context_for(now: EditIR, part: Part) -> RangeContext:
+            return self.context(Selection(sel.job, sel.deliverable, sel.version, part.span, list(part.targets)), now)
+
+        out = plan_parts(parts, ir, context_for, self.env(ir), self.router if ai else None, version=nxt)
         result = out.to_json()
         if isinstance(out, Plan):
-            pid = uuid.uuid4().hex[:12]
-            with self._lock:
-                self._gc()
-                self._plans[pid] = _Pending(sel, text, out, time.monotonic())
-            result["plan_id"] = pid
+            pending = _Pending(sel, text, out, uuid.uuid4().hex[:12])
+            self._keep(pending)
+            result["plan_id"] = pending.id
+            ctx = RangeContext(ir, sel.span)
             result["range"] = f"{short_tc(sel.span.start, ctx)}–{short_tc(sel.span.end, ctx)}"
         log.info(
             "polish request",
-            extra={"deliverable": sel.deliverable, "kind": result["kind"], "source": result.get("source")},
-        )
+            extra={"deliverable": sel.deliverable, "kind": result["kind"], "source": result.get("source"),
+                   "parts": len(parts)},
+        )  # fmt: skip
         return result
 
+    def _plan_file(self, plan_id: str) -> Path | None:
+        if not _PLAN_ID.match(plan_id):
+            return None
+        return next(iter(self.store.root.glob(f"*/*/plans/{plan_id}.json")), None)
+
+    def _keep(self, pending: _Pending) -> None:
+        sel, plan = pending.sel, pending.plan
+        d = self.store.root / sel.job / sel.deliverable / "plans"
+        d.mkdir(parents=True, exist_ok=True)
+        for old in d.glob("*.json"):
+            if time.time() - old.stat().st_mtime > PLAN_KEPT_S:
+                old.unlink(missing_ok=True)
+        body = {
+            "job": sel.job, "deliverable": sel.deliverable, "version": sel.version, "targets": sel.targets,
+            "span": [sel.span.start, sel.span.end], "request": pending.request, "source": plan.source,
+            "lines": [vars(x) for x in plan.lines], "ripple": plan.applied.ripple,
+            "steps": [{"span": [s.span.start, s.span.end], "ops": [o.model_dump() for o in s.ops]} for s in plan.steps],
+            "ir": plan.applied.ir.model_dump(mode="json"),
+        }  # fmt: skip
+        tmp = d / f"{pending.id}.tmp"
+        tmp.write_text(json.dumps(body))
+        tmp.replace(d / f"{pending.id}.json")
+
     def discard(self, plan_id: str) -> dict[str, Any]:
-        with self._lock:
-            self._plans.pop(plan_id, None)
+        if (f := self._plan_file(plan_id)) is not None:
+            f.unlink(missing_ok=True)
         return {"ok": True}
 
+    def planned(self, plan_id: str) -> bool:
+        """Whether this plan is still waiting to be applied."""
+        return self._plan_file(plan_id) is not None
+
     def take(self, plan_id: str) -> _Pending:
-        with self._lock:
-            self._gc()
-            pending = self._plans.pop(plan_id, None)
-        if pending is None:
+        f = self._plan_file(plan_id)
+        if f is None:
             raise KeyError("that plan expired or was already applied: ask again")
-        return pending
+        p = json.loads(f.read_text())
+        sel = Selection(p["job"], p["deliverable"], int(p["version"]), Span(*p["span"]), list(p["targets"]))
+        ir = EditIR.model_validate(p["ir"])
+        steps = [Step(Span(*s["span"]), OpList.model_validate({"ops": s["ops"]}).ops) for s in p["steps"]]
+        plan = Plan(
+            ops=[o for s in steps for o in s.ops],
+            lines=[PlanLine(**x) for x in p["lines"]],
+            warnings=[],
+            applied=Applied(ir, Span(0, ir.duration), int(p["ripple"]), []),
+            source=p["source"],
+            steps=steps,
+        )
+        return _Pending(sel, p["request"], plan, plan_id)
+
+    def made(self, job: str, deliverable: str, plan_id: str) -> int | None:
+        """The version a plan became, once it's applied."""
+        found = [c for c in self.store.changes(job, deliverable) if plan_id and c.get("plan") == plan_id]
+        return int(found[-1]["version"]) if found else None
 
     def save(
         self, pending: _Pending, *, ir: EditIR | None = None, base: EditIR | None = None
@@ -196,9 +244,10 @@ class PolishService:
         path = self.store.save(new, {
             "request": pending.request, "note": note, "base": base.version, "source": plan.source,
             "ops": [o.model_dump() for o in plan.ops], "diff": diff(base, new).summary(),
-            "range": [sel.span.start, sel.span.end],
+            "range": [sel.span.start, sel.span.end], "plan": pending.id,
         })  # fmt: skip
         self.store.set_current(sel.job, sel.deliverable, new.version)
+        self.discard(pending.id)
         self._feedback(base, plan, pending.request)
         return base, new, path
 
@@ -297,11 +346,6 @@ class PolishService:
             record(self.styles_dir / base.style, base, plan.ops, request, plan.source)
         except OSError as err:
             log.warning("feedback not recorded", extra={"error": str(err)})
-
-    def _gc(self) -> None:
-        now = time.monotonic()
-        for k in [k for k, p in self._plans.items() if now - p.at > PLAN_TTL_S]:
-            del self._plans[k]
 
 
 def lanes(ir: EditIR, lo: int, hi: int) -> list[dict[str, Any]]:
