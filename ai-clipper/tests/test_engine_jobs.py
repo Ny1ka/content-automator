@@ -151,3 +151,44 @@ def test_connections_are_closed(tmp_path: Path) -> None:
     for _ in range(50):
         jobs.submit("index", {})
     assert len(os.listdir("/dev/fd")) - before < 5
+
+
+def test_a_job_that_runs_through_the_macs_sleep_is_left_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 1_000_000.0
+    monkeypatch.setattr("time.time", lambda: now)
+    jobs = queue(tmp_path)
+    idle = Worker(jobs, {"other": lambda _: {}}, name="idle")
+    job = jobs.submit("index", {})
+    jobs.claim_next("busy")
+    assert idle.run_once() is None
+    now += 600  # everything stopped, heartbeats too; the idle worker is the first to wake
+    idle.run_once()
+    assert jobs.get(job.id).state is JobState.RUNNING
+    jobs.heartbeat(job.id, "busy")
+    for _ in range(8):  # and it stays that way while it beats
+        now += 10
+        jobs.heartbeat(job.id, "busy")
+        idle.run_once()
+    assert jobs.get(job.id).state is JobState.RUNNING
+    for _ in range(8):  # a worker that really died is still noticed
+        now += 10
+        idle.run_once()
+    assert jobs.get(job.id).state is JobState.QUEUED
+
+
+def test_a_worker_goes_on_after_a_job_was_taken_from_it(tmp_path: Path) -> None:
+    jobs = queue(tmp_path)
+    stop = threading.Event()
+    ran: list[str] = []
+
+    def handler(context: JobContext) -> dict[str, Any]:
+        ran.append(context.job.id)
+        if len(ran) == 1:
+            jobs.requeue_stale(older_than_s=-1.0)
+        else:
+            stop.set()
+        return {}
+
+    job = jobs.submit("index", {})
+    Worker(jobs, {"index": handler}, name="w").run_forever(poll_s=0.01, stop=stop)
+    assert ran == [job.id, job.id] and jobs.get(job.id).state is JobState.DONE

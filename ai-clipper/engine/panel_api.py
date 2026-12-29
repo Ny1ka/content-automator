@@ -740,8 +740,11 @@ def register(
         job, deliv = str(p.get("job") or ""), str(p.get("deliverable") or "")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", job) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", deliv):
             raise ValueError("job and deliverable are ids")
-        params = {"job": job, "deliverable": deliv}
-        return _job(engine.queue.submit("edit.resolve", params, dedupe_key=f"edit.resolve:{job}:{deliv}"))
+        params: dict[str, Any] = {"job": job, "deliverable": deliv}
+        if p.get("version") is not None:
+            params["version"] = int(p["version"])
+        key = f"edit.resolve:{job}:{deliv}:{params.get('version', 'current')}"
+        return _job(engine.queue.submit("edit.resolve", params, dedupe_key=key))
 
     def submit_edit(p: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]

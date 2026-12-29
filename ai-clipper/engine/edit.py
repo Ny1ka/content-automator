@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .api import eta_from_rate
+from .jobs import InvalidTransition
 
 log = logging.getLogger("engine.edit")
 
@@ -432,7 +433,12 @@ def footage_list(path: str, index_root: Path, *, exclude: Sequence[Path] = ()) -
         if ours(d):
             continue
         found += [
-            v for v in d.iterdir() if v.is_file() and v.suffix.lower() in VIDEO_EXT and not v.name.startswith(".")
+            v
+            for v in d.iterdir()
+            if v.is_file()
+            and v.suffix.lower() in VIDEO_EXT
+            and not v.name.startswith(".")
+            and not (v.is_symlink() and ours(v))  # a link to one of this app's own videos
         ]
     found.sort(key=lambda v: v.stat().st_mtime, reverse=True)
     return {
@@ -512,7 +518,12 @@ def run_edit(
     from .settings import ai_config
 
     p = ctx.job.params
-    eta = Eta(lambda: float(getattr(ctx, "held_s", 0.0)))
+
+    def held() -> float:
+        return float(getattr(ctx, "held_s", 0.0))
+
+    began = time.monotonic()  # doesn't count the Mac's sleep
+    eta = Eta(held)
     store = PresetStore(settings.folder("styles"))
     router = Router(ai_config(engine.root))
     refs: list[str] = list(p.get("refs") or [])
@@ -573,7 +584,7 @@ def run_edit(
             )
             readable.append(f)
         except Exception as err:  # one bad file in a folder doesn't stop the edit
-            if not light:
+            if not light or isinstance(err, InvalidTransition):  # the job itself is gone, not the file
                 raise
             log.warning("footage unreadable", extra={"path": f, "error": str(err)})
             unreadable.append({"path": f, "why": str(err)[:200]})
@@ -646,6 +657,7 @@ def run_edit(
             d["footage"] = readable[m.source]
             deliverables.append(d)
     return {
+        "took_s": round(time.monotonic() - began - held(), 1),
         "style": None if plain else slug,
         "style_name": None if plain else pack.name,
         "understood": u.to_json(),
@@ -660,12 +672,12 @@ def run_edit(
 def open_in_resolve(ctx: Any, *, svc: Any, renders: Path, app: Any = None) -> dict[str, Any]:
     """The `edit.resolve` job: put an edit rendered to a file into the project open in Resolve (Resolve must
     be open: "Open in Resolve" is for watching it there, so it never launches Resolve headless). A timeline
-    already in the project is switched to, not built twice."""
+    already in the project is switched to, not built twice. `version`: which one; the current one without it."""
     from compile.resolve import compile_resolve
 
     job, deliv = str(ctx.job.params["job"]), str(ctx.job.params["deliverable"])
-    version = svc.store.current(job, deliv)
-    if not version:
+    version = int(ctx.job.params.get("version") or svc.store.current(job, deliv) or 0)
+    if version not in svc.store.versions(job, deliv):
         raise ValueError("there's no edit with that id")
     ir = svc.store.load(job, deliv, version)
     if app is None:

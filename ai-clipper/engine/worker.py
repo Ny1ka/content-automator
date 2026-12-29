@@ -84,9 +84,22 @@ class Worker:
         self.name = name or f"worker_{uuid.uuid4().hex[:12]}"
         self.heartbeat_s = heartbeat_s
         self.stale_after_s = stale_after_s
+        self._looked_at: float | None = None
+        self._trust_heartbeats_at = 0.0
+
+    def _requeue_lost(self) -> None:
+        """Put back the jobs of a worker that died. After the Mac has slept every heartbeat is old, also those of
+        jobs that are still running, so wait until they've had time to beat again. (Wall-clock time: the
+        monotonic clock stops during sleep.)"""
+        now = time.time()
+        if self._looked_at is not None and now - self._looked_at > self.stale_after_s / 2:
+            self._trust_heartbeats_at = now + 3 * self.heartbeat_s
+        self._looked_at = now
+        if now >= self._trust_heartbeats_at:
+            self.queue.requeue_stale(older_than_s=self.stale_after_s)
 
     def run_once(self) -> Job | None:
-        self.queue.requeue_stale(older_than_s=self.stale_after_s)
+        self._requeue_lost()
         if self.may_start is not None and not self.may_start():
             return None
         job = self.queue.claim_next(self.name, self.handlers.keys())
@@ -132,5 +145,10 @@ class Worker:
     def run_forever(self, *, poll_s: float = 0.5, stop: threading.Event | None = None) -> None:
         stop_event = stop or threading.Event()
         while not stop_event.is_set():
-            if self.run_once() is None:
+            try:
+                ran = self.run_once()
+            except InvalidTransition:  # the job was taken away while it ran: whoever has it now ends it
+                LOGGER.exception("a job was lost while it ran")
+                ran = None
+            if ran is None:
                 stop_event.wait(poll_s)

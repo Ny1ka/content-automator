@@ -106,7 +106,11 @@ class _Store:
     def current(self, job: str, deliverable: str) -> int | None:
         return 2 if (job, deliverable) == ("edit_ab", "c0_reels") else None
 
+    def versions(self, job: str, deliverable: str) -> list[int]:
+        return [1, 2] if self.current(job, deliverable) else []
+
     def load(self, job: str, deliverable: str, version: int) -> object:
+        self.loaded = version
         return self.ir
 
 
@@ -139,10 +143,13 @@ def test_open_in_resolve_switches_to_a_timeline_already_in_the_project(tmp_path:
 
     calls: list[str] = []
     store = _Store(tmp_path, SimpleNamespace(timeline=SimpleNamespace(name="c0_reels_v2")))
-    params = {"job": "edit_ab", "deliverable": "c0_reels"}
+    params: dict[str, object] = {"job": "edit_ab", "deliverable": "c0_reels"}
     ctx = SimpleNamespace(job=SimpleNamespace(params=params), progress=print)
     out = open_in_resolve(ctx, svc=SimpleNamespace(store=store), renders=tmp_path, app=_App(calls))
-    assert out["timeline"] == "c0_reels_v2" and calls == ["current TL", "saved"]
+    assert out["timeline"] == "c0_reels_v2" and calls == ["current TL", "saved"] and store.loaded == 2
+    params["version"] = 1  # the button on an older card
+    open_in_resolve(ctx, svc=SimpleNamespace(store=store), renders=tmp_path, app=_App(calls))
+    assert store.loaded == 1
     params["deliverable"] = "nope"
     with pytest.raises(ValueError, match="no edit"):
         open_in_resolve(ctx, svc=SimpleNamespace(store=store), renders=tmp_path, app=_App(calls))
@@ -199,6 +206,8 @@ def test_footage_list_reads_a_folder_newest_first_without_our_own_folders(
         f = root / rel
         f.write_bytes(b"\0" * 64)
         os.utime(f, (1000 + i, 1000 + i))
+    ours = next((root / "Content Automator" / "Renders").glob("*.mp4"))
+    (root / "link to a render.mp4").symlink_to(ours)
     out = footage_list(str(root), tmp_path / "index", exclude=[root / "Content Automator" / "Renders"])
     assert out["folder"] == str(root.resolve()) and out["more"] == 0
     assert [v["name"] for v in out["videos"]] == ["new.mov", "old.mp4"]
