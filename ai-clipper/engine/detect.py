@@ -173,6 +173,35 @@ def dedupe(clips: list[dict[str, Any]], overlap: float = DEDUPE_OVERLAP) -> list
     return kept
 
 
+def describe(
+    view: IndexView, cand: Candidate, sig: dict[str, Any], router: Any, *, picture: Path | None
+) -> dict[str, Any]:
+    """One clip as the list shows it: its exact window, a title, and why it stood out. `picture`: the video its
+    thumbnail comes from."""
+    from .build import ai_label
+
+    window, label = ai_label(view, cand, router)
+    start, end = round(window[0], 2), round(window[1], 2)
+    return {
+        "id": clip_id(start, end),
+        "rank": cand.rank,
+        "start": start,
+        "end": end,
+        "type": label["type"],
+        "title": label["title"],
+        "hook": label["hook"],
+        "preset": PRESET_BY_TYPE.get(str(label["type"])),
+        "raw_score": cand.score,
+        "signals": evidence(cand, (start, end), sig, view),
+        "measures": cand.signals,
+        "snippet": cand.snippet[:280],
+        "segment": _segment_at(view, (start + end) / 2),
+        "thumb": thumbnail(picture, peak_second(sig, (start, end))) if picture else None,
+        "tier": label["tier"],
+        "model": label["model"],
+    }
+
+
 def detect_clips(
     view: IndexView,
     *,
@@ -181,8 +210,6 @@ def detect_clips(
     progress: Callable[[str, float], None] = lambda stage, f: None,
     thumbs: bool = True,
 ) -> dict[str, Any]:
-    from .build import ai_label
-
     t0 = time.monotonic()
     progress("score", 0.02)
     cands = find_candidates(view, k=k)
@@ -191,29 +218,8 @@ def detect_clips(
     clips: list[dict[str, Any]] = []
     tiers: dict[str, int] = {}
     for i, cand in enumerate(cands):
-        window, label = ai_label(view, cand, router)
-        tiers[label["tier"]] = tiers.get(label["tier"], 0) + 1
-        start, end = round(window[0], 2), round(window[1], 2)
-        clips.append(
-            {
-                "id": clip_id(start, end),
-                "rank": cand.rank,
-                "start": start,
-                "end": end,
-                "type": label["type"],
-                "title": label["title"],
-                "hook": label["hook"],
-                "preset": PRESET_BY_TYPE.get(str(label["type"])),
-                "raw_score": cand.score,
-                "signals": evidence(cand, (start, end), sig, view),
-                "measures": cand.signals,
-                "snippet": cand.snippet[:280],
-                "segment": _segment_at(view, (start + end) / 2),
-                "thumb": thumbnail(proxy, peak_second(sig, (start, end))) if thumbs else None,
-                "tier": label["tier"],
-                "model": label["model"],
-            }
-        )
+        clips.append(describe(view, cand, sig, router, picture=proxy if thumbs else None))
+        tiers[clips[-1]["tier"]] = tiers.get(clips[-1]["tier"], 0) + 1
         progress("label", 0.05 + 0.9 * (i + 1) / max(1, len(cands)))
     clips = dedupe(clips)
     top = max((c["raw_score"] for c in clips), default=0.0)
@@ -262,6 +268,20 @@ def save(index_dir: Path, result: dict[str, Any]) -> Path:
     tmp.write_text(json.dumps(result))
     tmp.replace(d / "detect.json")
     return d / "detect.json"
+
+
+def keep(index_dir: Path, view: IndexView, clips: list[dict[str, Any]]) -> None:
+    """Add clips found some other way to a stream's list, so they can be reviewed and shown like the rest."""
+    found = load(index_dir) or {
+        "version": 1, "vod_hash": view.manifest["vod"]["hash"], "vod": view.manifest["vod"].get("path"),
+        "k": 0, "seconds": 0.0, "tiers": {}, "sources": sources(view), "clips": [],
+    }  # fmt: skip
+    new = {c["id"] for c in clips}
+    rows = [*clips, *(c for c in found["clips"] if c["id"] not in new)]
+    top = max((c["raw_score"] for c in rows), default=0.0)
+    for c in rows:
+        c["score"] = round(max(0.0, c["raw_score"]) / top, 2) if top > 0 else 0.0
+    save(index_dir, {**found, "created": time.time(), "clips": sorted(rows, key=lambda c: -c["raw_score"])})
 
 
 def load(index_dir: Path) -> dict[str, Any] | None:

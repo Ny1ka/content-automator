@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any, Literal, get_args
 
-from .refer import match_option, moment, norm, picks, yes_no
+from .refer import ONE_OF, match_option, moment, norm, one_of, picks, yes_no
 from .wording import named
 
 Intent = Literal[
@@ -24,6 +24,8 @@ Intent = Literal[
 ]  # fmt: skip
 INTENTS: tuple[Intent, ...] = get_args(Intent)
 # A wrong guess at one of these costs minutes of work, so an unsure one always asks.
+# What can be said about one of several videos made together ("make the second one shorter").
+ABOUT_ONE: frozenset[str] = frozenset({"change", "ask_edit", "open", "undo"})
 LONG: frozenset[str] = frozenset({"edit", "clips", "build", "pick_other", "style", "read"})
 
 
@@ -36,6 +38,7 @@ class Context:
     plan_open: bool = False
     fill_open: bool = False  # the editor just asked something with no choices, like what a picture should show
     clips: int = 0  # clip cards on show
+    made: int = 0  # videos that were made together, when there are several
     listed: int = 0  # moments in the last answer, in order
     options: Sequence[str] = ()  # the editor just asked, and these were the choices
     offered: bool = False  # the last answer ended with an offer ("Want a short of one of them?")
@@ -332,6 +335,10 @@ def _likely_a_change(t: str, sure: float) -> bool:
 
 def route(text: str, ctx: Context) -> Route:
     t = clean(text)
+    if ctx.made > 1 and one_of(t, ctx.made) is not None:  # "make the second one shorter": of the videos just made
+        r = _route(re.sub(ONE_OF, "it", t), replace(ctx, clips=0, listed=0))
+        if r is not None and r.sure and r.intent in ABOUT_ONE:
+            return r
     r = _route(t, ctx)
     return r if r is not None else _guess(t, ctx)
 
@@ -391,12 +398,12 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
     # 2. the clips on show
     if ctx.clips:
         if re.fullmatch(
-            r"(?:show |see |any |give me |gimme )*(?:some |a few )?(?:more|others?|next(?: ones?)?)(?: (?:clips|options|ones|moments))?(?: please| pls)?[?.!]*",
+            r"(?:show |see |any |me |give me |gimme )*(?:some |a few |the )?(?:more|others?|next(?: ones?)?)(?: (?:clips|options|ones|moments))?(?: please| pls)?[?.!]*",
             t,
         ):
             return Route("clips", args={"more": True})
         chosen = picks(t, ctx.clips)
-        refers = _CLIP_REF.search(t)
+        refers = _CLIP_REF.search(re.sub(r"\bit\b", "", t) if ctx.edit_open else t)  # "it" is the edit, then
         if (not question or _REQUEST.search(t)) and (
             _SHIP.search(t)
             and (chosen or refers)
@@ -451,7 +458,7 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
     # 7. clips without a number are for choosing; a number of them is finished work
     m = _NEW_THING.search(t)
     looking = re.search(r"\b(?:show|see|find|pull (?:up|out)|list|any|what are|throw me)\b", t)
-    if _MANY.search(t) and not (m and not looking) and not _PART.search(re.sub(r"\bparts?\b", "", t)):
+    if _MANY.search(t) and not (m and not looking) and (looking or not _PART.search(re.sub(r"\bparts?\b", "", t))):
         return Route("clips")
 
     # 8. only reading

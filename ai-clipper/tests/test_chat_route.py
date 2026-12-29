@@ -185,3 +185,24 @@ def test_naming_a_style_and_what_is_left_for_the_edit() -> None:
     assert named_style("in the same style", styles) is None and named_style("a funny short", styles) is None
     assert for_edit("ok make a short of the raid from last night in my Funny short style") == "make a short of the raid"
     assert for_edit("the best moment of tuesday's stream") == "the best moment"
+
+
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        ("bigger captions in the second one", "change"),
+        ("make the second one shorter", "change"),
+        ("make the second short louder", "change"),
+        ("open the second one in resolve", "open"),
+        ("build the third one too", "build"),
+        ("make the third one too", "build"),
+        ("make the last two as well", "build"),
+        ("ship the ones I ticked", "build"),
+        ("show me more", "clips"),
+        ("send it to resolve", "open"),
+        ("make it shorter", "change"),
+        ("how long is the second one", "ask_edit"),
+    ],
+)
+def test_cards_still_on_show_next_to_a_finished_edit(text: str, intent: str) -> None:
+    assert route(text, Context(edit_open=True, clips=4, made=2)).intent == intent

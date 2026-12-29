@@ -611,6 +611,17 @@ class TwitchConnect:
         self._pending = None
         return {"state": "connected", "login": tok["login"]}
 
+    def video(self, vod_id: str) -> dict[str, Any]:
+        """A stream's page, through the user's own Twitch connection."""
+        from twitch.auth import valid_token
+        from twitch.helix import Helix
+
+        cid = self._client_id()
+        token = valid_token(cid, self.store) if cid else None
+        if not token:
+            raise ValueError("Twitch isn't connected")
+        return dict((self._helix or Helix)(cid, token).video(vod_id))
+
     def open_activate(self, _: dict[str, Any]) -> dict[str, Any]:
         uri = str((self._pending or {}).get("verification_uri") or "https://www.twitch.tv/activate")
         host = urllib.parse.urlparse(uri)
@@ -648,6 +659,16 @@ def register(
     engine.register("build", build_handler(engine, settings))
     engine.register("detect", detect_handler(engine))
     engine.register("learn", learn_handler(engine, settings))
+
+    def clips_job(ctx: JobContext) -> dict[str, Any]:
+        from ai.router import Router
+
+        from .moments import find_clips
+        from .settings import ai_config
+
+        return find_clips(ctx, engine=engine, router=Router(ai_config(engine.root)))
+
+    engine.register("chat.clips", clips_job)
     polish_svc: list[Any] = []  # set once register_polish has run, below
 
     def edit_job(ctx: JobContext) -> dict[str, Any]:
@@ -685,6 +706,27 @@ def register(
             raise ValueError("k must be between 1 and 50")
         h = vod if re.match(r"^[0-9a-f]{16}$", vod) else vod_hash(Path(vod).expanduser())
         return _job(engine.queue.submit("detect", {"vod": vod, "k": k}, dedupe_key=f"detect:{h}"))
+
+    def twitch_stream(p: dict[str, Any]) -> dict[str, Any]:
+        """When a stream on Twitch was, to find this Mac's recording of it. Only for a link the user pasted."""
+        from twitch.helix import _ts, parse_duration, parse_vod_id  # pyright: ignore[reportPrivateUsage]
+
+        page = tw.video(parse_vod_id(str(p["vod"])))
+        return {"start": _ts(str(page["created_at"])).timestamp(), "duration_s": parse_duration(str(page["duration"]))}
+
+    def submit_find_clips(p: dict[str, Any]) -> dict[str, Any]:
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+        from .moments import validate
+
+        params = validate(p)
+        return _job(engine.queue.submit("chat.clips", params, dedupe_key=f"clips:{json.dumps(params, sort_keys=True)}"))
+
+    def clip_video(p: dict[str, Any]) -> dict[str, Any]:
+        """One clip as a small video the panel can play."""
+        from .moments import clip_file
+
+        vod = str(p["vod"])
+        return {"path": str(clip_file(engine.view(vod), find_clip(engine, vod, str(p["id"]))))}
 
     def review(p: dict[str, Any]) -> dict[str, Any]:
         from .detect import set_review
@@ -834,6 +876,8 @@ def register(
         "engine.status": lambda p: pol.status(),
         "build.submit": submit_build,
         "clips.detect": submit_detect,
+        "clips.find": submit_find_clips,
+        "clips.video": clip_video,
         "clips.list": lambda p: clips_list(engine, str(p["vod"]) if p.get("vod") else None),
         "clips.review": review,
         "clips.preview": preview_clip,
@@ -859,6 +903,7 @@ def register(
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,
         "twitch.connectPoll": tw.poll,
+        "twitch.stream": twitch_stream,
         "twitch.openActivate": tw.open_activate,
         "twitch.disconnect": tw.disconnect,
         "files.reveal": lambda p: reveal(

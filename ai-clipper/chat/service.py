@@ -21,7 +21,8 @@ from typing import Any
 from . import answer, steps
 from .facts import Facts
 from .intent import settle
-from .route import Context, Route, route
+from .refer import one_of
+from .route import ABOUT_ONE, Context, Route, route
 from .store import ChatStore, Message, Part, Thread
 
 log = logging.getLogger("chat.service")
@@ -252,6 +253,14 @@ class ChatService:
         )
         self._handlers[redo.intent](self, turn)
 
+    def answer_as(self, thread_id: str, message_id: str, redo: Route) -> None:
+        """Answer an earlier message now that what it was waiting for is there."""
+        try:
+            m = self.store.message(message_id)
+        except KeyError:
+            return
+        self._handlers[redo.intent](self, self._turn(self.store.thread(thread_id), m, redo))
+
     def _turn(self, t: Thread, m: Message, redo: Route | None = None) -> Turn:
         none: Part = {}
         files = next((x for x in m.parts if x["type"] == "files"), none)
@@ -263,6 +272,11 @@ class ChatService:
         turn = Turn(t, m, Route("help"), text, _strings(files.get("footage")), [*refs, *more], twitch or link, ranges)
         ctx = self.context(t, turn)
         r = redo or route(text, ctx)
+        made: list[dict[str, Any]] = t.state.get("made") or []
+        if r.intent in ABOUT_ONE and (i := one_of(text, len(made))) is not None:
+            version = self.facts.store.current(str(made[i]["job"]), str(made[i]["deliverable"])) or made[i]["version"]
+            t = self.store.update_thread(t.id, current={**made[i], "version": version})
+            turn = replace(turn, thread=t)
         if not r.sure:
             r = settle(text, ctx, r, self._router())
         return replace(turn, route=r)
@@ -282,6 +296,7 @@ class ChatService:
             plan_open=open_plan(self, t) is not None,
             fill_open=bool(ask.get("fill")),
             clips=len(shown),
+            made=len(s.get("made") or []),
             listed=len(listed),
             options=[str(o["label"]) for o in options],
             offered=bool(s.get("offered")),
@@ -628,6 +643,10 @@ class ChatService:
             from .changes import plan_view
 
             return plan_view(self, p)
+        if kind == "clips":
+            from .clips import view
+
+            return view(self, p)
         if kind == "files":
             return {
                 "type": kind,
@@ -681,7 +700,7 @@ class ChatService:
         self._tell_message(self.store.message(message_id))
 
 
-_KINDS = {"edit.start": "edit", "index.submit": "index", "build.submit": "build", "presets.learn": "learn"}
+_KINDS = {"edit.start": "edit", "index.submit": "index", "clips.find": "chat.clips", "presets.learn": "learn"}
 
 
 def _kind(method: str) -> str:

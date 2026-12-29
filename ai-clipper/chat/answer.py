@@ -87,10 +87,13 @@ class Style:
 _SHAPE = {"short": "vertical short", "square": "square short", "long": "long-form video"}
 
 
+def _shape(u: Any, style: Style | None) -> str:
+    return _SHAPE[{"16:9": "long", "1:1": "square"}.get(style.aspect, "short") if style else (u.format or "short")]
+
+
 def makes(u: Any, style: Style | None) -> str:
     """ "a 60-second vertical short", "three square shorts": what comes out."""
-    fmt = {"16:9": "long", "1:1": "square"}.get(style.aspect, "short") if style else (u.format or "short")
-    shape = _SHAPE[fmt]
+    shape = _shape(u, style)
     if u.count > 1:
         length = f", {duration(u.length_s)} each," if u.length_s else ""
         return f"{count(u.count)} {shape}s{length}"
@@ -210,6 +213,8 @@ def done(result: dict[str, Any]) -> str:
         text = f"Done. {upper(count(others + 1))} moments fit, and I used the best one."
     else:
         text = "Done."
+    if result.get("failed"):
+        text += f" {one_failed(result['failed'])}"
     if any(d.get("resolve_closed") for d in made):
         text += " Resolve closed while I was working, so I saved it as a video."
     skipped: list[dict[str, Any]] = []
@@ -291,6 +296,174 @@ def time_left(eta_s: float | None) -> str:
     if m >= 90:
         return f"{round(m / 30) / 2:g} hours left"
     return f"{m} min left"
+
+
+# ------------------------------------------------------------------ clips to pick from
+
+NO_MORE_CLIPS = "That's all of them. Ask me to look in another stream, or describe what you're after."
+NO_CLIPS_YET = "There are no clips to pick from here yet. Ask me for the best clips from a stream first."
+WHICH_CLIPS = "Which ones? Tick them, or say something like “build the first two”."
+TWITCH_UNKNOWN = (
+    "I can't tell which of your recordings that Twitch link is. Add the recording next to the link, or connect "
+    "Twitch in Settings so I can look it up."
+)
+
+
+def no_recording_of(day: str, folder: str) -> str:
+    return (f"That stream is from {day}, and I don't see a recording of it in {folder}. Download it from Twitch, "
+            "then add the file here.")  # fmt: skip
+
+
+def before_clips(source: str, what: str) -> str:
+    looking = f"for {what}" if what else "for the moments that stand out"
+    return f"I'll look through {source} {looking}."
+
+
+def clips_found(n: int, shown: int, what: str) -> str:
+    one = "One moment" if n == 1 else f"{upper(count(n))} moments"
+    lead = f"{one} {'fits' if n == 1 else 'fit'}." if what else f"{one} stood out."
+    if n > shown:
+        return f"{lead} Here are the best {count(shown)}. Pick the ones you want."
+    return f"{lead} Pick the ones you want." if n > 1 else lead
+
+
+def more_clips(n: int, left: int) -> str:
+    here = "Here's one more" if n == 1 else f"Here are {count(n)} more"
+    return f"{here}." if left > 0 else f"{here}. That's all of them."
+
+
+def no_clips(what: str, source: str) -> str:
+    if what:
+        return f"I couldn't find {what} in {source}."
+    return f"Nothing stood out in {source}. Tell me what to look for and I'll try again."
+
+
+def none_of_kind(kind: str) -> str:
+    said = {"informational": "useful"}.get(kind, kind)
+    return f"I can't tell if any of them are {said}, so these are the ones that stood out most."
+
+
+def why_clip(signals: Sequence[dict[str, str]]) -> str:
+    """The reasons on a card, in a few words: "Chat spiked, 3 viewer clips"."""
+    said: list[str] = []
+    for s in signals:
+        label = str(s["label"])
+        if m := re.match(r"Chat ×([\d.]+)", label):
+            said.append("chat spiked" if float(m.group(1)) >= 2 else "chat picked up")
+        elif m := re.match(r"Cue: “(.+)”", label):
+            said.append(f"you said “{m.group(1)}”")
+        elif m := re.match(r"(Loud reactions?|Laughing|Screaming|Cheering|Gasp)", label):
+            word = m.group(1).lower()
+            said.append({"gasp": "a gasp", "loud reaction": "a loud reaction"}.get(word, word))
+        elif m := re.match(r"Marker: (.+)", label):
+            said.append(f"your marker “{m.group(1)}”")
+        else:
+            said.append(label[:1].lower() + label[1:])
+    return upper(", ".join(list(dict.fromkeys(said))[:2])) or "It fits what you asked for"
+
+
+def before_build(u: Any, style: Style | None, n: int) -> str:
+    what = makes(u, style) if n == 1 else f"{count(n)} {_shape(u, style)}s"
+    return f"{upper(what)}, {in_style(style) if not style or not style.learning else 'in the style you added'}."
+
+
+def one_failed(failed: Sequence[dict[str, str]]) -> str:
+    names = join([f"“{shorten(str(f['title']), 40)}”" for f in failed])
+    return f"I couldn't make {names}. The rest came out fine."
+
+
+# ------------------------------------------------------------------ questions about a stream
+
+NO_MARKERS = "I don't see any markers on that stream. They come from Twitch, so I need its link to read them."
+CANT_TELL = "I can't tell from that recording."
+
+
+def during(source: str) -> str:
+    """ "last night's stream" → "last night"; otherwise "in your last 3 streams"."""
+    m = re.fullmatch(r"(last night|yesterday|today|[A-Z][a-z]+day)'s streams?", source)
+    if not m:
+        return f"in {source}"
+    return m.group(1) if m.group(1)[0].islower() else f"on {m.group(1)}"
+
+
+def not_read_yet(source: str, hours: float, n: int) -> str:
+    m = max(1.0, hours * READ_MIN_PER_HOUR)
+    those = "it" if n == 1 else "them"
+    return f"I haven't read {source} yet, so I can't say. Reading {those} takes about {minutes(m)}. Want me to?"
+
+
+def some_not_read(n: int) -> str:
+    return f"I haven't read {'one' if n == 1 else count(n)} of those streams yet, so that isn't in here."
+
+
+def how_long(rows: Sequence[tuple[str, float]]) -> str:
+    if len(rows) == 1:
+        return f"It was {span(rows[0][1])} long."
+    return "\n".join(f"{day}  {span(s)}" for day, s in rows)
+
+
+def span(s: float) -> str:
+    """ "2 hours 14 minutes", "45 minutes"."""
+    m = max(1, round(s / 60))
+    h, m = divmod(m, 60)
+    hours = f"{h} hour{'' if h == 1 else 's'}" if h else ""
+    mins = f"{m} minute{'' if m == 1 else 's'}" if m or not h else ""
+    return " ".join(x for x in (hours, mins) if x)
+
+
+def times_said(what: str, n: int) -> str:
+    if n == 0:
+        return f"I didn't hear “{what}” at all."
+    return f"I heard “{what}” {'once' if n == 1 else 'twice' if n == 2 else f'{n} times'}."
+
+
+def comes_up(n: int) -> str:
+    return "It comes up here:" if n == 1 else f"It comes up in {count(n)} places:"
+
+
+def not_in(what: str, source: str) -> str:
+    return f"I couldn't find anything about “{shorten(what, 60)}” in {source}."
+
+
+def after_the_end(at: float, duration: float) -> str:
+    return f"That stream is {clock(duration)} long, so there's nothing at {clock(at)}."
+
+
+def at_that_time(at: float, heard: str, title: str) -> str:
+    where = f" That's during “{title}”." if title else ""
+    if not heard:
+        return f"Nobody says anything around {clock(at)}.{where}"
+    return f"Around {clock(at)}: “{heard}”.{where}"
+
+
+_FOR = {
+    "laugh": "laughing",
+    "scream": "yelling",
+    "chat": "chat going off",
+    "clips": "viewers making clips",
+    "spike": "loud moments",
+}
+
+
+def stood_out(n: int, where: str, kind: str | None) -> str:
+    if kind:
+        return f"The most {_FOR[kind]} {where}:" if kind in ("laugh", "scream") else f"{upper(_FOR[kind])} {where}:"
+    return f"{upper(count(n))} part{'' if n == 1 else 's'} stood out {where}:"
+
+
+def nothing_stood_out(kind: str | None) -> str:
+    return f"I didn't find any {_FOR[kind]} there." if kind else "Nothing stood out there."
+
+
+def why_there(signals: dict[str, float], usual: dict[str, float], kind: str | None) -> str:
+    """Why a moment stood out, from what was measured there. Two reasons at most, the most unusual ones first:
+    `usual` is what the stream's other moments measure."""
+    much = {s: signals.get(s, 0.0) / (usual.get(s) or 1.0) for s in ("clips", "chat", "laugh", "scream", "cheer",
+                                                                    "gasp", "spike", "loud")}  # fmt: skip
+    over = sorted((s for s in much if much[s] > 1.0), key=lambda s: -much[s])
+    most = [max(much, key=lambda s: much[s])] if max(much.values()) > 0 else []
+    has = [*([kind] if kind else []), *(over or most)]
+    return f"{upper(join([_STOOD_OUT[s] for s in list(dict.fromkeys(has))[:2]]))}." if has else ""
 
 
 # ------------------------------------------------------------------ opening an edit

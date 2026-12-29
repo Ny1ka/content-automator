@@ -145,10 +145,14 @@ def _search_docs(view: IndexView) -> tuple[list[dict[str, Any]], list[list[str]]
     return rows, spoken, docs
 
 
-def find_many(views: list[IndexView], text: str, *, limit: int = 3) -> list[dict[str, Any]]:
+MOSTLY = 0.6  # a strict match holds this share of what was asked, rare words counting for more
+
+
+def find_many(views: list[IndexView], text: str, *, limit: int = 3, strict: bool = False) -> list[dict[str, Any]]:
     """`find` across several VODs at once (New edit on a folder): one vocabulary and one idf over every
     VOD's windows, so a hit in one VOD and a hit in another are scored on the same scale. Each hit says
-    which VOD it's in (`view`, an index into `views`). With one VOD this is exactly `find`."""
+    which VOD it's in (`view`, an index into `views`). With one VOD this is exactly `find`. `strict`: only
+    places that hold most of what was asked, for an answer that must not claim more than what's there."""
     from context.segments import STOP
 
     usable = [vi for vi, v in enumerate(views) if v.has("context/timeline.json")]
@@ -170,6 +174,15 @@ def find_many(views: list[IndexView], text: str, *, limit: int = 3) -> list[dict
                 total += max(min(d[t], 3) * math.log((1 + n) / (1 + df[t])) for t in g)
         return total
 
+    # what each term is worth; one that's never said counts as the rarest word there could be
+    worth = [max((math.log((1 + n) / (1 + df[t])) for t in g), default=math.log(1 + n)) for g in groups]
+
+    def holds(vi: int, i: int) -> bool:
+        near: set[str] = set()
+        for d in per[vi][2][max(0, i - 2) : i + 3]:
+            near |= set(d)
+        return sum(w for g, w in zip(groups, worth, strict=True) if g & near) >= MOSTLY * sum(worth)
+
     ranked: list[tuple[float, int, int]] = []
     for vi in usable:
         scores = [score(d) for d in per[vi][2]]
@@ -185,6 +198,8 @@ def find_many(views: list[IndexView], text: str, *, limit: int = 3) -> list[dict
     for smooth, vi, i in ranked:
         if smooth <= 0 or len(out) >= limit:
             break
+        if strict and not holds(vi, i):
+            continue
         rows, spoken, _ = per[vi]
         view = views[vi]
         t = float(rows[i]["start"])
@@ -200,6 +215,26 @@ def find_many(views: list[IndexView], text: str, *, limit: int = 3) -> list[dict
         seg["view"] = vi
         out.append(seg)
     return out
+
+
+def where_said(view: IndexView, hit: float, text: str) -> int | None:
+    """The word (its place in the transcript) nearest to `hit` that `text` is about. The rarest one in the stream
+    decides: "riot" says more than "internship program" does. None: nobody says any of it around there."""
+    if not view.has("transcript.json"):
+        return None
+    q = [stem(w) for w in _WORD.findall(text.lower())]
+    every = view.words
+    stems = [stem(re.sub(r"[^a-z0-9']", "", w.text.lower())) for w in every]
+
+    def same(a: str, b: str) -> bool:
+        return a == b or len(a) >= 4 and len(b) >= 4 and (a.startswith(b) or b.startswith(a))
+
+    near = [i for i, w in enumerate(every) if hit - 60 <= w.start <= hit + 90]
+    counts = {x: sum(1 for s in stems if same(s, x)) for x in q}
+    for x in sorted((x for x in counts if counts[x]), key=lambda x: counts[x]):
+        if at := [i for i in near if same(stems[i], x)]:
+            return min(at, key=lambda i: abs(every[i].start - hit))
+    return None
 
 
 def list_segments(view: IndexView, source: str, text: str = "") -> list[dict[str, Any]]:

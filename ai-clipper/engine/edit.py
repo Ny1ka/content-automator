@@ -28,6 +28,7 @@ log = logging.getLogger("engine.edit")
 
 MAX_GUIDANCE = 500
 MAX_EDITS = 5
+MAX_PICKED = 12  # clips picked from a list and made in one go
 MAX_FOOTAGE = 50  # videos one edit looks through (a folder): the newest first
 # New edit on several videos reads each with these stages (and what they need) to find the part, then
 # fully indexes only the videos it picks: proxy and vision are about 80% of an index (INDEX_STAGE_WEIGHTS).
@@ -496,11 +497,59 @@ def validate(p: dict[str, Any], known_styles: Sequence[str]) -> dict[str, Any]:
         if len(footage) != 1:
             raise ValueError("a picked part needs exactly one video")
         out["fit"] = bool(p.get("fit"))
+    if p.get("windows") is not None:
+        out["windows"] = _picked(p["windows"], footage)
     target = str(p.get("target") or "auto")
     if target not in ("auto", "resolve", "ffmpeg"):
         raise ValueError("target must be auto, resolve or ffmpeg")
     out["target"] = target
     return out
+
+
+def _picked(raw: Any, footage: list[str]) -> list[dict[str, Any]]:
+    """Clips picked from a list: each one's video, its part and its title."""
+    if not isinstance(raw, list) or not raw or len(raw) > MAX_PICKED:  # pyright: ignore[reportUnknownArgumentType]
+        raise ValueError(f"pick between 1 and {MAX_PICKED} clips")
+    out: list[dict[str, Any]] = []
+    rows: list[Any] = list(raw)  # pyright: ignore[reportUnknownArgumentType]
+    for w in rows:
+        path = str(Path(str(w.get("footage") or "")).expanduser().resolve())
+        a, b = float(w["start"]), float(w["end"])
+        if path not in footage or not 0 <= a < b:
+            raise ValueError("a picked clip needs its video, a start and an end")
+        out.append({"footage": path, "start": a, "end": b, "title": str(w.get("title") or "")[:80]})
+    return out
+
+
+def read_videos(
+    paths: list[str], *, root: Path, light: bool, twitch_vod: Any, report: Callable[[int, str, float], None]
+) -> tuple[list[str], list[dict[str, str]]]:
+    """Read each video, or the part of it that's enough to find moments (`light`). (those that could be read,
+    those that couldn't and why). `report`: (which video, stage, how far)."""
+    from .api import index_params, run_index
+    from .worker import Cancelled
+
+    readable: list[str] = []
+    unreadable: list[dict[str, str]] = []
+    for k, f in enumerate(paths):
+        try:
+            run_index(
+                index_params(f, twitch_vod=twitch_vod, root=root),
+                lambda s, fr, _eta=None, k=k: report(k, s, fr),
+                root=root / "index",
+                only=LIGHT_STAGES if light else None,
+            )
+            readable.append(f)
+        except (InvalidTransition, Cancelled):  # the job itself is gone, not the file
+            raise
+        except Exception as err:  # one bad file in a folder doesn't stop the rest
+            if len(paths) == 1:
+                raise
+            log.warning("footage unreadable", extra={"path": f, "error": str(err)})
+            unreadable.append({"path": f, "why": str(err)[:200]})
+    if not readable:
+        raise ValueError("couldn't read any of those videos")
+    return readable, unreadable
 
 
 def run_edit(
@@ -520,6 +569,7 @@ def run_edit(
     from .build import build, plan_target
     from .media_api import make_finder
     from .settings import ai_config
+    from .worker import Cancelled
 
     p = ctx.job.params
 
@@ -566,34 +616,22 @@ def run_edit(
     pack = store.pack(slug)
     aspect = str(pack.format.aspect)
     u = understand(str(p.get("guidance") or ""), style_aspect=None if plain else aspect)
-    eta.edits = u.count
+    picked: list[dict[str, Any]] = list(p.get("windows") or [])
+    eta.edits = len(picked) or u.count
 
     # 2. the footage: one video is indexed fully; several get a light read first (enough to find the part)
     raw_footage: Any = p["footage"]
     paths: list[str] = list(raw_footage) if isinstance(raw_footage, list) else [str(raw_footage)]  # pyright: ignore[reportUnknownArgumentType]
-    unreadable: list[dict[str, str]] = []
     light = len(paths) > 1
     a_idx, b_idx = span_learn, span_learn + 0.45
-    readable: list[str] = []
-    for k, f in enumerate(paths):
-        lo = a_idx + (b_idx - a_idx) * k / len(paths)
-        hi = a_idx + (b_idx - a_idx) * (k + 1) / len(paths)
-        report = stage("index", lo, hi)
-        try:
-            run_index(
-                index_params(f, twitch_vod=p.get("twitch_vod"), root=engine.root),
-                lambda s, fr, _eta=None, report=report, k=k: report(f"{k + 1}/{len(paths)}:{s}", fr),
-                root=engine.root / "index",
-                only=LIGHT_STAGES if light else None,
-            )
-            readable.append(f)
-        except Exception as err:  # one bad file in a folder doesn't stop the edit
-            if not light or isinstance(err, InvalidTransition):  # the job itself is gone, not the file
-                raise
-            log.warning("footage unreadable", extra={"path": f, "error": str(err)})
-            unreadable.append({"path": f, "why": str(err)[:200]})
-    if not readable:
-        raise ValueError("couldn't read any of those videos")
+
+    def reading(k: int, s: str, fr: float) -> None:
+        step = (b_idx - a_idx) / len(paths)
+        stage("index", a_idx + step * k, a_idx + step * (k + 1))(f"{k + 1}/{len(paths)}:{s}", fr)
+
+    readable, unreadable = read_videos(
+        paths, root=engine.root, light=light, twitch_vod=p.get("twitch_vod"), report=reading
+    )
     views = [engine.view(f) for f in readable]
 
     # 3. the part
@@ -605,6 +643,14 @@ def run_edit(
         if p.get("fit") and u.length_s:  # "make it 30 seconds": the same moment, in another length
             a, b = _clamp(a, b, u.length_s, float(views[0].duration), short=False)
         moments, others = [Moment(a, b, "the part you picked")], []
+    elif picked:
+        at = {f: vi for vi, f in enumerate(readable)}
+        there = [(at[w["footage"]], w) for w in picked if w["footage"] in at]
+        moments = [
+            Moment(float(w["start"]), min(float(w["end"]), float(views[vi].duration)), str(w["title"]), source=vi)
+            for vi, w in there
+        ]
+        others: list[Moment] = []
     else:
         moments, others = find_moments(views, u, fmt)
     if not moments:
@@ -616,7 +662,8 @@ def run_edit(
     deliverables: list[dict[str, Any]] = []
     a0 = span_learn + 0.5
     ready: set[int] = set() if light else set(range(len(views)))
-    for k, m in enumerate(moments):
+
+    def make(k: int, m: Moment) -> None:
         lo = a0 + (0.99 - a0) * k / len(moments)
         hi = a0 + (0.99 - a0) * (k + 1) / len(moments)
         report = stage("build", lo, hi)
@@ -635,7 +682,7 @@ def run_edit(
         results = build(
             view,
             presets=[slug],
-            label=None if m.candidate else {"title": title_for(view, m)},
+            label=None if m.candidate else {"title": m.label if picked and m.label else title_for(view, m)},
             window=None if m.candidate else (m.start, m.end),
             candidate=m.candidate,
             styles_dir=settings.folder("styles"),
@@ -665,6 +712,18 @@ def run_edit(
             d["moment"] = m.to_json()
             d["footage"] = readable[m.source]
             deliverables.append(d)
+
+    failed: list[dict[str, str]] = []
+    for k, m in enumerate(moments):
+        try:
+            make(k, m)
+        except (InvalidTransition, Cancelled):
+            raise
+        except Exception as err:  # one of several picked clips doesn't take the others with it
+            if len(picked) < 2 or (k == len(moments) - 1 and not deliverables):
+                raise
+            log.warning("picked clip failed", extra={"error": str(err)})
+            failed.append({"title": m.label, "why": str(err)[:200]})
     return {
         "took_s": round(time.monotonic() - began - held(), 1),
         "style": None if plain else slug,
@@ -675,6 +734,7 @@ def run_edit(
         "target": "resolve" if resolve else "ffmpeg",
         "searched": len(readable),
         "unreadable": unreadable,
+        "failed": failed,
     }
 
 

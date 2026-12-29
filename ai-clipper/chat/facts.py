@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from edit_ir import EditIR, VersionStore
+from index.view import IndexView
 
 from .answer import clock
 from .refer import EVENING, Recording, recording, stream_day
@@ -56,6 +57,7 @@ class Facts:
         self._thumbnail = thumbnail or _thumbnail
         self._probe = probe or _probe
         self._lock = threading.Lock()
+        self._clips: dict[str, tuple[int, dict[str, dict[str, Any]]]] = {}
         self._seen: dict[tuple[str, int, float], tuple[str, float | None]] = {}
 
     # ------------------------------------------------------------- recordings
@@ -109,7 +111,46 @@ class Facts:
         stages: dict[str, Any] = (manifest or {}).get("stages") or {}
         return all(s in stages for s in need)
 
+    def day(self, path: str) -> str:
+        """ "Dec 18": which stream a time is in, when there are several."""
+        try:
+            d = stream_day(self.video(path).when.start)
+        except OSError:  # moved or deleted since
+            return ""
+        return f"{d:%b} {d.day}"
+
+    def stream(self, v: Video) -> IndexView:
+        return IndexView(self.root / "index" / v.vod_hash)
+
+    def clip(self, vod_hash: str, clip_id: str) -> dict[str, Any] | None:
+        """What's known about a moment that was found: its title, why it stood out and its picture."""
+        f = self.root / "index" / vod_hash / "clips" / "detect.json"
+        try:
+            at = f.stat().st_mtime_ns
+            with self._lock:
+                known = self._clips.get(vod_hash)
+            if known is None or known[0] != at:
+                rows: list[dict[str, Any]] = json.loads(f.read_text())["clips"]
+                known = (at, {str(c["id"]): c for c in rows})
+                with self._lock:
+                    self._clips[vod_hash] = known
+        except (OSError, ValueError, KeyError):
+            return None
+        return known[1].get(clip_id)
+
     # ------------------------------------------------------------- edits
+
+    def source_of(self, cur: dict[str, Any], at: float) -> tuple[str, float] | None:
+        """Where a time in an edit comes from: (the video, the time in it)."""
+        ir = self.load(str(cur["job"]), str(cur["deliverable"]), int(cur["version"]))
+        if ir is None:
+            return None
+        frame = at * float(ir.timeline.fps)
+        for i in ir.items:
+            if i.kind == "clip" and i.track == "V1" and i.record.start <= frame < i.record.end:
+                src = ir.sources[i.source_id]
+                return src.path, i.source_in / float(src.fps) + (frame - i.record.start) / float(ir.timeline.fps)
+        return None
 
     def load(self, job: str, deliverable: str, version: int) -> EditIR | None:
         try:

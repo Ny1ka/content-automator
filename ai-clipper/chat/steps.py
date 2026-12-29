@@ -20,7 +20,6 @@ _DONE = {
     "index": "Read",
     "chat.clips": "Looked through",
     "learn": "Learned",
-    "build": "Built",
     "edit.resolve": "Opened",
     "edit.render": "Made",
     "export.timeline": "Saved",
@@ -37,6 +36,8 @@ def labels(kind: str, say: Say) -> list[tuple[str, str]]:
             ("edit:build", f"Editing in your {style} style" if style else "Editing it the way you asked"),
             ("edit:build:check", "Checking it matches the style" if style else "Checking the cuts and sound"),
         ]
+        if n := int(say.get("clips") or 0):  # picked from the list
+            out[2] = ("edit:build", f"Building your {f'{n} shorts' if n > 1 else 'short'}")
         if say.get("window"):  # the part is already picked
             out.pop(1)
         if say.get("learn"):
@@ -49,9 +50,6 @@ def labels(kind: str, say: Say) -> list[tuple[str, str]]:
             ("clips:read", f"Reading {say.get('source') or 'your streams'}"),
             ("clips:find", "Looking for the moments that stand out"),
         ]
-    if kind == "build":
-        n = int(say.get("n") or 1)
-        return [("build", f"Building {n} short{'' if n == 1 else 's'}" if n > 1 else "Building your short")]
     if kind == "learn":
         return [("learn", f"Learning the style of {say.get('learn') or 'those videos'}")]
     if kind == "polish.apply":

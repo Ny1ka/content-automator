@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -14,15 +16,18 @@ from engine.settings import NO_STYLE
 from . import answer
 from .answer import Style
 from .facts import Video, source_label
-from .refer import choose, for_edit, moment, named_style, stream_day, when, yes_no
+from .refer import choose, for_edit, moment, named_style, when, yes_no
 from .route import Route
 from .store import Message, Part, Thread
 
 if TYPE_CHECKING:
     from .service import ChatService, Turn
 
+SAME_STREAM_S = 300.0  # a recording that shares this much time with a stream on Twitch is that stream
 NEWEST = 3  # with nothing named, look through this many of the newest recordings
 SAVED_LISTED = 5
+
+log = logging.getLogger("chat.edits")
 
 
 # ------------------------------------------------------------------ which footage
@@ -86,6 +91,8 @@ def pick_footage(svc: ChatService, turn: Turn) -> Footage | None:
             return got
         svc.say(turn.thread.id, "I couldn't find a video in what you added. Add a video file, or a folder with some.")
         return None
+    if turn.twitch:
+        return _from_twitch(svc, turn, turn.twitch)
     if use := turn.args.get("use"):
         videos = _videos(svc, [str(use)])
         if videos:
@@ -117,6 +124,33 @@ def pick_footage(svc: ChatService, turn: Turn) -> Footage | None:
     return usual
 
 
+def _from_twitch(svc: ChatService, turn: Turn, link: str) -> Footage | None:
+    """A link to a stream on Twitch, with nothing added: this Mac's own recording of it, by when it was. Nothing
+    is downloaded."""
+    recorded = svc.facts.recordings(200)
+    try:
+        page = svc.call("twitch.stream", {"vod": link})
+    except (ValueError, RuntimeError, OSError) as err:
+        log.info("couldn't look up a stream on Twitch", extra={"error": type(err).__name__})
+        if len(recorded) == 1:
+            return Footage(recorded, source_label(recorded, now=svc.now()), "film")
+        svc.say(turn.thread.id, answer.TWITCH_UNKNOWN)
+        return None
+    start = datetime.fromtimestamp(float(page["start"]))
+    end = start + timedelta(seconds=float(page["duration_s"]))
+    best, most = None, 0.0
+    for v in recorded:
+        length = svc.facts.video(v.path, measure=True).duration_s or 0.0
+        stop = max(v.when.end, v.when.start + timedelta(seconds=length))
+        both = (min(end, stop) - max(start, v.when.start)).total_seconds()
+        if both > most:
+            best, most = v, both
+    if best is None or most < SAME_STREAM_S:
+        svc.say(turn.thread.id, answer.no_recording_of(f"{start:%b} {start.day}", _home(svc.facts.folder("vods"))))
+        return None
+    return Footage([best], f"your {start:%b} {start.day} stream", "film")
+
+
 def _home(p: Path) -> str:
     return str(p).replace(str(Path.home()), "~", 1)
 
@@ -146,8 +180,13 @@ def pick_style(svc: ChatService, turn: Turn) -> tuple[Style | None, bool]:
     if turn.refs:
         name = style_name(turn.refs, [s.name for s in known.values()])
         return Style("", name, learning=True), True
-    slug = turn.thread.style or str(svc.call("settings.get", {})["default_preset"])
-    return (None if slug == NO_STYLE else known.get(slug)), False
+    return chat_style(svc, turn.thread, known), False
+
+
+def chat_style(svc: ChatService, t: Thread, known: dict[str, Style] | None = None) -> Style | None:
+    """The style in the strip, or the usual one."""
+    slug = t.style or str(svc.call("settings.get", {})["default_preset"])
+    return None if slug == NO_STYLE else (known or saved_styles(svc)).get(slug)
 
 
 def style_name(refs: Sequence[str], taken: Sequence[str]) -> str:
@@ -245,7 +284,7 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
     svc.start(turn.thread.id, " ".join(x for x in says if x), "edit.start", params, words)
 
 
-_FORMAT_WORD = {"short": "short", "square": "square short", "long": "long-form video"}
+SHAPE_WORDS = {"short": "short", "square": "square short", "long": "long-form video"}
 
 
 def merge(before: str, now: str) -> str:
@@ -254,7 +293,7 @@ def merge(before: str, now: str) -> str:
     fmt = new.format or old.format or "short"
     count = new.count if new.count > 1 else old.count
     length = new.length_s or old.length_s
-    says = [f"{count} {_FORMAT_WORD[fmt]}s" if count > 1 else f"a {_FORMAT_WORD[fmt]}"]
+    says = [f"{count} {SHAPE_WORDS[fmt]}s" if count > 1 else f"a {SHAPE_WORDS[fmt]}"]
     if length:
         says.append(f"{length:g} seconds")
     src = new if new.which else old
@@ -304,21 +343,26 @@ def _with_day(svc: ChatService, alt: dict[str, Any], used: str | None) -> dict[s
     path = alt.get("footage")
     if not path or path == used:
         return alt
-    try:
-        day = stream_day(svc.facts.video(str(path)).when.start)
-    except OSError:  # moved or deleted since
-        return alt
-    return {**alt, "day": f"{day:%b} {day.day}"}
+    day = svc.facts.day(str(path))
+    return {**alt, "day": day} if day else alt
 
 
 def end_edit(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str, Any]) -> None:
     del m
     result: dict[str, Any] = job.get("result") or {}
+    from_clips = bool(part["say"].get("clips"))
+    if from_clips:
+        from . import clips
+
+        clips.made(svc, part, result)
     parts, current = finished_parts(result)
     found: list[dict[str, Any]] = result.get("alternatives") or []
     others = [_with_day(svc, a, (current or {}).get("footage")) for a in found[:SAVED_LISTED]]
     svc.store.update_thread(t.id, current=current, **({"style": result["style"]} if part["params"].get("refs") else {}))
-    svc.state(t.id, listed=others, offered=None, ask=None, clips=None)
+    # the cards stay, so "build the third one too" still works; several edits can be asked for by number
+    keep = t.state.get("clips") if from_clips else None
+    every = [{k: v for k, v in x.items() if k != "type"} for x in parts]
+    svc.state(t.id, listed=others, offered=None, ask=None, clips=keep, made=every if len(every) > 1 else None)
     if current and current.get("title"):
         svc.store.set_title(t.id, str(current["title"]), by_user=False)
     tail: list[Part] = []
@@ -361,8 +405,10 @@ READY = "Ask me what happened, or tell me what to make from it."
 
 
 def end_index(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str, Any]) -> None:
-    del m, job
-    if not t.state.get("waiting"):
+    from . import stream
+
+    del job
+    if not stream.after_reading(svc, t, m, part) and not t.state.get("waiting"):
         svc.say(t.id, f"I've read {part['say'].get('source') or 'it'}. {READY}")
 
 
