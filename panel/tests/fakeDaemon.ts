@@ -16,6 +16,8 @@ export interface FakeState {
   engine: EngineStatus;
   candidates: Candidate[];
   twitch: TwitchStatus;
+  /** Twitch is still waiting for the user to enter the code */
+  twitchWaits?: boolean;
   detect: DetectResult | null;
   presets: PresetDetail[];
   polish: FakePolish;
@@ -706,6 +708,7 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
       return { user_code: 'WDJB-MJHT', verification_uri: 'https://www.twitch.tv/activate', expires_in: 1800 };
     case 'twitch.connectPoll':
       if (!st.twitch.pending) return { state: st.twitch.connected ? 'connected' : 'idle' };
+      if (st.twitchWaits) return { state: 'pending' };
       st.twitch = { ...st.twitch, pending: false, connected: true, login: 'nyika' };
       return { state: 'connected', login: 'nyika' };
     case 'twitch.openActivate':

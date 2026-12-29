@@ -216,6 +216,7 @@ describe('twitch', () => {
 
   it('connects with a device code and disconnects', async () => {
     const st = fakeState();
+    st.twitchWaits = true;
     mountTwitch(st);
     const connect = await screen.findByRole('button', { name: 'Connect Twitch' });
     expect(screen.queryByLabelText('Client ID')).not.toBeInTheDocument(); // asked for only once you connect
@@ -227,6 +228,7 @@ describe('twitch', () => {
     expect(screen.getByText('WDJB-MJHT')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Open twitch.tv/activate' }));
     expect(st.calls.some((c) => c.method === 'twitch.openActivate')).toBe(true);
+    st.twitchWaits = false; // approved
     expect(await screen.findByText('Connected as nyika')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     expect(await screen.findByText('Not connected')).toBeInTheDocument();
