@@ -354,7 +354,8 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
         from .media_api import make_finder
 
         p = ctx.job.params
-        resolve, render_with = plan_target(str(p.get("target", "auto")), running())
+        target = str(p.get("target", "auto"))
+        resolve, render_with = plan_target(target, running())
         ctx.progress("build:plan", 0.02)
         window = p.get("window")
         presets = list(p.get("presets") or [])
@@ -382,6 +383,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
             resolve=resolve,
             resolve_project=p.get("resolve_project"),
             render_with=render_with,
+            launch=target == "resolve",
             progress=lambda stage, f: ctx.progress(f"build:{stage}", min(0.99, 0.02 + 0.97 * f)),
             check=bool(p.get("check", True)),
             media=lambda: make_finder(settings, engine.root),
@@ -397,6 +399,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
                     "ir": str(r.ir_path),
                     "timeline": rs.get("timeline"),
                     "headless": bool(r.summary.get("headless")),
+                    "resolve_closed": bool(r.summary.get("resolve_closed")),
                     "duration_s": r.summary.get("duration_s"),
                     "title": meta.get("title"),
                     "style": style_summary(r.summary.get("check")),
@@ -663,6 +666,13 @@ def register(
 
     engine.register("edit.resolve", edit_resolve_job)
 
+    def edit_render_job(ctx: JobContext) -> dict[str, Any]:
+        from .edit import render_version
+
+        return render_version(ctx, svc=polish_svc[0], renders=settings.folder("renders"))
+
+    engine.register("edit.render", edit_render_job)
+
     def submit_detect(p: dict[str, Any]) -> dict[str, Any]:
         from index.vod import vod_hash
 
@@ -745,6 +755,19 @@ def register(
             params["version"] = int(p["version"])
         key = f"edit.resolve:{job}:{deliv}:{params.get('version', 'current')}"
         return _job(engine.queue.submit("edit.resolve", params, dedupe_key=key))
+
+    def submit_edit_render(p: dict[str, Any]) -> dict[str, Any]:
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+
+        job, deliv = str(p.get("job") or ""), str(p.get("deliverable") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", job) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", deliv):
+            raise ValueError("job and deliverable are ids")
+        store = polish_svc[0].store
+        version = int(p.get("version") or store.current(job, deliv) or 0)
+        if version not in store.versions(job, deliv):
+            raise ValueError("there's no edit with that id")
+        params = {"job": job, "deliverable": deliv, "version": version}
+        return _job(engine.queue.submit("edit.render", params, dedupe_key=f"edit.render:{job}:{deliv}:{version}"))
 
     def submit_edit(p: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
@@ -831,6 +854,7 @@ def register(
         "edit.understand": edit_understand,
         "edit.start": submit_edit,
         "edit.resolve": submit_edit_resolve,
+        "edit.render": submit_edit_render,
         "edit.footage": lambda p: edit_footage(str(p.get("path") or ""), engine.root / "index"),
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,

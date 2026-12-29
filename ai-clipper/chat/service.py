@@ -175,6 +175,10 @@ class ChatService:
         self._run(do)
         return {"ok": True}
 
+    def chat_of(self, job_id: str) -> str | None:
+        """The chat that's waiting for this job, for its notification."""
+        return next((m.thread_id for m in self.store.messages_for_job(job_id)), None)
+
     def stop(self, p: dict[str, Any]) -> dict[str, Any]:
         """Stop everything this chat is doing or waiting to do."""
         thread_id = str(p["thread"])

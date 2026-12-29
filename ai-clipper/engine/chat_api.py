@@ -37,6 +37,7 @@ def register_chat(
     )
     daemon.listeners.append(svc.hear)
     daemon.on_start.append(svc.resume)
+    daemon.chat_of = svc.chat_of
     for name in ("list", "get", "send", "act", "stop", "rename", "delete", "versions", "use_version"):
         daemon.add_method(f"chat.{name}", getattr(svc, name))
     return svc

@@ -260,6 +260,8 @@ def failed(error: str | None) -> str:
 
 
 _PLAIN = [
+    (r"open (?:DaVinci )?Resolve first", "Resolve is closed. Open it, then try again."),
+    (r"open a project in", "There's no project open in Resolve. Open one, then try again."),
     (r"PlanOutOfDate", "This edit changed while that was waiting, so I left it as it is. Ask for it again."),
     (r"couldn't find a moment to edit in (that|those) videos?", "I didn't find a moment that fits."),
     (r"couldn't read any of those videos", "None of those videos could be read."),
@@ -289,6 +291,27 @@ def time_left(eta_s: float | None) -> str:
     if m >= 90:
         return f"{round(m / 30) / 2:g} hours left"
     return f"{m} min left"
+
+
+# ------------------------------------------------------------------ opening an edit
+
+RESOLVE_CLOSED = "Resolve is closed. Open it and ask me again, or I can save a timeline file you can import."
+NO_VIDEO_YET = "This version doesn't have a video yet, so I'm making one."
+IN_FINDER = "It's selected in Finder."
+OPENING = "Putting it on a timeline."
+SAVING_TIMELINE = "I'll save a timeline file, with its clips next to it."
+GONE = "I can't find that edit's files anymore. They may have been moved or deleted."
+
+
+def opened(timeline: str) -> str:
+    return f"It's open in Resolve, as {timeline}."
+
+
+def timeline_saved(manual: int) -> str:
+    text = "I saved a timeline file. In Resolve, choose File, Import, Timeline to open it."
+    if manual:
+        text += " Volume, fades and some effects don't travel in that kind of file, so check those."
+    return text
 
 
 def took(seconds: float, verb: str = "Edited") -> str:

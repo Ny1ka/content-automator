@@ -16,6 +16,15 @@ OVER = ("done", "failed", "cancelled")
 STEADY_S = 12.0
 
 Say = dict[str, Any]
+_DONE = {
+    "index": "Read",
+    "chat.clips": "Looked through",
+    "learn": "Learned",
+    "build": "Built",
+    "edit.resolve": "Opened",
+    "edit.render": "Made",
+    "export.timeline": "Saved",
+}
 
 
 def labels(kind: str, say: Say) -> list[tuple[str, str]]:
@@ -73,9 +82,7 @@ def view(job: dict[str, Any], say: Say, *, paused: bool = False, running_s: floa
     if state == "cancelled" or (job.get("cancel_requested") and state not in OVER):
         return {"steps": [], "eta": "", "paused": False, "summary": answer.STOPPED, "over": True}
     if state == "done":
-        verb = {"index": "Read", "chat.clips": "Looked through", "learn": "Learned", "build": "Built"}.get(
-            kind, "Edited"
-        )
+        verb = _DONE.get(kind, "Edited")
         made: dict[str, Any] = job.get("result") or {}
         whole = float(job.get("updated_at") or 0) - float(job.get("created_at") or 0)
         took = float(made.get("took_s") or whole)  # the work itself, without waiting its turn or being paused

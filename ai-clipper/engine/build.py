@@ -17,6 +17,8 @@ from styles.check import adjust, check_output, check_plan, failing, learning_for
 from styles.pack import StylePack, load_pack
 
 from .find import Candidate, find_candidates
+from .jobs import InvalidTransition
+from .worker import Cancelled
 
 log = logging.getLogger("engine.build")
 
@@ -101,8 +103,10 @@ def build(
     progress: Callable[[str, float], None] | None = None,
     check: bool = True,
     media: Callable[[], Any] | None = None,
+    launch: bool = True,
 ) -> list[BuildResult]:
-    """`media` makes the pass-6 media finder (`engine.media_api.make_finder`), only for presets that use
+    """`launch`: start Resolve in the background if it's closed. Without it, a build whose Resolve has closed
+    becomes a video. `media` makes the pass-6 media finder (`engine.media_api.make_finder`), only for presets that use
     inserts. With `use_ai`, the on-device model also chooses insert lines (INSERT_PLAN)."""
     from compile.ffmpeg import compile_ffmpeg
     from passes.build import build_short
@@ -167,15 +171,24 @@ def build(
         work = renders_root / job / ".work" / f"{name}_v{version}"
         if resolve:
             report("resolve", base + 0.1 * span)
-            rb, launched = _to_resolve(
-                ir, resolve_project, work, path.with_name(f"v{version}.map.json"),
-                out if (render and render_with == "resolve") else None,
-                lambda stage, f, base=base, span=span: report(stage, base + (0.1 + 0.85 * f) * span),
-            )  # fmt: skip
-            summary["resolve"] = rb.to_json()
-            summary["headless"] = launched
-            video = rb.render
-        if render and not (resolve and render_with == "resolve"):
+            try:
+                rb, launched = _to_resolve(
+                    ir, resolve_project, work, path.with_name(f"v{version}.map.json"),
+                    out if (render and render_with == "resolve") else None,
+                    lambda stage, f, base=base, span=span: report(stage, base + (0.1 + 0.85 * f) * span),
+                    launch=launch,
+                )  # fmt: skip
+                summary["resolve"] = rb.to_json()
+                summary["headless"] = launched
+                video = rb.render
+            except (Cancelled, InvalidTransition):
+                raise
+            except Exception as err:
+                if not resolve_gone(err):
+                    raise
+                log.warning("resolve closed during a build", extra={"deliverable": name, "error": str(err)})
+                summary["resolve_closed"] = True
+        if render and (summary.get("resolve_closed") or not (resolve and render_with == "resolve")):
             report("render", base + 0.5 * span)
             rr = compile_ffmpeg(ir, out, work_dir=work)
             video = rr.out
@@ -282,6 +295,8 @@ def _to_resolve(
     map_path: Path,
     render_to: Path | None,
     progress: Callable[[str, float], None] | None = None,
+    *,
+    launch: bool = True,
 ) -> tuple[Any, bool]:
     """Build the IR as a Resolve timeline, launching `Resolve -nogui` if Resolve is closed.
 
@@ -292,7 +307,7 @@ def _to_resolve(
     from compile.resolve import compile_resolve
     from resolve_api import ResolveApp, connect
 
-    conn = connect(launch_headless=True)
+    conn = connect(launch_headless=launch)
     launched = conn.launched is not None
     try:
         app = ResolveApp(conn.raw)
@@ -305,6 +320,14 @@ def _to_resolve(
         return res, launched
     finally:
         conn.close()  # quits Resolve only if we launched it
+
+
+def resolve_gone(err: Exception) -> bool:
+    """Whether a build failed because Resolve isn't there anymore, and not because of the edit."""
+    from resolve_api import ResolveUnavailable
+    from resolve_api.connect import running
+
+    return isinstance(err, ResolveUnavailable) or not running()
 
 
 def plan_target(target: str, resolve_running: bool) -> tuple[bool, str]:

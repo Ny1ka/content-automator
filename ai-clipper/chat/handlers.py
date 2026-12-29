@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from . import changes, edits
+from . import changes, edits, opening
 from .store import Message, Thread
 
 if TYPE_CHECKING:
@@ -33,9 +33,17 @@ HANDLERS: dict[str, Handler] = {
     "discard": changes.do_discard,
     "notes": changes.do_notes,
     "ask_edit": changes.do_ask_edit,
-    **dict.fromkeys(("clips", "build", "ask_stream", "style", "open"), not_yet),
+    "open": opening.do_open,
+    **dict.fromkeys(("clips", "build", "ask_stream", "style"), not_yet),
 }
-ENDERS: dict[str, Ender] = {"edit": edits.end_edit, "index": edits.end_index, "polish.apply": changes.end_change}
+ENDERS: dict[str, Ender] = {
+    "edit": edits.end_edit,
+    "index": edits.end_index,
+    "polish.apply": changes.end_change,
+    "edit.resolve": opening.end_resolve,
+    "edit.render": opening.end_render,
+    "export.timeline": opening.end_export,
+}
 CLOSERS: dict[str, Closer] = {"polish.apply": changes.over_change}
 ACTIONS: dict[str, Action] = {
     "retry": edits.retry,
@@ -43,4 +51,7 @@ ACTIONS: dict[str, Action] = {
     "apply": changes.apply_plan,
     "discard": changes.discard_plan,
     "undo": changes.undo_plan,
+    "render": opening.render,
+    "save_timeline": opening.save_timeline,
+    "reveal": opening.reveal,
 }

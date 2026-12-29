@@ -611,7 +611,8 @@ def run_edit(
         raise ValueError("couldn't find a moment to edit in " + ("those videos" if light else "that video"))
 
     # 4–6. finish indexing the videos picked, then build, style changes, render and check
-    resolve, render_with = plan_target(str(p.get("target", "auto")), resolve_running())
+    target = str(p.get("target", "auto"))
+    resolve, render_with = plan_target(target, resolve_running())
     deliverables: list[dict[str, Any]] = []
     a0 = span_learn + 0.5
     ready: set[int] = set() if light else set(range(len(views)))
@@ -646,6 +647,7 @@ def run_edit(
             render=not restyle,
             resolve=resolve and not restyle,
             render_with=render_with,
+            launch=target == "resolve",
             router=router,
             progress=lambda s, f, report=report, base=base, scale=(1 - base) * (0.6 if restyle else 1.0): report(
                 s, base + f * scale
@@ -711,6 +713,20 @@ def open_in_resolve(ctx: Any, *, svc: Any, renders: Path, app: Any = None) -> di
     return {"job": job, "deliverable": deliv, "version": version, "timeline": ir.timeline.name}
 
 
+def render_version(ctx: Any, *, svc: Any, renders: Path) -> dict[str, Any]:
+    """The `edit.render` job: a video of a version that has none (a change made in Resolve only has a timeline)."""
+    from compile.ffmpeg import compile_ffmpeg
+
+    job, deliv, version = (ctx.job.params[k] for k in ("job", "deliverable", "version"))
+    ir = svc.store.load(job, deliv, int(version))
+    video = renders / ir.job / f"{ir.timeline.name}.mp4"
+    if not video.is_file():
+        ctx.progress("render", 0.1)
+        compile_ffmpeg(ir, video, work_dir=renders / job / ".work" / f"{deliv}_render" / ir.timeline.name)
+    ctx.progress("render", 1.0)
+    return {"job": job, "deliverable": deliv, "version": int(version), "video": str(video)}
+
+
 def title_for(view: Any, m: Moment) -> str:
     """A title when the on-device labeller didn't run (a window, not a candidate): the moment's first full
     sentence, short. The panel lets you rename it."""
@@ -736,6 +752,7 @@ def _deliverable(r: Any) -> dict[str, Any]:
         "ir": str(r.ir_path),
         "timeline": rs.get("timeline"),
         "duration_s": r.summary.get("duration_s"),
+        "resolve_closed": bool(r.summary.get("resolve_closed")),
         "title": meta.get("title"),
         "window": [round(r.window[0], 2), round(r.window[1], 2)],
         "style": style_summary(r.summary.get("check")),

@@ -203,7 +203,7 @@ _HELP = re.compile(
 _PLACE = r"(?:resolve|davinci|da ?vinci|finder|folder|timeline|project|disk|desktop)"
 _OPEN = re.compile(
     rf"\b(?:open|show|pop|send|bring|pull|load|import|export|get|put|see|view|find|save|take|over)\b.*\b{_PLACE}\b|^(?:open|reveal|show|play)(?: (?:it|this|that|me|the (?:video|file|short|edit)))*[.!]*$|"
-    r"\bwhere(?:'?s|'?d| is| did| are)\b.*\b(?:file|mp4|mov|video|render|export|saved?|land)\b|\b(?:show|take|give|get) (?:me )?(?:to )?(?:the )?(?:file|mp4)\b|\btimeline file\b|"
+    r"\bwhere(?:'?s|'?d| is| did| are)\b.*\b(?:file|mp4|mov|video|render|export|saved?|land)\b|\b(?:xml|otio|aaf)\b|\b(?:in|into|for|to) (?:premiere|final cut|avid)\b|\b(?:show|take|give|get) (?:me )?(?:to )?(?:the )?(?:file|mp4)\b|\btimeline file\b|"
     r"\b(?:bring|pull) (?:it|this|the \w+) up\b|^(?:(?:let me|i want to|can i|i wanna) )?(?:play|watch) (?:it|this|the (?:video|short|edit))\b|^(?:\w+ ){0,2}(?:finder|davinci|resolve)(?: \w+)?[.?!]*$|\bfolder where\b"
 )
 _STATUS = re.compile(

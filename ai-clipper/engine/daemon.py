@@ -82,6 +82,8 @@ class Daemon:
         self.port = port
         self.token = secrets.token_urlsafe(32)
         self.clients: set[ServerConnection] = set()
+        self.notifying: set[ServerConnection] = set()  # the ones that show notifications themselves (the Mac app)
+        self.chat_of: Callable[[str], str | None] = lambda _job: None  # the chat a job was started from
         self.stop_event = threading.Event()
         self.listeners: list[Callable[[dict[str, Any]], None]] = []  # called with every job event
         self.on_start: list[Callable[[], None]] = []
@@ -155,13 +157,31 @@ class Daemon:
         self.clients.add(ws)
         try:
             async for raw in ws:
-                reply = await asyncio.to_thread(self.dispatch, raw if isinstance(raw, str) else raw.decode())
+                text = raw if isinstance(raw, str) else raw.decode()
+                if (reply := self._takes_notifications(ws, text)) is None:
+                    reply = await asyncio.to_thread(self.dispatch, text)
                 if reply is not None:
                     await ws.send(reply)
         except ConnectionClosed:
             pass
         finally:
             self.clients.discard(ws)
+            self.notifying.discard(ws)
+
+    def _takes_notifications(self, ws: ServerConnection, raw: str) -> str | None:
+        """`notify.here {on}`: this connection shows notifications, and a click on one opens its chat. While it's
+        there the plain ones, which can't open anything, aren't sent."""
+        if '"notify.here"' not in raw:
+            return None
+        try:
+            req = json.loads(raw)
+            if req["method"] != "notify.here":
+                return None
+            on = req.get("params", {}).get("on") is not False
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return None
+        (self.notifying.add if on else self.notifying.discard)(ws)
+        return json.dumps({"jsonrpc": "2.0", "id": req.get("id"), "result": {"ok": True}})
 
     def dispatch(self, raw: str) -> str | None:
         req_id: Any = None
@@ -203,18 +223,26 @@ class Daemon:
             events = await asyncio.to_thread(self.engine.queue.events, after=seq)
             for ev in events:
                 seq = max(seq, int(ev["seq"]))
-                if self.notifier is not None and ev["type"] in ("done", "failed"):
-                    await asyncio.to_thread(self._notify, str(ev["job_id"]))
+                if ev["type"] in ("done", "failed"):
+                    await self._notify(str(ev["job_id"]))
                 msg = json.dumps({"jsonrpc": "2.0", "method": "job.event", "params": ev}, default=str)
                 await self._send_all(msg)
                 for listener in self.listeners:
                     await asyncio.to_thread(_guarded, listener, ev)
 
-    def _notify(self, job_id: str) -> None:
+    async def _notify(self, job_id: str) -> None:
         try:
-            msg = message(_job(self.engine.queue.get(job_id)))
-            if msg is not None and self.notifier is not None:
-                self.notifier(*msg)
+            msg = message(_job(await asyncio.to_thread(self.engine.queue.get, job_id)))
+            if msg is None:
+                return
+            for ws in list(self.notifying):  # one is enough: two would show it twice
+                thread = await asyncio.to_thread(self.chat_of, job_id)
+                params = {"title": msg[0], "body": msg[1], "thread": thread}
+                with contextlib.suppress(ConnectionClosed):
+                    await ws.send(json.dumps({"jsonrpc": "2.0", "method": "notify", "params": params}))
+                    return
+            if self.notifier is not None:
+                await asyncio.to_thread(self.notifier, *msg)
         except Exception:  # noqa: BLE001 - a notification must never break event delivery
             log.exception("notify failed")
 
