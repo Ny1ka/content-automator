@@ -33,11 +33,13 @@ class Context:
     edit_open: bool = False
     has_range: bool = False
     plan_open: bool = False
+    fill_open: bool = False  # the editor just asked something with no choices, like what a picture should show
     clips: int = 0  # clip cards on show
     listed: int = 0  # moments in the last answer, in order
     options: Sequence[str] = ()  # the editor just asked, and these were the choices
     offered: bool = False  # the last answer ended with an offer ("Want a short of one of them?")
     working: bool = False
+    changing: bool = False  # what's being made is a change to the open edit
     footage_added: bool = False
     refs_added: bool = False
 
@@ -249,6 +251,17 @@ _SHIP = re.compile(
 )
 
 
+# "now a square one", "make it vertical": the open edit's own moment again in another shape.
+_SHAPE = re.compile(
+    r"^(?:(?:ok|okay|cool|nice|great|and|now|also|then|pls|please|can (?:you|we|i)|could (?:you|we)|do|make|get|give me|gimme|i need|i want|turn|"
+    r"the|it|this|that|one|a|an|same|clip|thing|moment|into|in|as|but|for|have|version|of|me|too|with|short|edit|video|tiktok|youtube|insta\w*|"
+    r"square|vertical|widescreen|landscape|horizontal|portrait|long-?form|9 ?[:x] ?16|1 ?[:x] ?1|16 ?[:x] ?9)[ ,.?!]*)+$"
+)
+_SHAPE_WORD = re.compile(
+    r"\b(?:square|vertical|widescreen|landscape|horizontal|portrait|long-?form|9 ?[:x] ?16|1 ?[:x] ?1|16 ?[:x] ?9)\b"
+)
+
+
 def asks(t: str) -> bool:
     """A question, not a request put as one ("can you make a short of that?")."""
     if _ASKS.search(t):
@@ -265,13 +278,17 @@ def wants_new(t: str) -> bool:
 
 def looks_like_change(t: str) -> bool:
     """Something the change grammar reads, or that names a thing to change and how."""
+    if _reads(t):
+        return True
+    return bool(_LOOK.search(t)) or (bool(_CHANGE.search(t)) and not _NEW_THING.search(t))
+
+
+def _reads(t: str) -> bool:
     from polish.grammar import parse
 
     from .refer import without_span
 
-    if parse(without_span(t)) is not None:
-        return True
-    return bool(_LOOK.search(t)) or (bool(_CHANGE.search(t)) and not _NEW_THING.search(t))
+    return parse(without_span(t)) is not None
 
 
 def _length_only(t: str) -> bool:
@@ -292,6 +309,8 @@ def route(text: str, ctx: Context) -> Route:
 
 def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR0912
     if not re.search(r"[a-z0-9]", t):
+        if ctx.has_range:
+            return Route("change")
         if ctx.footage_added:
             return Route("read")
         if ctx.refs_added:
@@ -299,6 +318,8 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
         return Route("help") if "?" in t else None
 
     n_words = len(t.split())
+    if ctx.edit_open and n_words <= 12 and _SHAPE_WORD.search(t) and _SHAPE.search(t) and not asks(t):
+        return Route("edit", args={"same": True})
     question = asks(t)
     makes_new = wants_new(t)
 
@@ -319,6 +340,8 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
             and (loose or picks(t, 9) is not None or re.search(r"\b(?:middle|other) one\b", t))
         ):
             return Route("answer", "answer", args={"option": None})
+    if ctx.fill_open and n_words <= 8 and not question and not (_STOP.search(t) or _HELP.search(t)):
+        return Route("answer", "answer", args={"option": None})
     if ctx.working and (r := _while_working(t, ctx)) is not None:
         return r
     if ctx.plan_open and (r := _on_plan(t)) is not None:
@@ -373,6 +396,10 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
     # 4. styles that last, or one to learn
     if (r := _style(t, ctx, question)) is not None:
         return r
+
+    # a part of the edit is picked: words about it are what to change there
+    if ctx.has_range and not question and not (makes_new or _MANY.search(t) or _STREAM.search(t)):
+        return Route("change")
 
     # 5. moments to choose from
     if (
@@ -435,14 +462,15 @@ def _while_working(t: str, ctx: Context) -> Route | None:
             t,
         ) and not _REQUEST.search(t):
             return Route("status")
-    m = _NO_START.search(t)
+    m = None if ctx.changing else _NO_START.search(t)
     if m and not asks(t[m.end() :]) and len(t[m.end() :].split()) >= 2:
         return Route("edit", args={"correction": True})
     return None
 
 
 def _on_plan(t: str) -> Route | None:
-    change = _LOOK.search(t) and _CHANGE.search(t)
+    # "no zoom at 0:06" isn't a no
+    change = _LOOK.search(t) and (_CHANGE.search(t) or re.match(r"(?:and |also )?no \w+", t) and _reads(t))
     drops = re.search(r"\b(?:tweaks|changes|plan|preview|proposals?)\b", t)
     if _DISCARD.search(t) and (not change or drops) and not re.search(r"\bjust\b", t):
         return Route("discard", "answer")
@@ -491,6 +519,11 @@ def _question(t: str, ctx: Context) -> Route | None:
         return Route("edit")
     past = _HAPPENED.search(t)
     of_this = re.search(r"\b(?:this|that) (?:stretch|clip|cut|moment|part|bit|edit|short|one)\b", t)
+    if ctx.edit_open and re.search(
+        r"\bwhat (?:did|have|has|all) (?:you |u |we |been )?(?:chang|do|done|edit)\w*|\bwhat(?:'?s| is| was) (?:different|changed|new)\b",
+        t,
+    ):
+        return Route("ask_edit")
     if ctx.edit_open and (of_this or not _ON_STREAM.search(t)):
         if _EDIT_REF.search(t) or re.search(
             r"\b(?:why|how long|how many|which|style|9 ?[x:] ?16|vertical|square|original)\b", t

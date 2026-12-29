@@ -47,7 +47,7 @@ class Turn:
     footage: list[str] = field(default_factory=lambda: list[str]())
     refs: list[str] = field(default_factory=lambda: list[str]())
     twitch: str | None = None
-    range: dict[str, Any] | None = None
+    ranges: list[dict[str, Any]] = field(default_factory=lambda: list[dict[str, Any]]())
 
     @property
     def args(self) -> dict[str, Any]:
@@ -57,6 +57,8 @@ class Turn:
 Handler = Callable[["ChatService", Turn], None]
 # (service, thread, message the job belongs to, its work part, the finished job)
 Ender = Callable[["ChatService", Thread, Message, Part, dict[str, Any]], None]
+# (service, thread, the work part of a job that's over, however it ended)
+Closer = Callable[["ChatService", Thread, Part], None]
 
 
 class ChatService:
@@ -83,6 +85,7 @@ class ChatService:
         self._router = router
         self._handlers: dict[str, Handler] = handlers.HANDLERS
         self._enders: dict[str, Ender] = handlers.ENDERS
+        self._closers: dict[str, Closer] = handlers.CLOSERS
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="chat") if run is None else None
         self._run = run or self._in_pool
         self._events = ThreadPoolExecutor(max_workers=1, thread_name_prefix="chat-events")  # so they stay in order
@@ -128,23 +131,23 @@ class ChatService:
         text = str(p.get("text") or "").strip()
         if len(text) > MAX_TEXT:
             raise ValueError(f"keep a message under {MAX_TEXT} characters")
-        footage, refs = _strings(p.get("footage")), _strings(p.get("refs"))
-        if not (text or footage or refs):
-            raise ValueError("write a message, or add a video")
+        footage, refs, ranges = _strings(p.get("footage")), _strings(p.get("refs")), _ranges(p.get("ranges"))
+        if not (text or footage or refs or any(r.get("note") for r in ranges)):
+            raise ValueError("say what to change in that part" if ranges else "write a message, or add a video")
         style = p.get("style")
-        span: dict[str, Any] | None = dict(p["range"]) if isinstance(p.get("range"), dict) else None
         if p.get("thread"):
             t = self.store.thread(str(p["thread"]))
         else:
-            title = answer.title_from(text) if text else Path((footage or refs)[0]).stem[:48] or "New edit"
+            said = text or next((str(r["note"]) for r in ranges if r.get("note")), "")
+            title = answer.title_from(said) if said else Path((footage or refs)[0]).stem[:48] or "New edit"
             t = self.store.create_thread(title)
         if style is not None and str(style) != t.style:  # picked in the strip: for this chat only
             t = self.store.update_thread(t.id, style=str(style))
         parts: list[Part] = []
         if footage or refs:
             parts.append({"type": "files", "footage": footage, "refs": refs})
-        if span:
-            parts.append({"type": "range", **span})
+        if ranges:
+            parts.append({"type": "range", "ranges": ranges})
         if text:
             parts.append({"type": "text", "text": text})
         if key:
@@ -177,6 +180,20 @@ class ChatService:
         thread_id = str(p["thread"])
         with self._locks[thread_id]:
             return {"stopped": self.halt(thread_id)}
+
+    def versions(self, p: dict[str, Any]) -> dict[str, Any]:
+        """Every version of the chat's edit, for the list under its title."""
+        t = self.store.thread(str(p["thread"]))
+        return {"versions": self.facts.versions(t.current) if t.current else []}
+
+    def use_version(self, p: dict[str, Any]) -> dict[str, Any]:
+        """One picked from that list: the same as asking for it."""
+        from .changes import pick_version
+
+        thread_id, version = str(p["thread"]), int(p["version"])
+        with self._locks[thread_id]:
+            pick_version(self, self.store.thread(thread_id), version)
+        return self.versions(p)
 
     def rename(self, p: dict[str, Any]) -> dict[str, Any]:
         t = self.store.set_title(str(p["id"]), str(p.get("title") or ""), by_user=True)
@@ -238,8 +255,8 @@ class ChatService:
         refs, twitch = _twitch(_strings(files.get("refs")))
         text, links = _links(text)
         more, link = _twitch(links)
-        span = next(({k: v for k, v in x.items() if k != "type"} for x in m.parts if x["type"] == "range"), None)
-        turn = Turn(t, m, Route("help"), text, _strings(files.get("footage")), [*refs, *more], twitch or link, span)
+        ranges: list[dict[str, Any]] = [r for x in m.parts if x["type"] == "range" for r in x["ranges"]]
+        turn = Turn(t, m, Route("help"), text, _strings(files.get("footage")), [*refs, *more], twitch or link, ranges)
         ctx = self.context(t, turn)
         r = redo or route(text, ctx)
         if not r.sure:
@@ -247,6 +264,8 @@ class ChatService:
         return replace(turn, route=r)
 
     def context(self, t: Thread, turn: Turn | None = None) -> Context:
+        from .changes import busy, open_plan
+
         s = t.state
         ask: dict[str, Any] = s.get("ask") or {}
         options: Sequence[dict[str, Any]] = ask.get("options") or []
@@ -255,13 +274,15 @@ class ChatService:
         shown: Sequence[Any] = clips.get("shown") or []
         return Context(
             edit_open=t.current is not None,
-            has_range=bool(turn and turn.range),
-            plan_open=bool(s.get("plan")),
+            has_range=bool(turn and turn.ranges),
+            plan_open=open_plan(self, t) is not None,
+            fill_open=bool(ask.get("fill")),
             clips=len(shown),
             listed=len(listed),
             options=[str(o["label"]) for o in options],
             offered=bool(s.get("offered")),
             working=bool(s.get("job") or s.get("waiting")),
+            changing=busy(self, t),
             footage_added=bool(turn and turn.footage),
             refs_added=bool(turn and turn.refs),
         )
@@ -282,11 +303,14 @@ class ChatService:
         self._tell_message(m)
         return m
 
-    def ask(self, turn: Turn, question: str, options: Sequence[dict[str, Any]]) -> None:
+    def ask(
+        self, turn: Turn, question: str, options: Sequence[dict[str, Any]], *, fill: dict[str, Any] | None = None
+    ) -> None:
         """One short question. Each option: {label, intent, args?, text?}: what to do with the message that led
-        here once it's chosen."""
-        self.state(turn.thread.id, ask={"message": turn.message.id, "options": list(options)}, offered=False)
-        self.say(turn.thread.id, question, options=[str(o["label"]) for o in options])
+        here once it's chosen. `fill`: there's nothing to choose from, and their next words are the answer."""
+        waiting = {"message": turn.message.id, "options": list(options), **({"fill": fill} if fill else {})}
+        self.state(turn.thread.id, ask=waiting, offered=False)
+        self.say(turn.thread.id, question, **({"options": [str(o["label"]) for o in options]} if options else {}))
 
     def state(self, thread_id: str, *, touch: bool = True, **changes: Any) -> Thread:
         t = self.store.thread(thread_id)
@@ -340,19 +364,21 @@ class ChatService:
         ago is written up instead."""
         t = self.store.thread(thread_id)
         n = 0
+        closed: list[Part] = []
         waiting: list[str] = (t.state.get("waiting") or []) if waiting_too else []
         for mid in waiting:
             for m, i, _part in self._works(mid):
                 self.store.update_part(m.id, i, waiting=False, stopped=True, ended=True)
                 self._tell_message(self.store.message(m.id))
+                closed.append(_part)
             n += 1
         t = self.state(thread_id, waiting=None) if waiting_too else t
         job = str(t.state.get("job") or "")
         if job:
             every = [(m, i, x) for m in self.store.messages_for_job(job)
                      for i, x in enumerate(m.parts) if x.get("job_id") == job]  # fmt: skip
-            follow = [(m, i) for m, i, x in every if not x.get("ended")]
-            if all(m.thread_id == thread_id for m, _ in follow) and not any(x.get("outside") for _, _, x in every):
+            follow = [(m, i, x) for m, i, x in every if not x.get("ended")]
+            if all(m.thread_id == thread_id for m, _, _ in follow) and not any(x.get("outside") for _, _, x in every):
                 try:
                     got = self.call("jobs.cancel", {"id": job})
                 except (ValueError, KeyError):
@@ -361,12 +387,28 @@ class ChatService:
                     self._ended(got, only=thread_id)
                     return n
             n += 1
-            for m, i in follow:
+            for m, i, x in follow:
                 if m.thread_id == thread_id:
+                    closed.append(x)
                     self.store.update_part(m.id, i, ended=True, stopped=True)
                     self._tell_message(self.store.message(m.id))
         self._tell_thread(self.state(thread_id, job=None))
+        for x in closed:
+            self._close(thread_id, x)
         return n
+
+    def _close(self, thread_id: str, part: Part) -> None:
+        if (closer := self._closers.get(str(part["method"]))) is not None:
+            closer(self, self.store.thread(thread_id), part)
+
+    def answer_later(self, thread_id: str, messages: Sequence[str]) -> None:
+        """Messages that had to wait for the work to be over."""
+        for mid in messages:
+            try:
+                m = self.store.message(mid)
+            except KeyError:
+                continue
+            self._run(lambda m=m: self._answer(thread_id, m))
 
     def _works(self, message_id: str) -> list[tuple[Message, int, Part]]:
         try:
@@ -445,6 +487,7 @@ class ChatService:
             self.store.update_part(m.id, i, ended=True)
             if self.store.thread(t.id).state.get("job") == job["id"]:
                 self.state(t.id, job=None)
+            self._close(t.id, part)
             self._next(t.id)
 
     def _next(self, thread_id: str) -> None:
@@ -471,6 +514,7 @@ class ChatService:
                 self.store.update_part(m.id, i, waiting=False, stopped=True, ended=True)
                 self._tell_message(self.store.message(m.id))
                 self.say(thread_id, answer.refused(str(err)))
+                self._close(thread_id, part)
                 self._next(thread_id)
                 return
             # it stays in line until its job is linked: asking for the same job again gives the same job
@@ -485,11 +529,6 @@ class ChatService:
     def resume(self) -> None:
         """After a restart: pick up every job a chat was following, and close what can't be picked up."""
         self._adopt_old_edits()
-        for m in self.store.messages_with_part("plan"):
-            for i, part in enumerate(m.parts):
-                if part["type"] == "plan" and part.get("status") in ("open", "applying"):
-                    self.store.update_part(m.id, i, status="expired")
-                    self.state(m.thread_id, touch=False, plan=None)
         for m in self.store.messages_with_part("work"):
             for part in m.parts:
                 if part["type"] != "work" or part.get("ended") or not part.get("job_id"):
@@ -509,6 +548,11 @@ class ChatService:
                     t = self.state(t.id, touch=False, job=None)
                 if t.state.get("waiting") and not t.state.get("job"):
                     self._next(t.id)
+                later: list[str] = self.store.thread(t.id).state.get("later") or []
+                if later and not self.store.thread(t.id).state.get("job"):
+                    self.state(t.id, touch=False, later=None)
+                    self.answer_later(t.id, later)
+                    continue
                 last = self.store.messages(t.id, limit=1)
                 if last and last[0].role == "user" and last[0].created_at < self._born:
                     self.say(t.id, answer.RESTARTED)
@@ -571,6 +615,11 @@ class ChatService:
             return {"type": kind, "job_id": p.get("job_id"), "view": self._work(p)}
         if kind == "result":
             return {**p, "view": self.facts.edit(p)}
+        if kind == "plan":
+            from .changes import plan_status
+
+            return {**{k: v for k, v in p.items() if k not in ("asks", "applying", "dropped")},
+                    "status": plan_status(self, p)}  # fmt: skip
         if kind == "files":
             return {
                 "type": kind,
@@ -617,6 +666,9 @@ class ChatService:
     def _tell_thread(self, t: Thread) -> None:
         self._publish({"thread": t.id, "type": "thread", "summary": self.summary(t)})
 
+    def tell(self, thread_id: str) -> None:
+        self._tell_thread(self.store.thread(thread_id))
+
     def redraw(self, message_id: str) -> None:
         self._tell_message(self.store.message(message_id))
 
@@ -631,6 +683,20 @@ def _kind(method: str) -> str:
 def _strings(value: Any) -> list[str]:
     raw: list[Any] = list(value) if isinstance(value, list | tuple) else []  # pyright: ignore[reportUnknownArgumentType]
     return list(dict.fromkeys(str(x).strip() for x in raw if str(x).strip()))[:MAX_ADDED]
+
+
+def _ranges(value: Any) -> list[dict[str, Any]]:
+    """Parts of an edit picked in the panel or in Resolve: {in_s, out_s, note?, job?, deliverable?}."""
+    raw: list[Any] = list(value) if isinstance(value, list) else []  # pyright: ignore[reportUnknownArgumentType]
+    out: list[dict[str, Any]] = []
+    for r in raw[:MAX_ADDED]:
+        a, b = float(r["in_s"]), float(r["out_s"])
+        if not 0 <= a < b:
+            raise ValueError("that part has no length")
+        keep = {k: str(r[k]) for k in ("job", "deliverable") if r.get(k)}
+        note = str(r.get("note") or "").strip()[:MAX_TEXT]
+        out.append({"in_s": round(a, 3), "out_s": round(b, 3), **keep, **({"note": note} if note else {})})
+    return out
 
 
 def _links(text: str) -> tuple[str, list[str]]:

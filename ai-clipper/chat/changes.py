@@ -1,0 +1,481 @@
+"""Changing an edit: planning it, applying it, going back, and what the user asks about it (spec §5, milestone 3).
+
+A change is planned first and shown (PlanPreview). Nothing about the edit changes until it's applied, and applying
+makes a new version, so every change can be taken back. What a plan is worth now (open, being made, applied, out of
+date) is never stored: `plan_status` reads it from the edit's own versions, so it can't disagree with them.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Sequence
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any
+
+from polish.grammar import parse
+from polish.intent import KIND_OF
+
+from . import answer
+from .refer import NUM, norm, number
+from .split import Ask, past_end, split
+from .store import Message, Part, Thread
+
+if TYPE_CHECKING:
+    from .service import ChatService, Turn
+
+log = logging.getLogger("chat.changes")
+
+SHORT_REPLY = 8  # words
+AskJson = dict[str, Any]  # {text, said, in_s, out_s, answers}
+
+
+# ------------------------------------------------------------------ which edit, which part
+
+
+def edit_of(svc: ChatService, turn: Turn) -> dict[str, Any] | None:
+    """The edit this message is about, at the version that's current now. A part picked in Resolve names its own."""
+    t = turn.thread
+    picked = next((r for r in turn.ranges if r.get("job")), None)
+    cur = dict(t.current or {})
+    elsewhere = picked and (picked["job"], picked["deliverable"]) != (cur.get("job"), cur.get("deliverable"))
+    if picked and elsewhere:
+        cur = {"job": str(picked["job"]), "deliverable": str(picked["deliverable"])}
+    if not cur:
+        return None
+    version = svc.facts.store.current(str(cur["job"]), str(cur["deliverable"]))
+    if version is None:
+        return None
+    cur = {**cur, "version": version}
+    if cur != t.current:
+        svc.store.update_thread(t.id, current=cur)
+    return cur
+
+
+def _length(svc: ChatService, cur: dict[str, Any]) -> float:
+    ir = svc.facts.load(str(cur["job"]), str(cur["deliverable"]), int(cur["version"]))
+    return ir.duration / float(ir.timeline.fps) if ir else 0.0
+
+
+def _json(a: Ask, span: tuple[float, float] | None = None) -> AskJson:
+    s = a.span or span
+    out: AskJson = {"text": a.text, "said": a.said, "in_s": s[0] if s else None, "out_s": s[1] if s else None}
+    return {**out, "spoken": "point" if a.point else "part"} if a.span else out
+
+
+def _placed(svc: ChatService, cur: dict[str, Any], a: AskJson) -> AskJson:
+    """The ask as the planner gets it. People say times roughly, so a spoken one never cuts a caption in two, and a
+    single time means the whole zoom, sound or picture that's there. A part picked on the timeline is exact."""
+    keep = {k: a[k] for k in ("text", "in_s", "out_s", "answers") if a.get(k) is not None}
+    if not a.get("spoken"):
+        return keep
+    kinds = {KIND_OF[i.target] for i in parse(a["text"]) or [] if i.target in KIND_OF} - {"music"}
+    kinds = kinds if a["spoken"] == "point" else kinds & {"caption"}
+    lo, hi = svc.facts.whole_items(cur, float(a["in_s"]), float(a["out_s"]), kinds)
+    return {**keep, "in_s": lo, "out_s": hi}
+
+
+def asks_in(text: str, ranges: Sequence[dict[str, Any]], duration: float) -> list[AskJson]:
+    """What the message and the notes on its parts ask for. Words without a part of their own are about the parts
+    that came without a note, or else about the whole edit."""
+    out: list[AskJson] = []
+    bare: list[tuple[float, float]] = []
+    for r in ranges:
+        span = (float(r["in_s"]), float(r["out_s"]))
+        if note := str(r.get("note") or "").strip():
+            out += [_json(a, span) for a in split(note, duration)]
+        else:
+            bare.append(span)
+    said = split(text, duration) if text else []
+    if out and not bare and not any(parse(a.text) for a in said):
+        said = []  # "do these", next to parts that say it all
+    for a in said:
+        if a.span is None and bare:
+            out += [_json(a, span) for span in bare]
+        else:
+            out.append(_json(a))
+    return out
+
+
+# ------------------------------------------------------------------ planning
+
+
+def do_change(svc: ChatService, turn: Turn) -> None:
+    cur = edit_of(svc, turn)
+    if cur is None:
+        svc.say(turn.thread.id, answer.NO_EDIT)
+        return
+    if busy(svc, turn.thread):  # planned now, it would miss the change that's still being made
+        later: list[str] = [*(turn.thread.state.get("later") or []), turn.message.id]
+        svc.state(turn.thread.id, later=list(dict.fromkeys(later)))
+        svc.say(turn.thread.id, answer.ONE_AT_A_TIME)
+        return
+    if turn.args.get("asks"):  # a question about it was just answered
+        plan(svc, turn, cur, list(turn.args["asks"]))
+        return
+    if turn.args.get("length"):
+        from .edits import do_same_moment
+
+        do_same_moment(svc, turn)
+        return
+    duration = _length(svc, cur)
+    if (t := past_end(turn.text, duration)) is not None:
+        svc.say(turn.thread.id, answer.past_the_end(t, duration))
+        return
+    asks = asks_in(turn.text, turn.ranges, duration)
+    if turn.args.get("replan") and (before := open_plan(svc, turn.thread)) is not None:
+        asks = [*_kept(before[1].get("asks") or [], asks), *asks]
+    plan(svc, turn, cur, asks)
+
+
+def busy(svc: ChatService, t: Thread) -> bool:
+    """A change to this chat's edit is being made, or is next in line."""
+    ids = [m.id for m in svc.store.messages_for_job(str(t.state["job"]))] if t.state.get("job") else []
+    waiting: list[str] = t.state.get("waiting") or []
+    for mid in [*ids, *waiting]:
+        try:
+            parts = svc.store.message(mid).parts
+        except KeyError:
+            continue
+        if any(p["type"] == "work" and p["method"] == "polish.apply" and not p.get("ended") for p in parts):
+            return True
+    return False
+
+
+def _kept(before: Sequence[AskJson], now: Sequence[AskJson]) -> list[AskJson]:
+    """What the open plan was already going to do, without what the new words say differently."""
+
+    def about(a: AskJson) -> set[str]:
+        return {i.target for i in parse(a["text"]) or []}
+
+    def meet(a: AskJson, b: AskJson) -> bool:
+        if a["in_s"] is None or b["in_s"] is None:
+            return True
+        return a["in_s"] < b["out_s"] and b["in_s"] < a["out_s"]
+
+    return [a for a in before if not any(about(a) & about(b) and meet(a, b) for b in now)]
+
+
+def plan(svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson]) -> None:
+    """Plan the asks and show it, ask one question, or say why there's nothing to do."""
+    thread = turn.thread.id
+    readable = [a for a in asks if parse(a["text"]) is not None]
+    unread = [str(a["said"]) for a in asks if parse(a["text"]) is None]
+    if not readable:
+        svc.say(thread, answer.didnt_get_change(unread))
+        return
+    where = {k: cur[k] for k in ("job", "deliverable", "version")}
+    parts = [_placed(svc, cur, a) for a in readable]
+    try:
+        got = svc.call("polish.request", {**where, "parts": parts, "text": turn.text or "notes", "ai": False})
+    except ValueError as err:
+        log.info("change refused", extra={"error": type(err).__name__})
+        svc.say(thread, answer.didnt_get_change(unread))
+        return
+    if got["kind"] == "ask":
+        _ask(svc, turn, got, asks, readable)
+        return
+    if got["kind"] == "say":
+        svc.say(thread, " ".join([answer.nothing_to_do(str(got["text"])), *answer.not_understood(unread)]))
+        return
+    drop_plan(svc, turn.thread)
+    said = {a["text"]: a["said"] for a in readable}
+    skipped = [(str(said.get(s["ask"], s["ask"])), str(s["why"])) for s in got["skipped"]]
+    part: Part = {"type": "plan", "plan_id": got["plan_id"], **where, "ops": got["changes"], "asks": readable}
+    seconds = float(got["ripple"]) / svc.facts.fps(cur)
+    text = answer.plan_says(len(got["changes"]), seconds, skipped, unread)
+    m = svc.say(thread, text, part)
+    svc.state(thread, plan=m.id, ask=None, offered=None)
+
+
+def _ask(svc: ChatService, turn: Turn, got: dict[str, Any], asks: list[AskJson], readable: list[AskJson]) -> None:
+    """Its question, with each choice being the same asks with that one settled."""
+    which = readable[int(got.get("part") or 0)]
+    at = next(i for i, a in enumerate(asks) if a is which)
+
+    def settled(value: str) -> dict[str, Any]:
+        before: dict[str, str] = which.get("answers") or {}
+        done: AskJson = {**which, "answers": {**before, str(got["fill"]): value}}
+        return {"asks": [*asks[:at], done, *asks[at + 1 :]]}
+
+    question = answer.plain_question(str(got["question"]))
+    options = [
+        {"label": answer.upper(str(label)), "intent": "change", "args": settled(str(fill))}
+        for label, fill in zip(got["labels"], got["fills"], strict=True)
+    ]
+    if options:
+        svc.ask(turn, question, options)
+    elif got.get("fill"):  # "What should the picture show?": whatever they write next
+        svc.ask(turn, question, [], fill={"intent": "change", **settled("")})
+    else:
+        svc.say(turn.thread.id, question)
+
+
+def filled(fill: dict[str, Any], text: str) -> dict[str, Any]:
+    """The asks with the open question's answer in it."""
+    asks: list[AskJson] = []
+    for a in fill["asks"]:
+        blanks: dict[str, str] = a.get("answers") or {}
+        asks.append({**a, "answers": {k: v or text for k, v in blanks.items()}} if blanks else a)
+    return {"asks": asks}
+
+
+# ------------------------------------------------------------------ an open plan
+
+
+def plan_status(svc: ChatService, p: Part) -> str:
+    """open | applying | applied | undone (made, but they went back) | discarded | expired."""
+    if p.get("dropped"):
+        return "discarded"
+    job, deliv = str(p["job"]), str(p["deliverable"])
+    made = svc.facts.made(job, deliv, str(p["plan_id"]))
+    current = svc.facts.store.current(job, deliv)
+    if made is not None:
+        return "applied" if made in svc.facts.line_of(job, deliv, current) else "undone"
+    if p.get("applying"):
+        return "applying"
+    if current != p["version"] or not svc.facts.planned(job, deliv, str(p["plan_id"])):
+        return "expired"
+    return "open"
+
+
+def _plan_in(m: Message) -> tuple[int, Part] | None:
+    return next(((i, p) for i, p in enumerate(m.parts) if p["type"] == "plan"), None)
+
+
+def open_plan(svc: ChatService, t: Thread) -> tuple[Message, Part] | None:
+    """The plan the chat is waiting on an answer about."""
+    if not t.state.get("plan"):
+        return None
+    try:
+        m = svc.store.message(str(t.state["plan"]))
+    except KeyError:
+        return None
+    found = _plan_in(m)
+    return (m, found[1]) if found and plan_status(svc, found[1]) == "open" else None
+
+
+def drop_plan(svc: ChatService, t: Thread) -> bool:
+    """A new plan takes the place of the one that was open."""
+    before = open_plan(svc, t)
+    if before is None:
+        return False
+    m, p = before
+    svc.call("polish.discard", {"plan_id": p["plan_id"]})
+    found = _plan_in(m)
+    assert found is not None
+    svc.store.update_part(m.id, found[0], dropped=True)
+    svc.state(t.id, plan=None)
+    svc.redraw(m.id)
+    return True
+
+
+def do_apply(svc: ChatService, turn: Turn) -> None:
+    before = open_plan(svc, turn.thread)
+    if before is None:
+        svc.say(turn.thread.id, answer.NO_PLAN)
+        return
+    apply_plan(svc, turn.thread, before[0], {})
+
+
+def apply_plan(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:
+    """The Apply button, or "yes"."""
+    del args
+    found = _plan_in(m)
+    if found is None:
+        return
+    i, p = found
+    status = plan_status(svc, p)
+    if status in ("applying", "applied"):  # pressed twice
+        return
+    if status == "undone":  # it was made already: going forward again needs no work
+        made = svc.facts.made(str(p["job"]), str(p["deliverable"]), str(p["plan_id"]))
+        assert made is not None
+        go_to(svc, t, p, made)
+        return
+    if status != "open":
+        svc.say(t.id, answer.OUT_OF_DATE)
+        svc.redraw(m.id)
+        return
+    where = {k: p[k] for k in ("plan_id", "job", "deliverable")}
+    svc.store.update_part(m.id, i, applying=True)
+    svc.state(t.id, plan=None)
+    if not svc.start(t.id, "", "polish.apply", where, {"plan": m.id}):
+        svc.store.update_part(m.id, i, applying=False)
+        svc.state(t.id, plan=m.id)
+    svc.redraw(m.id)
+
+
+def do_discard(svc: ChatService, turn: Turn) -> None:
+    dropped = drop_plan(svc, turn.thread)
+    svc.say(turn.thread.id, answer.LEFT_AS_IS if dropped else answer.NO_PLAN)
+
+
+def discard_plan(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:
+    """The Discard button."""
+    del args
+    before = open_plan(svc, t)
+    if before is not None and before[0].id == m.id:
+        drop_plan(svc, t)
+    else:
+        svc.redraw(m.id)
+
+
+def end_change(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str, Any]) -> None:
+    """A change was made: the new version, and what happened to edits made by hand in Resolve."""
+    del m
+    result: dict[str, Any] = job.get("result") or {}
+    old = dict(t.current or {})
+    same = (old.get("job"), old.get("deliverable")) == (result["job"], result["deliverable"])
+    cur = {**(old if same else {}), "job": result["job"], "deliverable": result["deliverable"],
+           "version": int(result["version"]), "video": result.get("video")}  # fmt: skip
+    if same or not old:
+        svc.store.update_thread(t.id, current=cur)
+    ops: list[dict[str, str]] = []
+    try:
+        if found := _plan_in(svc.store.message(str(part["say"].get("plan")))):
+            ops = list(found[1]["ops"])
+    except KeyError:
+        pass
+    svc.say(t.id, answer.changed(result, ops), {"type": "result", **cur})
+    _redraw_plans(svc, t.id)
+
+
+def over_change(svc: ChatService, t: Thread, part: Part) -> None:
+    """However it ended (done, failed, stopped): the plan can be applied again unless it was made, and what was asked
+    meanwhile gets its turn."""
+    try:
+        m = svc.store.message(str(part["say"].get("plan")))
+    except KeyError:
+        return
+    if found := _plan_in(m):
+        svc.store.update_part(m.id, found[0], applying=False)
+        if plan_status(svc, {**found[1], "applying": False}) == "open" and not open_plan(svc, t):
+            svc.state(t.id, plan=m.id)
+        svc.redraw(m.id)
+    later: list[str] = svc.store.thread(t.id).state.get("later") or []
+    if later:
+        svc.state(t.id, later=None)
+        svc.answer_later(t.id, later)
+
+
+def _redraw_plans(svc: ChatService, thread_id: str) -> None:
+    """Whether a plan shows Undo depends on which version is current."""
+    for m in svc.store.messages(thread_id):
+        if any(p["type"] == "plan" and not p.get("dropped") for p in m.parts):
+            svc.redraw(m.id)
+
+
+# ------------------------------------------------------------------ going back
+
+
+_NTH = {"first": 1, "original": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5}
+
+
+def _named_version(text: str) -> int | None:
+    t = norm(text)
+    if m := re.search(rf"\b(?:v|version|revision) ?({NUM})\b", t):
+        return number(m.group(1))
+    if m := re.search(r"\b(first|original|second|third|fourth|fifth)\b(?! \d)", t):
+        return _NTH[m.group(1)]
+    return None
+
+
+def do_undo(svc: ChatService, turn: Turn) -> None:
+    t = turn.thread
+    if busy(svc, t):  # "undo that" while it's being made
+        svc.halt(t.id)
+        svc.say(t.id, answer.STOPPED)
+        return
+    cur = edit_of(svc, turn)
+    if cur is None:
+        svc.say(t.id, answer.NO_EDIT)
+        return
+    job, deliv, now = str(cur["job"]), str(cur["deliverable"]), int(cur["version"])
+    first = svc.facts.first_of(cur)
+    newest = svc.facts.store.versions(job, deliv)[-1] - first + 1
+    n = _named_version(turn.text)
+    if n is not None and not 1 <= n <= newest:
+        svc.say(t.id, answer.no_such_version(n, newest))
+        return
+    want = first + n - 1 if n is not None else svc.facts.base_of(job, deliv, now)
+    if want is None or want < first:
+        svc.say(t.id, answer.FIRST_VERSION)
+        return
+    if want == now:
+        svc.say(t.id, answer.FIRST_VERSION if now == first else answer.already_on(now - first + 1))
+        return
+    go_to(svc, t, cur, want)
+
+
+def undo_plan(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:
+    """The Undo button on a plan that was applied."""
+    del args
+    found = _plan_in(m)
+    if found is None:
+        return
+    p = found[1]
+    made = svc.facts.made(str(p["job"]), str(p["deliverable"]), str(p["plan_id"]))
+    if made is None or made != svc.facts.store.current(str(p["job"]), str(p["deliverable"])) or busy(svc, t):
+        svc.redraw(m.id)  # another change came after it, or one is on its way
+        return
+    back = svc.facts.base_of(str(p["job"]), str(p["deliverable"]), made)
+    if back is not None:
+        go_to(svc, t, p, back)
+
+
+def pick_version(svc: ChatService, t: Thread, version: int) -> None:
+    """One from the list of versions."""
+    cur = dict(t.current or {})
+    if not cur or version not in svc.facts.store.versions(str(cur["job"]), str(cur["deliverable"])):
+        raise ValueError("there's no version like that")
+    if busy(svc, t):
+        raise ValueError("wait for the change that's being made")
+    if version != svc.facts.store.current(str(cur["job"]), str(cur["deliverable"])):
+        go_to(svc, t, cur, version)
+
+
+def go_to(svc: ChatService, t: Thread, where: dict[str, Any], version: int) -> None:
+    """Make an earlier (or later) version the one that's open. Nothing is deleted, so this can be taken back too."""
+    job, deliv = str(where["job"]), str(where["deliverable"])
+    svc.call("polish.revert", {"job": job, "deliverable": deliv, "version": version})
+    old = dict(t.current or {})
+    same = (old.get("job"), old.get("deliverable")) == (job, deliv)
+    cur = {**(old if same else {}), "job": job, "deliverable": deliv, "version": version, "video": None}
+    svc.store.update_thread(t.id, current=cur)
+    svc.say(t.id, answer.back_to(version - svc.facts.first_of(cur) + 1), {"type": "result", **cur})
+    _redraw_plans(svc, t.id)
+    svc.tell(t.id)
+
+
+# ------------------------------------------------------------------ notes in Resolve
+
+
+def do_notes(svc: ChatService, turn: Turn) -> None:
+    """The notes on the timeline's markers, all planned at once: one line for each, and one Apply."""
+    got: dict[str, Any] = svc.call("polish.selection", {})
+    if got["state"] not in ("ok", "no_range"):
+        svc.say(turn.thread.id, answer.no_notes(str(got["state"])))
+        return
+    marked: list[dict[str, Any]] = got.get("reviews") or []
+    notes = [r for r in marked if str(r.get("note") or "").strip()]
+    if not notes:
+        svc.say(turn.thread.id, answer.no_notes("none"))
+        return
+    fps = float(got["fps"])
+    where = {"job": got["job"], "deliverable": got["deliverable"]}
+    ranges = [{"in_s": r["in"] / fps, "out_s": r["out"] / fps, "note": r["note"], **where} for r in notes]
+    do_change(svc, replace(turn, text="", ranges=ranges))
+
+
+# ------------------------------------------------------------------ questions about it
+
+
+def do_ask_edit(svc: ChatService, turn: Turn) -> None:
+    cur = edit_of(svc, turn)
+    view = svc.facts.edit(cur) if cur else None
+    if cur is None or view is None:
+        svc.say(turn.thread.id, answer.NO_EDIT)
+        return
+    more = svc.facts.about(cur)
+    svc.say(turn.thread.id, answer.about_edit(norm(turn.text), view, more, str(turn.thread.state.get("part") or "")))

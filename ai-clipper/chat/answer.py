@@ -346,3 +346,187 @@ def which_did_you_mean(ctx: Any, guess: str) -> tuple[str, list[tuple[str, str]]
         likely.insert(0, guess)
     order = list(dict.fromkeys(likely))[:3]
     return "I'm not sure what you'd like. Which one is it?", [(said[i], i) for i in order]
+
+
+# ------------------------------------------------------------------ changing an edit
+
+NO_EDIT = "There's no edit open here yet. Tell me what to make first, or open one from Chats."
+NO_PLAN = "There are no changes waiting. Tell me what to change."
+LEFT_AS_IS = "Okay, I left it as it is."
+FIRST_VERSION = "This is the first version, so there's nothing to undo."
+ONE_AT_A_TIME = "I'm still making the last change. I'll plan this one as soon as it's in."
+TRY_SAYING = "Try something like “bigger captions”, “no zoom at 0:08” or “quieter music at the end”."
+
+
+def past_the_end(t: float, duration: float) -> str:
+    return f"This edit is only {clock(duration)} long, so there's nothing at {clock(t)}. Which part do you mean?"
+
+
+def quoted(asks: Sequence[str]) -> str:
+    return join([f"“{shorten(a, 60)}”" for a in asks])
+
+
+def not_understood(asks: Sequence[str]) -> list[str]:
+    if not asks:
+        return []
+    it = "it" if len(asks) == 1 else "them"
+    return [f"I didn't get {quoted(asks)}, so I left {it} out."]
+
+
+def didnt_get_change(asks: Sequence[str]) -> str:
+    return f"I didn't get what to change{f' with {quoted(asks)}' if asks else ''}. {TRY_SAYING}"
+
+
+def nothing_to_do(why: str) -> str:
+    """The planner's own reason, about a part of the edit instead of "this range"."""
+    said = why.replace("this range", "that part").replace("Put In/Out around the cut", "Name a part with a cut in it")
+    said = re.sub(r"\b(\d(?:\.\d+)?) s\b", r"\1 seconds", said)
+    return re.sub(r"\b(?:zoom|media|sfx|clip|cap|music|fx)_\d+\b", "that", said)
+
+
+def plain_question(q: str) -> str:
+    return nothing_to_do(q)
+
+
+def plan_says(changes: int, seconds: float, skipped: Sequence[tuple[str, str]], unread: Sequence[str]) -> str:
+    """Above the plan: what it is, what it does to the length, and what isn't in it."""
+    says = ["Here's the change." if changes == 1 else f"Here are {count(changes)} changes."]
+    if abs(seconds) >= 0.1:
+        n = round(abs(seconds), 1)
+        says.append(f"The edit gets {n:g} second{'' if n == 1 else 's'} {'shorter' if seconds < 0 else 'longer'}.")
+    for ask, why in skipped:
+        reason = nothing_to_do(why)
+        reason = reason if reason.startswith("I ") else reason[:1].lower() + reason[1:]
+        says.append(f"I left out “{shorten(ask, 60)}”: {reason}")
+    return " ".join([*says, *not_understood(unread)])
+
+
+def changed(result: dict[str, Any], ops: Sequence[dict[str, str]]) -> str:
+    """After a change was made. Edits made by hand in Resolve are always mentioned."""
+    did = [str(o["label"]) for o in ops]
+    said = [d[:1].lower() + d[1:] for d in did]
+    text = f"Done: {join(said)}." if 0 < len(said) <= 3 else "Done." if not said else f"Done, all {count(len(said))}."
+    timeline = str(result.get("timeline") or "")
+    if result.get("clash"):
+        return (f"{text} This clashes with something you changed by hand in Resolve, so I made it as a separate video. "
+                "Your timeline is as you left it.")  # fmt: skip
+    if result.get("resolve_error"):
+        return f"{text} Resolve wouldn't take it, so I made it as a video instead."
+    if result.get("reconciled"):
+        return f"{text} I kept what you changed by hand in Resolve. It's on the timeline {timeline}."
+    if result.get("warning"):
+        return (f"{text} You changed the last timeline by hand in ways I can't carry over, so this one is on a new "
+                f"timeline, {timeline}, without them. Yours is still there.")  # fmt: skip
+    if result.get("resolve"):
+        return f"{text} It's on the timeline {timeline} in Resolve."
+    return text
+
+
+def back_to(n: int) -> str:
+    return f"Back to version {n}."
+
+
+def already_on(n: int) -> str:
+    return f"You're already on version {n}."
+
+
+def no_such_version(n: int, last: int) -> str:
+    return f"There's no version {n}. " + ("There's only one version so far." if last == 1 else f"The newest is {last}.")
+
+
+_NOTES = {
+    "offline": "Resolve isn't open, so I can't see your notes. Open your project there, then ask again.",
+    "no_timeline": "There's no timeline open in Resolve. Open the edit there, then ask again.",
+    "not_ours": "The timeline open in Resolve isn't one I made, so I can't change it from here.",
+    "none": "I don't see any notes on the timeline. In Resolve, add a marker, drag it over the part you mean, and "
+    "write what to change in its note.",
+}
+
+
+def no_notes(state: str) -> str:
+    return _NOTES.get(state, _NOTES["offline"])
+
+
+# ------------------------------------------------------------------ questions about an edit
+
+_STOOD_OUT = {
+    "loud": "it's one of the loudest parts of the stream",
+    "spike": "the sound suddenly jumps there",
+    "cue": "what's said there sounds like a highlight",
+    "speech": "there's a lot of talking",
+    "cuts": "the picture changes a lot",
+    "chat": "chat was moving fast",
+    "clips": "viewers clipped it",
+    "laugh": "there's a lot of laughing",
+    "scream": "someone screams",
+    "gasp": "someone gasps",
+    "cheer": "there's cheering",
+}
+
+
+_COUNTED = (
+    ("zoom", "zoom", "zooms"),
+    ("sound|sfx", "sound", "sounds"),
+    ("meme|picture|image|insert", "picture", "pictures"),
+    ("caption|subtitle", "caption", "captions"),
+    ("cuts?|clips", "cut", "cuts"),
+)
+_ASKS_SHAPE = re.compile(
+    r"\b(?:vertical|square|widescreen|size|format|aspect|resolution|shape|1080|4k)\b|\b9 ?[:x] ?16\b"
+)
+_ASKS_PART = re.compile(r"\b(?:where|when|which (?:part|stream|bit|vod)|from|original|time)\b")
+
+
+def shape(width: int, height: int) -> str:
+    r = width / height
+    return "square" if abs(r - 1) < 0.02 else "vertical" if r < 0.7 else "tall" if r < 1 else "widescreen"
+
+
+def why_this(more: dict[str, Any], asked: str) -> str:
+    """Why this part: what stood out, or what was asked for (`asked`: "where you lose to the bot")."""
+    signals: dict[str, float] = more.get("signals") or {}
+    best = str(more.get("strongest") or "")
+    named = [_STOOD_OUT[best]] if best in _STOOD_OUT else []
+    named += [_STOOD_OUT[s] for s in ("clips", "chat", "laugh", "scream", "cheer") if signals.get(s) and s != best]
+    if asked:
+        fits = f"It's the closest match I found to {asked}"
+        return f"{fits}, and {named[0]}." if named else f"{fits}."
+    if named:
+        return f"I picked it because {join(named[:2])}."
+    return "It's the part you picked."
+
+
+def about_edit(t: str, view: dict[str, Any], more: dict[str, Any], asked: str) -> str:  # noqa: PLR0911
+    """One or two sentences, only from the edit itself. `t`: the question in lower case."""
+    length = f"It's {duration(float(view['duration_s']))} long."
+    size = f"It's {shape(view['width'], view['height'])}, {view['width']} by {view['height']}."
+    of = f" of {view['source']}" if view.get("source") else ""
+    where = f"It's {view['range']}{of}." if view.get("range") else ""
+    style = (
+        f"It's in your {more['style_name']} style." if more.get("style_name") else "I made it without a saved style."
+    )
+    counts: dict[str, int] = more.get("counts") or {}
+    if re.search(r"\bwhy\b|\breason\b|\bhow come\b", t):
+        return " ".join(x for x in (why_this(more, asked), where) if x)
+    for word, one, many in _COUNTED:
+        if re.search(rf"\bhow many\b.*\b(?:{word})", t):
+            n = counts.get(one, 0)
+            return f"It has {'no' if n == 0 else count(n)} {one if n == 1 else many}."
+    if re.search(r"\b(?:music|song|track)\b", t):
+        return f"The music is {more['music']}." if more.get("music") else "It has no music."
+    if re.search(r"\bfont\b", t) and more.get("font"):
+        return f"The captions are in {more['font']}."
+    if re.search(r"\bchange[ds]?\b|\bversions?\b|\bdifferent\b", t):
+        notes: list[str] = more.get("changes") or []
+        if not notes:
+            return "Nothing yet. This is the first version."
+        return f"This is version {view['version']}. The last change was “{shorten(notes[0], 80)}”."
+    if re.search(r"\bstyle\b|\blook\b|\bpreset\b", t):
+        return style
+    if re.search(r"\bhow long\b|\blength\b|\bduration\b|\bseconds\b|\bminutes?\b", t):
+        return length
+    if _ASKS_SHAPE.search(t):
+        return size
+    if where and _ASKS_PART.search(t):
+        return where
+    return " ".join(x for x in (f"{length[:-6]} long and {shape(view['width'], view['height'])}.", where, style) if x)

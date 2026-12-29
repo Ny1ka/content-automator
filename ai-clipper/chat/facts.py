@@ -117,14 +117,97 @@ class Facts:
         except (OSError, ValueError, KeyError):
             return None
 
-    def versions(self, job: str, deliverable: str) -> list[dict[str, Any]]:
-        """Newest first, in the user's words: "Version 2", what was asked, and which one is open."""
+    def versions(self, cur: dict[str, Any]) -> list[dict[str, Any]]:
+        """Newest first, in the user's words: its number, what was asked, and which one is open."""
+        job, deliv, first = str(cur["job"]), str(cur["deliverable"]), self.first_of(cur)
+        said = {
+            int(c["version"]): str(c.get("request") or "") for c in self.store.changes(job, deliv) if "version" in c
+        }
         out: list[dict[str, Any]] = []
-        for h in self.store.history(job, deliverable):
-            note = "" if str(h["note"]).startswith("Built with") else str(h["note"])
-            out.append({"version": h["version"], "note": note or "The first edit", "time": h["time"],
-                        "current": h["current"]})  # fmt: skip
+        for h in self.store.history(job, deliv):
+            v = int(h["version"])
+            if v < first:
+                continue
+            note = "What you changed in Resolve" if said.get(v) == "reconcile" else said.get(v, "")
+            out.append({"version": v, "n": v - first + 1, "note": "The first edit" if v == first else note,
+                        "time": h["time"], "current": h["current"]})  # fmt: skip
         return out
+
+    def fps(self, cur: dict[str, Any]) -> float:
+        ir = self.load(str(cur["job"]), str(cur["deliverable"]), int(cur["version"]))
+        return float(ir.timeline.fps) if ir else 60.0
+
+    def whole_items(self, cur: dict[str, Any], a: float, b: float, kinds: set[str]) -> tuple[float, float]:
+        """`a` to `b`, widened to take in all of what it touches: a zoom that starts at 0:15 is still the zoom
+        "at 0:15" when it ends at 0:17."""
+        ir = self.load(str(cur["job"]), str(cur["deliverable"]), int(cur["version"]))
+        if ir is None:
+            return a, b
+        fps = float(ir.timeline.fps)
+        hit = [i.record for i in ir.items if i.kind in kinds and i.record.start < b * fps and i.record.end > a * fps]
+        lo = min([a, *(r.start / fps for r in hit)])
+        return lo, max([b, *(r.end / fps for r in hit)])
+
+    def first_of(self, cur: dict[str, Any]) -> int:
+        """The version the chat first showed. Style words in the first message are changes too, made before anyone
+        saw the edit: to the user, what came out of that is version 1."""
+        if cur.get("first"):
+            return int(cur["first"])
+        made = [c for c in self.store.changes(str(cur["job"]), str(cur["deliverable"])) if c.get("request") == "build"]
+        return int(made[-1]["version"]) if made else 1
+
+    def base_of(self, job: str, deliverable: str, version: int) -> int | None:
+        """The version this one was made from. None: it was built from the stream."""
+        base = next((h["base"] for h in self.store.history(job, deliverable) if h["version"] == version), None)
+        return int(base) if base is not None else None
+
+    def line_of(self, job: str, deliverable: str, version: int | None) -> list[int]:
+        """This version and every one it was made from."""
+        bases = {h["version"]: h["base"] for h in self.store.history(job, deliverable)}
+        out: list[int] = []
+        v = version
+        while v is not None and v not in out:
+            out.append(int(v))
+            v = bases.get(v)
+        return out
+
+    def made(self, job: str, deliverable: str, plan_id: str) -> int | None:
+        """The version a plan became, once it was applied."""
+        found = [c for c in self.store.changes(job, deliverable) if plan_id and c.get("plan") == plan_id]
+        return int(found[-1]["version"]) if found else None
+
+    def planned(self, job: str, deliverable: str, plan_id: str) -> bool:
+        return (self.store.root / job / deliverable / "plans" / f"{plan_id}.json").is_file()
+
+    def about(self, cur: dict[str, Any]) -> dict[str, Any]:
+        """What questions about an edit are answered from, next to `edit`."""
+        job, deliv, version = str(cur["job"]), str(cur["deliverable"]), int(cur["version"])
+        ir = self.load(job, deliv, version)
+        if ir is None:
+            return {}
+        builds = [c for c in self.store.changes(job, deliv) if c.get("request") == "build"]
+        built: dict[str, Any] = builds[-1] if builds else {}
+        candidate: dict[str, Any] = built.get("candidate") or {}
+        kinds = [i.kind for i in ir.items]
+        music = next((i.asset for i in ir.items if i.kind == "music"), None)
+        font = next((i.style.font for i in ir.items if i.kind == "caption"), None)
+        line = self.line_of(job, deliv, version)
+        notes = {h["version"]: str(h["note"]) for h in self.store.history(job, deliv)}
+        return {
+            "signals": candidate.get("signals") or {},
+            "strongest": str(candidate.get("reason") or "").rpartition(": ")[2],
+            "counts": {
+                "zoom": kinds.count("zoom"),
+                "sound": kinds.count("sfx"),
+                "picture": kinds.count("media"),
+                "caption": kinds.count("caption"),
+                "cut": max(0, sum(1 for i in ir.items if i.kind == "clip" and i.track == "V1") - 1),
+            },
+            "music": Path(music).stem.replace("_", " ") if music else None,
+            "font": font,
+            "changes": [notes[v] for v in line if v > self.first_of(cur)],
+            "style_name": cur.get("style_name") if cur.get("style") else None,
+        }
 
     def video_of(self, ir: EditIR, hint: str | None = None) -> Path | None:
         """The rendered file of a version, if there is one (a change made in Resolve has only a timeline)."""
@@ -164,8 +247,8 @@ class Facts:
             "thumbnail": self._poster(ir, video),
             "video": str(video) if video else None,
             "timeline": ir.timeline.name,
-            "version": version,
-            "current": self.store.current(job, deliv),
+            "version": version - self.first_of(part) + 1,
+            "current": self.store.current(job, deliv) == version,
             "match": f"Matches {style}" if style and score is not None and score >= MATCHES else None,
         }
 

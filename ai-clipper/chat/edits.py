@@ -208,6 +208,10 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
         return
     style, _named = pick_style(svc, turn)
     u = understand(wants, style_aspect=style.aspect if style and not style.learning else None)
+    without = ""
+    if turn.args.get("same") and style and not style.learning and u.notes:  # a style has one shape
+        without = f"Your {style.name} style is for another shape, so I'll make this one without it."
+        style, u = None, understand(wants)
     params: dict[str, Any] = {"footage": got.paths, "guidance": wants, "style": None}
     if style is not None and style.learning:
         params |= {"refs": turn.refs, "style_name": style.name}
@@ -217,9 +221,10 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
         params["twitch_vod"] = turn.twitch
     if window is not None:
         params["window"] = [float(window["start"]), float(window["end"])]
+        params["fit"] = bool(window.get("fit"))
         look = "in the style of that video" if style and style.learning else answer.in_style(style)
         says = [f"I'll make {answer.makes(u, style)} of the moment at {answer.clock(float(window['start']))}, "
-                f"{look}."]  # fmt: skip
+                f"{look}.", without]  # fmt: skip
     else:
         says = [answer.before_edit(u, style, got.label, turn.text, refs=len(turn.refs))]
     says += answer.left_out(u)
@@ -228,6 +233,8 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
     says.append(answer.slow(hours, light=light, videos=new))
     svc.store.update_thread(turn.thread.id, footage=got.paths)
     svc.state(turn.thread.id, asked=wants, source=got.label, ask=None, offered=None, plan=None)
+    if window is None:  # what "why this part?" is answered with
+        svc.state(turn.thread.id, part=answer.yours(answer.part(u, turn.text)) if u.which else None)
     words = {
         "source": got.label,
         "find": answer.yours(answer.part(u, turn.text)),
@@ -276,13 +283,14 @@ def finished_parts(result: dict[str, Any]) -> tuple[list[Part], dict[str, Any] |
             "job": d["job"],
             "deliverable": d["name"],
             "version": int(d.get("version") or _version(d)),
+            "first": int(d.get("version") or _version(d)),
             "style": result.get("style"),
             "style_name": result.get("style_name"),
             "title": d.get("title"),
             "video": d.get("video"),
             "footage": d.get("footage"),
         })  # fmt: skip
-    keep = ("job", "deliverable", "version", "style", "style_name", "title", "video", "footage")
+    keep = ("job", "deliverable", "version", "first", "style", "style_name", "title", "video", "footage")
     return parts, {k: parts[0][k] for k in keep} if parts else None
 
 
@@ -398,7 +406,7 @@ def do_answer(svc: ChatService, turn: Turn) -> None:
 
 def _answer_ask(svc: ChatService, turn: Turn, ask: dict[str, Any]) -> None:
     svc.state(turn.thread.id, ask=None)
-    options: list[dict[str, Any]] = ask["options"]
+    options: list[dict[str, Any]] = ask.get("options") or []
     try:
         first = svc.store.message(str(ask["message"]))
     except KeyError:
@@ -416,6 +424,11 @@ def _answer_ask(svc: ChatService, turn: Turn, ask: dict[str, Any]) -> None:
         return
     if yes_no(turn.text) is False:
         svc.say(turn.thread.id, "Okay, I'll leave it.")
+        return
+    if fill := ask.get("fill"):
+        from .changes import filled
+
+        svc.again(first, Route(fill["intent"], "answer", True, filled(fill, turn.text)), turn)
         return
     # none of the choices: it says more about the same request
     base = options[0]["intent"] if options else "edit"
@@ -443,10 +456,29 @@ def _answer_offer(svc: ChatService, turn: Turn, listed: list[dict[str, Any]]) ->
 
 def window_or_edit(svc: ChatService, turn: Turn) -> None:
     """`edit`, with the moment already chosen when a question settled it."""
-    if isinstance(turn.args.get("window"), dict):
+    if turn.args.get("same"):
+        do_same_moment(svc, turn)
+    elif isinstance(turn.args.get("window"), dict):
         start_edit(svc, turn, "a short", window=turn.args["window"])
     else:
         do_edit(svc, turn)
+
+
+def do_same_moment(svc: ChatService, turn: Turn) -> None:
+    """ "now a square one", "make it 30 seconds": the moment in the open edit again, in another shape or length."""
+    cur = turn.thread.current or {}
+    view = svc.facts.edit(cur) if cur else None
+    if view is None or not view["window"] or not cur.get("footage"):
+        svc.say(turn.thread.id, "I don't have the stream this one came from anymore, so I can't make it again.")
+        return
+    window = {"start": view["window"][0], "end": view["window"][1], "footage": cur["footage"], "fit": True}
+    asked = str(turn.thread.state.get("asked") or "")
+    was = answer.shape(view["width"], view["height"])
+    if not understand(asked).format:  # nobody said a shape before: it's the one it has now
+        asked = (
+            f"a {'square short' if was == 'square' else 'long-form video' if was == 'widescreen' else 'short'}, {asked}"
+        )
+    start_edit(svc, turn, merge(asked, turn.text), window=window)
 
 
 def do_pick_other(svc: ChatService, turn: Turn) -> None:

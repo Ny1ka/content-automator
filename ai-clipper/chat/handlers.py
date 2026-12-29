@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from . import edits
+from . import changes, edits
 from .store import Message, Thread
 
 if TYPE_CHECKING:
-    from .service import ChatService, Ender, Handler, Turn
+    from .service import ChatService, Closer, Ender, Handler, Turn
 
 Action = Callable[["ChatService", Thread, Message, dict[str, Any]], None]
 
@@ -27,10 +27,20 @@ HANDLERS: dict[str, Handler] = {
     "other": edits.do_other,
     "answer": edits.do_answer,
     "pick_other": edits.do_pick_other,
-    **dict.fromkeys(
-        ("clips", "build", "change", "undo", "ask_stream", "ask_edit", "style", "open", "apply", "discard", "notes"),
-        not_yet,
-    ),
+    "change": changes.do_change,
+    "undo": changes.do_undo,
+    "apply": changes.do_apply,
+    "discard": changes.do_discard,
+    "notes": changes.do_notes,
+    "ask_edit": changes.do_ask_edit,
+    **dict.fromkeys(("clips", "build", "ask_stream", "style", "open"), not_yet),
 }
-ENDERS: dict[str, Ender] = {"edit": edits.end_edit, "index": edits.end_index}
-ACTIONS: dict[str, Action] = {"retry": edits.retry, "rename_style": edits.rename_style}
+ENDERS: dict[str, Ender] = {"edit": edits.end_edit, "index": edits.end_index, "polish.apply": changes.end_change}
+CLOSERS: dict[str, Closer] = {"polish.apply": changes.over_change}
+ACTIONS: dict[str, Action] = {
+    "retry": edits.retry,
+    "rename_style": edits.rename_style,
+    "apply": changes.apply_plan,
+    "discard": changes.discard_plan,
+    "undo": changes.undo_plan,
+}

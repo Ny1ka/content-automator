@@ -26,7 +26,7 @@ _ORD = {
     "sixth": 6, "6th": 6, "seventh": 7, "7th": 7, "eighth": 8, "8th": 8,
 }  # fmt: skip
 _ORD_RX = "|".join(_ORD)
-_NUM_RX = r"\d+|one|two|three|four|five|six|seven|eight|nine|ten"
+NUM = r"\d+|one|two|three|four|five|six|seven|eight|nine|ten"
 
 
 def norm(text: str) -> str:
@@ -48,16 +48,14 @@ def picks(text: str, n: int) -> list[int] | None:
     if n <= 0:
         return None
     every = list(range(n))
-    if m := re.search(
-        rf"\b(?:the )?(first|top|last) ({_NUM_RX}|couple|few)\b(?! (?:sec|min|hour|day|stream|vod|s\b))", t
-    ):
+    if m := re.search(rf"\b(?:the )?(first|top|last) ({NUM}|couple|few)\b(?! (?:sec|min|hour|day|stream|vod|s\b))", t):
         k = min(n, number(m.group(2)))
         return every[-k:] if m.group(1) == "last" else every[:k]
     if re.search(r"\b(all|every one|everything|the lot)\b", t) or (n == 2 and re.search(r"\bboth\b", t)):
         return every
     found: list[int] = []
     for m in re.finditer(
-        rf"\b({_ORD_RX})\b(?! (?:(?:{_NUM_RX}) )?(?:sec|min)\w*)|(?:#|\bnumbers? |\bno\.? ?)(\d+|{_NUM_RX})\b", t
+        rf"\b({_ORD_RX})\b(?! (?:(?:{NUM}) )?(?:sec|min)\w*)|(?:#|\bnumbers? |\bno\.? ?)(\d+|{NUM})\b", t
     ):
         found.append(_ORD[m.group(1)] if m.group(1) else number(m.group(2)))
     if found and (m := re.search(r"(?:#|\bnumbers? )\d+(?:\s*(?:,|and|&)\s*#?(\d+))+", t)):
@@ -123,8 +121,8 @@ def yes_no(text: str) -> bool | None:
 # ------------------------------------------------------------------ times
 
 
-_CLOCK = r"(?:\d{1,2}:)?\d{1,3}:[0-5]\d"
-_AT = rf"(?:{_CLOCK}|\d+ ?s(?:ec\w*)?)"
+CLOCK = r"(?:\d{1,2}:)?\d{1,3}:[0-5]\d"
+_AT = rf"(?:{CLOCK}|\d+ ?s(?:ec\w*)?)"
 _FROM_TO = rf"\b(?:from |between )?({_AT}) ?(?:-|to|and|until|till) ?({_AT})\b"
 
 
@@ -138,18 +136,16 @@ def clock_s(text: str) -> float:
 def moment(text: str) -> float | None:
     """A point in a stream: "48:12", "the one at 48 minutes", "an hour and a half in", "1h20m"."""
     t = norm(text)
-    if m := re.search(rf"\b({_CLOCK})\b", t):
+    if m := re.search(rf"\b({CLOCK})\b", t):
         return clock_s(m.group(1))
     if m := re.search(r"\b(\d+) ?h(?:ours?|rs?)?(?: and)? ?(\d+) ?m(?:in(?:ute)?s?)?\b", t):
         return int(m.group(1)) * 3600.0 + int(m.group(2)) * 60.0
-    if m := re.search(
-        rf"\b(an?|{_NUM_RX}) hours?( and a half)?(?: (?:and )?({_NUM_RX}) min\w*)?\b(?= in\b| mark\b|$)", t
-    ):
+    if m := re.search(rf"\b(an?|{NUM}) hours?( and a half)?(?: (?:and )?({NUM}) min\w*)?\b(?= in\b| mark\b|$)", t):
         h = 1 if m.group(1) in ("a", "an") else number(m.group(1))
         return h * 3600.0 + (1800.0 if m.group(2) else 0.0) + (number(m.group(3)) * 60.0 if m.group(3) else 0.0)
     if re.search(r"\bhalf an hour in\b", t):
         return 1800.0
-    if m := re.search(rf"\b(?:at|around|the) (\d+|{_NUM_RX}) ?(?:min(?:ute)?s?)\b|\b(\d+) ?min(?:ute)?s? in\b", t):
+    if m := re.search(rf"\b(?:at|around|the) (\d+|{NUM}) ?(?:min(?:ute)?s?)\b|\b(\d+) ?min(?:ute)?s? in\b", t):
         return number(m.group(1) or m.group(2)) * 60.0
     return None
 
@@ -161,12 +157,12 @@ def edit_span(text: str, duration: float) -> tuple[float, float] | None:
     if m := re.search(_FROM_TO, t):
         a, b = (_edit_time(x) for x in m.groups())
         return _within(min(a, b), max(a, b), duration)
-    if m := re.search(rf"\b(first|opening|last|final) ({_NUM_RX}|couple(?: of)?|few)? ?sec\w*", t):
+    if m := re.search(rf"\b(first|opening|last|final) ({NUM}|couple(?: of)?|few)? ?sec\w*", t):
         k = float(number((m.group(2) or "one").replace(" of", "")))
         return (
             _within(0, k, duration) if m.group(1) in ("first", "opening") else _within(duration - k, duration, duration)
         )
-    if m := re.search(rf"\b({_CLOCK})\b", t) or re.search(r"\bat (\d+) ?s(?:ec\w*)?\b", t):
+    if m := re.search(rf"\b({CLOCK})\b", t) or re.search(r"\bat (\d+) ?s(?:ec\w*)?\b", t):
         at = _edit_time(m.group(1))
         return _within(at - 1.0, at + 1.0, duration) if at < duration else None
     if re.search(r"\b(?:at|in|from|on|for) the (?:very )?(?:start|beginning|intro|opening)\b|\bintro\b", t):
@@ -193,12 +189,12 @@ def without_span(text: str) -> str:
         " ",
         t,
     )
-    t = re.sub(rf"\b(?:at|around|near)? ?{_CLOCK}\b|\bat \d+ ?s(?:ec\w*)?\b", " ", t)
+    t = re.sub(rf"\b(?:at|around|near)? ?{CLOCK}\b|\bat \d+ ?s(?:ec\w*)?\b", " ", t)
     t = re.sub(
         r"\b(?:at|in|from|on|for|near) the (?:very )?(?:start|beginning|intro|opening|end(?:ing)?|outro)\b", " ", t
     )
     t = re.sub(
-        rf"\b(?:in |for |of )?the (?:first|opening|last|final) (?:{_NUM_RX}|couple(?: of)?|few)? ?sec\w*",
+        rf"\b(?:in |for |of )?the (?:first|opening|last|final) (?:{NUM}|couple(?: of)?|few)? ?sec\w*",
         " this part ",
         t,
     )
@@ -276,7 +272,7 @@ def when(text: str, now: datetime) -> When | None:
         return When("today", today)
     what = r"(?:streams?|vods?|videos?|recordings?|broadcasts?)"
     if m := re.search(
-        rf"\b(?:my |the )?(?:last|past|latest|previous|recent) ({_NUM_RX}|couple(?: of)?|few) (?:of )?(?:my )?{what}\b",
+        rf"\b(?:my |the )?(?:last|past|latest|previous|recent) ({NUM}|couple(?: of)?|few) (?:of )?(?:my )?{what}\b",
         t,
     ):
         k = number(m.group(1).replace(" of", ""))
@@ -345,7 +341,7 @@ _WHEN_WORDS = (
 _FOOTAGE_WORDS = [
     # "from my last 3 streams", "of last night's stream", "from tuesday"
     rf"\b(?:from|of|in|on|out of|for|at)? ?(?:my |the )?(?:last|past|latest|previous|recent|newest|most recent) "
-    rf"(?:(?:{_NUM_RX}|couple(?: of)?|few) )?(?:of )?(?:my )?(?:streams?|vods?|recordings?|broadcasts?)\b",
+    rf"(?:(?:{NUM}|couple(?: of)?|few) )?(?:of )?(?:my )?(?:streams?|vods?|recordings?|broadcasts?)\b",
     rf"\b(?:from|of|in|on|out of|for|at)? ?(?:my |the )?(?:{_WHEN_WORDS})(?: (?:streams?|vods?|recordings?|broadcasts?|night))?\b",
     r"\b(?:from|of|in|out of) (?:this|that|the|my|these|those) (?:streams?|vods?|videos?|recordings?|footage|files?)\b",
 ]
