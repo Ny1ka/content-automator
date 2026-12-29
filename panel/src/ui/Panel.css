@@ -1,0 +1,32 @@
+/* The sidebar. Docked to the right edge, full height, and see-through as a whole. */
+.ca-panel { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; border-left: 1px solid var(--line); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; -webkit-font-smoothing: antialiased; text-align: left; }
+/* Attached to Resolve: slides away to the edge and leaves an EdgeTab. */
+.ca-panel.is-attached { transition: transform var(--dur-base) var(--ease-out), visibility 0s; }
+.ca-panel.is-attached.is-minimized { transform: translateX(100%); visibility: hidden; transition: transform var(--dur-base) var(--ease-out), visibility 0s var(--dur-base); }
+/* On its own: an ordinary, shorter window you can put anywhere. */
+.ca-panel.is-free { bottom: auto; right: auto; border: 0; border-radius: var(--radius-window); box-shadow: var(--shadow-window); overflow: hidden; overflow: clip; }
+.ca-panel.is-free .ca-bar { padding: var(--space-3) var(--space-3) var(--space-1) 18px; }
+.ca-panel__drag { flex: none; }
+.ca-panel.is-free .ca-panel__drag { cursor: grab; touch-action: none; }
+.ca-panel.is-free .ca-panel__drag:active { cursor: grabbing; }
+.ca-panel__corner { appearance: none; position: absolute; z-index: 6; right: 0; bottom: 0; width: 22px; height: 22px; padding: 0; border: 0; background: transparent; cursor: nwse-resize; touch-action: none; }
+.ca-panel__glass { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--panel); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-dim-dark)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-dim-dark)); }
+[data-theme="light"] .ca-panel__glass { -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) contrast(var(--glass-lift-light)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) contrast(var(--glass-lift-light)); }
+/* In a window the system already blurs (vibrancy), the panel only adds its tint. */
+[data-window="vibrant"] .ca-panel__glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .ca-panel__glass { background: var(--panel-solid); } }
+@media (prefers-reduced-transparency: reduce) { .ca-panel__glass { background: var(--panel-solid) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+.ca-panel__grip { appearance: none; position: absolute; z-index: 6; top: 0; bottom: 0; left: calc(-1 * var(--space-1)); width: 8px; padding: 0; border: 0; background: transparent; cursor: col-resize; touch-action: none; }
+.ca-panel__grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: var(--signal); opacity: 0; transition: opacity var(--dur-fast) var(--ease-standard); }
+.ca-panel__grip:hover::after, .ca-panel__grip:active::after, .ca-panel__grip:focus-visible::after { opacity: 1; }
+.ca-panel__grip:focus-visible { outline: none; }
+.ca-panel__view { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: ca-view var(--dur-base) var(--ease-out); }
+.ca-panel__scroll { -webkit-mask-image: linear-gradient(transparent, black var(--space-5)); mask-image: linear-gradient(transparent, black var(--space-5)); flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column-reverse; scrollbar-width: thin; scrollbar-color: var(--fill-hover) transparent; }
+.ca-panel__chat { box-sizing: border-box; width: 100%; margin-bottom: auto; padding: var(--space-4) var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); flex: none; }
+.ca-panel__empty { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 var(--space-6); }
+.ca-panel__empty > * { margin: 0; text-align: center; text-wrap: balance; }
+.ca-panel__page { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-1) var(--space-3) var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); scrollbar-width: thin; scrollbar-color: var(--fill-hover) transparent; }
+.ca-panel__note { margin: 0; padding: 0 var(--space-2); color: var(--ink-muted); }
+.ca-panel__dock { flex: none; padding: 0 var(--space-3) var(--space-3); }
+.ca-panel__alert { margin-bottom: var(--space-3); animation: ca-rise var(--dur-base) var(--ease-out); }
+.ca-panel__alert .ca-banner { padding: var(--space-2) var(--space-3); }

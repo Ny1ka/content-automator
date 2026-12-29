@@ -31,7 +31,7 @@ import {
   Timecode,
   Toggle,
   VersionList,
-} from '../ui';
+} from '../legacy';
 import './Gallery.css';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -138,9 +138,9 @@ export function Gallery() {
 
         <Section title="Settings">
           <SettingsSection title="AI models" hint="The editor tries these in order.">
-            <SettingRow num="1" label="Rules" hint="Silence, loudness and layout rules" control={<Badge>Always on</Badge>} />
-            <SettingRow num="2" label="Apple on-device model" hint="Available on this Mac" control={<Toggle defaultChecked />} />
-            <SettingRow num="3" label="Qwen3.5 2B (local)" hint="Not downloaded · 2.4 GB" control={<Button size="sm" icon="download">Download</Button>} />
+            <SettingRow label="Rules" hint="Silence, loudness and layout rules" control={<Badge>Always on</Badge>} />
+            <SettingRow label="Apple on-device model" hint="Available on this Mac" control={<Toggle defaultChecked />} />
+            <SettingRow label="Qwen3.5 2B (local)" hint="Not downloaded · 2.4 GB" control={<Button size="sm" icon="download">Download</Button>} />
           </SettingsSection>
         </Section>
 

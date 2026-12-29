@@ -1,0 +1,8 @@
+.ca-file { position: relative; flex: none; display: flex; align-items: center; gap: var(--space-2); box-sizing: border-box; max-width: 100%; padding: var(--space-1) 28px var(--space-1) var(--space-1); border-radius: var(--radius-md); background: var(--fill); color: var(--ink); animation: ca-rise var(--dur-base) var(--ease-out); }
+.ca-file__icon { flex: none; display: flex; align-items: center; justify-content: center; width: var(--control-lg); height: var(--control-lg); border-radius: var(--radius-sm); background: var(--fill); overflow: hidden; }
+.ca-file__text { display: flex; flex-direction: column; min-width: 0; }
+.ca-file__name { font-size: 14px; line-height: 18px; }
+.ca-file__meta { color: var(--ink-muted); }
+.ca-file__x, .ca-chip__x { appearance: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; color: inherit; cursor: pointer; }
+.ca-file__x { position: absolute; top: var(--space-1); right: var(--space-1); }
+.ca-file__x:hover, .ca-chip__x:hover { background: var(--fill-hover); }

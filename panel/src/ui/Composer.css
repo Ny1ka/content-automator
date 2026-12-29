@@ -1,0 +1,16 @@
+.ca-composer { position: relative; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--well); transition: border-color var(--dur-fast) var(--ease-standard); }
+.ca-composer:focus-within { border-color: var(--line-strong); }
+.ca-composer__input { display: block; box-sizing: content-box; margin: var(--space-1) var(--space-1) var(--space-2); padding: 0; height: 20px; resize: none; border: 0; background: transparent; color: var(--ink); font: inherit; transition: height var(--dur-base) var(--ease-out); scrollbar-width: none; }
+.ca-composer__input::placeholder { color: var(--ink-muted); opacity: 1; }
+.ca-composer__input:focus-visible { outline: none; }
+.ca-composer__bar { display: flex; align-items: center; }
+.ca-composer__files { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.ca-send { position: relative; flex: none; width: var(--control-md); height: var(--control-md); padding: 0; border: 0; border-radius: var(--radius-md); background: var(--fill-hover); color: var(--ink-muted); cursor: pointer; transition: background var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard); }
+.ca-send:disabled { cursor: default; }
+.ca-send.is-ready, .ca-send.is-working { background: var(--signal); color: var(--on-signal); }
+.ca-send.is-ready:hover, .ca-send.is-working:hover { background: var(--signal-strong); }
+.ca-send > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transition: opacity var(--dur-base) var(--ease-standard), transform var(--dur-base) var(--ease-out); }
+.ca-send__stop { opacity: 0; transform: scale(.6); }
+.ca-send.is-working .ca-send__arrow { opacity: 0; transform: translateY(-8px); }
+.ca-send.is-working .ca-send__stop { opacity: 1; transform: none; }
+.ca-composer .ca-iconbtn { color: var(--ink); }

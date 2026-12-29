@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { ClipStatus, DetectedClip, DetectResult, Job, Settings } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, plainError } from '../app/format';
-import { Banner, Button, ClipCard, EmptyState, Progress, SegmentedControl, SettingRow } from '../ui';
+import { Banner, Button, ClipCard, EmptyState, Progress, SegmentedControl, SettingRow } from '../legacy';
 import { usePresetNames } from '../presets/names';
 import { SegmentsView, useIndexedVods } from './SegmentsView';
 import './ClipsScreen.css';

@@ -1,7 +1,7 @@
 import type { EditFootage, EditResult, Job } from '../api/types';
 import { basename } from '../app/format';
 import { EDIT_STAGES, editStageKey } from '../jobs/mapJob';
-import type { Stage } from '../ui';
+import type { Stage } from '../legacy';
 
 /** 1:12:40 past an hour, else 0:48. */
 export function fmtHMS(seconds: number): string {

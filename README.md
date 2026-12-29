@@ -92,7 +92,7 @@ closed, Resolve can be driven headless, and you get a macOS notification when a 
 ## The Resolve panel
 
 A Workflow Integration plugin inside Resolve (React + TypeScript), built from the design system in
-[`design/system/`](design/system/). It works at 360 px wide. Main actions come first and finer settings
+[`design/system-v2/`](design/system-v2/). It works at 360 px wide. Main actions come first and finer settings
 are folded away ("Fine-tune", "More settings"); see
 [`design/proposals/SimplerPanel.md`](design/proposals/SimplerPanel.md).
 

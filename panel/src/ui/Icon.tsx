@@ -1,5 +1,4 @@
 import { cx } from './cx';
-import './Icon.css';
 
 const ICONS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -13,7 +12,7 @@ const ICONS = {
   alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>',
   info: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.01"/>',
   'chevron-right': '<path d="M9 6l6 6-6 6"/>',
-  'chevron-left': '<path d="M15 6l-6 6 6 6"/>', // proposal: SettingsAndFirstRun.md (approved at CHECKPOINT 2a)
+  'chevron-left': '<path d="M15 6l-6 6 6 6"/>', // only the old PanelHeader; `back` replaces it
   'chevron-down': '<path d="M6 9l6 6 6-6"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>',
@@ -35,6 +34,14 @@ const ICONS = {
   messages: '<path d="M4 5h12v8H8l-4 3z"/><path d="M16 9h4v8l-3-2h-6v-2"/>',
   laugh: '<circle cx="12" cy="12" r="8"/><path d="M8.5 13.5a4 4 0 0 0 7 0z"/><path d="M9 9.5v.01M15 9.5v.01"/>',
   flag: '<path d="M6 20V4h11l-2 4 2 4H6"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>',
+  menu: '<path d="M5 9h14M5 15h9"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  wand: '<path d="M5 19L15.5 8.5M13.5 6.5l4 4"/><path d="M18 3v3M16.5 4.5h3M7 5v3M5.5 6.5h3"/>',
+  edit: '<path d="M13 5H7a2.5 2.5 0 0 0-2.5 2.5V17A2.5 2.5 0 0 0 7 19.5h9.5A2.5 2.5 0 0 0 19 17v-6"/><path d="M18.5 3.5l2 2L12 14l-3 1 1-3z"/>',
+  minimize: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M15 5v14M8 9.5l2.5 2.5L8 14.5"/>',
+  folder: '<path d="M3.5 8a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  gear: '<path d="M10.3 3.5h3.4l.6 2.5 1.8 1 2.5-.7 1.7 2.9-1.9 1.8v2l1.9 1.8-1.7 2.9-2.5-.7-1.8 1-.6 2.5h-3.4l-.6-2.5-1.8-1-2.5.7-1.7-2.9L5.6 13v-2L3.7 9.2l1.7-2.9 2.5.7 1.8-1z"/><circle cx="12" cy="12" r="2.7"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

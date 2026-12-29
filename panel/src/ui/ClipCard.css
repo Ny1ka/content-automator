@@ -1,0 +1,10 @@
+.ca-clip { appearance: none; display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: 6px; border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--ink); font: inherit; text-align: left; transition: background var(--dur-fast) var(--ease-standard); }
+.ca-clip:hover { background: var(--fill); }
+.ca-clip .ca-thumb { width: 104px; flex: none; border-radius: var(--radius-md); }
+.ca-clip__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ca-clip__title { font-weight: 500; line-height: 19px; text-wrap: pretty; }
+.ca-clip__tick { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; box-sizing: border-box; border: 1.5px solid var(--line-strong); border-radius: var(--radius-full); color: transparent; transition: background var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard); }
+.ca-clip.is-approved .ca-clip__tick { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
+.ca-clip__play, .ca-clip__pick { appearance: none; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ca-clip__play { flex: none; border-radius: var(--radius-md); }
+.ca-clip__pick { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: var(--space-3); border-radius: var(--radius-md); }

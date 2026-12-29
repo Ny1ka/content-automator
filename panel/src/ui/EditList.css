@@ -1,0 +1,6 @@
+.ca-edits { display: flex; flex-direction: column; padding: 0 var(--space-2); }
+.ca-edits__row { appearance: none; display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 32px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background var(--dur-fast) var(--ease-standard); }
+.ca-edits__row:hover { background: var(--fill-hover); }
+.ca-edits__row > .ca-truncate { flex: 1; }
+.ca-edits__when, .ca-edits__all { color: var(--ink-muted); }
+.ca-edits__when { font-size: 13px; font-variant-numeric: tabular-nums; }

@@ -1,6 +1,6 @@
 import type { LastCheck } from '../api/types';
 import { basename } from '../app/format';
-import { Banner, Disclosure, MetricRow, StyleScore } from '../ui';
+import { Banner, Disclosure, MetricRow, StyleScore } from '../legacy';
 import { metricRows } from './check';
 import { shortDate } from './format';
 

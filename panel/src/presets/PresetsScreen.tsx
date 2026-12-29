@@ -19,7 +19,7 @@ import {
   type SliderProps,
   TextField,
   Toggle,
-} from '../ui';
+} from '../legacy';
 import { MAX_REFS, refLabel, shortDate } from './format';
 import { LearnStyle } from './LearnStyle';
 import { StyleCheck } from './StyleCheck';

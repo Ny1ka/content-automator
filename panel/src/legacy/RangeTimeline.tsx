@@ -1,4 +1,4 @@
-import { cx } from './cx';
+import { cx } from '../ui/cx';
 import type { ItemKind } from './Chip';
 import './RangeTimeline.css';
 

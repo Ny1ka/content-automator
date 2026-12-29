@@ -1,0 +1,15 @@
+.ca-work { display: flex; flex-direction: column; gap: var(--space-2); }
+.ca-work__line { appearance: none; align-self: flex-start; display: flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink-muted); font: inherit; text-align: left; cursor: pointer; }
+.ca-work__line .ca-thinking { animation: ca-shimmer var(--dur-shimmer) linear infinite, ca-swap var(--dur-base) var(--ease-out); }
+.ca-work__line > .ca-tc { color: var(--ink-muted); white-space: nowrap; }
+.ca-work__line > .ca-icon { transition: transform var(--dur-base) var(--ease-out); }
+.ca-work__line.is-open > .ca-icon { transform: rotate(90deg); }
+.ca-work__failed { color: var(--danger); }
+.ca-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.ca-step { display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); animation: ca-rise var(--dur-base) var(--ease-out); }
+.ca-step__mark { flex: none; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.ca-step.is-done .ca-step__mark { color: var(--signal); }
+.ca-step.is-failed { color: var(--danger); }
+.ca-step__dot { width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--ink-muted); }
+.ca-step.is-active { color: var(--ink); }
+.ca-step.is-active .ca-step__dot { background: var(--ink); }

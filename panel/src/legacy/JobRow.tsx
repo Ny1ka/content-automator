@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { StatusBadge, type JobStatus } from './Badge';
-import { Icon } from './Icon';
-import { Progress } from './Progress';
+import { StatusBadge, type JobStatus } from '../ui/Badge';
+import { Icon } from '../ui/Icon';
+import { Progress } from '../ui/Progress';
 import './JobRow.css';
 
 export interface Stage {

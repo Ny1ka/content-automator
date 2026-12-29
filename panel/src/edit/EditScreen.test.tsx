@@ -32,7 +32,7 @@ describe('New edit', () => {
     expect(screen.getByText('Indexed')).toBeInTheDocument();
 
     await userEvent.type(screen.getByRole('textbox', { name: 'How should it be edited?' }), MOCKUP_GUIDANCE);
-    expect((await screen.findByText('Where I lose to the bot')).closest('.ca-chip')).not.toBeNull();
+    expect((await screen.findByText('Where I lose to the bot')).closest('.ca1-chip')).not.toBeNull();
     expect(screen.getByText('Captions bigger')).toBeInTheDocument();
 
     await userEvent.click(start);

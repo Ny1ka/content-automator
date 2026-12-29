@@ -1,0 +1,6 @@
+.ca-chip { appearance: none; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: var(--control-sm); min-width: 0; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: var(--fill); color: var(--ink); font: inherit; font-size: 13px; line-height: 18px; white-space: nowrap; }
+button.ca-chip { cursor: pointer; }
+button.ca-chip:hover { background: var(--fill-hover); }
+.ca-chip__x { margin-right: -6px; }
+.ca-chip.is-range { background: var(--range-soft); }
+.ca-chip.is-range > .ca-icon { color: var(--range); }

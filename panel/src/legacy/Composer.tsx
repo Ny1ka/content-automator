@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { IconButton } from './IconButton';
+import { IconButton } from '../ui/IconButton';
 import './Composer.css';
 
 export interface ComposerProps {
@@ -20,11 +20,11 @@ export function Composer({ context, onSend, placeholder = 'Describe the change f
     setText('');
   }
   return (
-    <form className="ca-composer" onSubmit={submit}>
-      {context ? <div className="ca-composer__ctx">{context}</div> : null}
-      <div className="ca-composer__row">
+    <form className="ca1-composer" onSubmit={submit}>
+      {context ? <div className="ca1-composer__ctx">{context}</div> : null}
+      <div className="ca1-composer__row">
         <textarea
-          className="ca-composer__input"
+          className="ca1-composer__input"
           rows={2}
           value={text}
           disabled={disabled}

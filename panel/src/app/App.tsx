@@ -9,7 +9,7 @@ import { EditScreen } from '../edit/EditScreen';
 import { PolishScreen } from '../polish/PolishScreen';
 import { PresetsScreen } from '../presets/PresetsScreen';
 import { SettingsSheet } from '../settings/SettingsSheet';
-import { Banner, Button, EmptyState, IconButton, PanelHeader, Tabs, type Connection } from '../ui';
+import { Banner, Button, EmptyState, IconButton, PanelHeader, Tabs, type Connection } from '../legacy';
 import { DaemonProvider, useDaemon, useRpc } from './daemon';
 import { plainError } from './format';
 import './App.css';

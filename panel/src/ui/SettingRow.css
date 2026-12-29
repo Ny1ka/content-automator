@@ -1,10 +1,16 @@
-.ca-setting { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.ca-setting__text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
-.ca-setting__num { color: var(--ink-faint); width: var(--space-4); flex: none; }
-
-.ca-settings-section { display: flex; flex-direction: column; gap: var(--space-2); }
-.ca-settings-section > h2, .ca-settings-section > p { margin: 0; }
-.ca-settings-section__card { padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
-.ca-settings-section__card > .ca-setting + .ca-setting,
-.ca-settings-section__card > .ca-sep { border-top: 1px solid var(--line); padding-top: var(--space-3); }
-.ca-settings-section__card > .ca-sep { padding-top: 0; margin: 0 calc(-1 * var(--space-3)); }
+.ca-settings { flex: none; display: flex; flex-direction: column; border-radius: var(--radius-lg); background: var(--fill); overflow: hidden; }
+.ca-setting { appearance: none; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 40px; padding: 7px var(--space-3); border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; }
+.ca-setting + .ca-setting, .ca-settings > * + * > .ca-setting { border-top: 1px solid var(--line); }
+.ca-setting.is-link { cursor: pointer; transition: background var(--dur-fast) var(--ease-standard); }
+.ca-setting.is-link:hover { background: var(--fill); }
+.ca-setting.is-link:focus-visible { outline-offset: -2px; }
+.ca-setting > .ca-icon { color: var(--ink-muted); }
+.ca-setting__text { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.ca-setting__value { flex: 0 1 auto; color: var(--ink-muted); }
+.ca-settings-section { flex: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.ca-settings-section__title { margin: var(--space-2) 0 0; padding: 0 var(--space-3); }
+.ca-setting:disabled { opacity: .45; cursor: not-allowed; }
+.ca-setting > .ca-btn, .ca-setting > .ca-badge { flex: none; }
+/* Fields, notes and button rows between the settings of a card */
+.ca-settings > :not(.ca-setting) { margin: var(--space-3); }
+.ca-settings > * + :not(.ca-setting) { margin-top: 0; }

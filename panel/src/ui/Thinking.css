@@ -1,0 +1,1 @@
+.ca-thinking { color: var(--ink-muted); background: linear-gradient(100deg, var(--ink-muted) 42%, var(--ink) 50%, var(--ink-muted) 58%) 100% 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: ca-shimmer var(--dur-shimmer) linear infinite; }

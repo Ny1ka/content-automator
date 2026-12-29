@@ -101,15 +101,14 @@ function AiModels({ settings, onSettings, onShowJobs }: SettingsSheetProps) {
   }
   return (
     <SettingsSection title="AI models" hint="The editor tries these in order and moves down the list when one can’t do a task. Everything here runs on this Mac.">
-      <SettingRow num="1" label="Rules" hint="Silence, loudness and layout rules" control={<Badge>Always on</Badge>} />
+      <SettingRow label="Rules" hint="Silence, loudness and layout rules" control={<Badge>Always on</Badge>} />
       <SettingRow
-        num="2"
         label="Apple on-device model"
         hint={t1 ? (t1.available ? 'Available on this Mac' : 'Not available on this Mac (needs Apple Intelligence)') : 'Checking'}
         control={<Toggle checked={!!t1?.available && settings.ai.tier1} disabled={!t1?.available} onChange={(v) => onSettings({ ai: { tier1: v } })} />}
       />
-      <SettingRow num="3" label="Qwen3.5 2B (local)" hint={t2hint} control={t2control} />
-      <SettingRow num="4" label="Cloud model" hint="Off · set up under Cloud key" control={<Badge>Off</Badge>} />
+      <SettingRow label="Qwen3.5 2B (local)" hint={t2hint} control={t2control} />
+      <SettingRow label="Cloud model" hint="Off · set up under Cloud key" control={<Badge>Off</Badge>} />
       {error ? (
         <Banner tone="danger" icon="alert" compact>
           {error}

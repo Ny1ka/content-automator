@@ -3,8 +3,8 @@ import { host } from '../api/host';
 import type { Deliverable, Job, Settings, SettingsPatch } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, fmtBytes, fmtClock, plainError } from '../app/format';
-import { fmtMMSS } from '../ui';
-import { Banner, Button, EmptyState, Field, JobRow, SettingRow, TextField, Toggle } from '../ui';
+import { fmtMMSS } from '../legacy';
+import { Banner, Button, EmptyState, Field, JobRow, SettingRow, TextField, Toggle } from '../legacy';
 import { usePresetNames } from '../presets/names';
 import { mapJob, sortJobs, type InsertBrief } from './mapJob';
 

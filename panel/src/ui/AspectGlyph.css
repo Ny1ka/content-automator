@@ -1,0 +1,2 @@
+.ca-aspect { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ca-aspect__frame { box-sizing: border-box; border: 1.5px solid var(--ink-muted); border-radius: 3px; }

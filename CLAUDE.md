@@ -12,7 +12,8 @@ Decisions are recorded in `docs/adr/`. The audit of the pre-v2 code is in `docs/
   - v2 packages land as top-level dirs here: `edit_ir/`, `ai/`, `index/`, `passes/`, `compile/`,
     `resolve_api/`, `engine/`, `styles/`, `polish/`. Each one gets added to pyright's `include`.
   - `tests/`: pytest. `spikes/`: throwaway probes, one ADR each.
-- `design/system/`: the UI design system (**read-only**; propose changes in `design/proposals/`).
+- `design/system-v2/`: the UI design system (**read-only**; propose changes in `design/proposals/`). The first
+  one is in `design/archive/system-v1/`. The chat UI's spec is `docs/CHAT_UI_SPEC.md`.
 - `panel/` (Phase 2): the Resolve Workflow Integration plugin (React + TS, pnpm).
 - `docs/`: master prompt, audit, ADRs.
 
@@ -70,16 +71,18 @@ Legacy CLIs still run as modules, e.g. `uv run python -m cli.transcribe_cli <vod
 
 ## Design system (UI work)
 
-- Lives in `design/system/`: `README.md` (principles, content rules), `tokens.json` (source of truth; dark
-  and light themes, type, spacing, radius, timing), `tokens.css`, `components/<Comp>/README.md` +
-  `preview.html`, a reference React `bundle.js` on `window.CA`, `index.d.ts`, and screen mockups
-  `ScreenJobs/Clips/Presets/Polish`.
+- Lives in `design/system-v2/`: `README.md` (principles, where everything lives, content rules),
+  `tokens.json` (source of truth; dark and light themes, type, spacing, radius, glass, timing),
+  `components/<Comp>/README.md` + `preview.html`, and a reference React `bundle.js` on `window.CA`. The
+  clickable prototype and its screens are in `design/proposals/mockups/chat/`.
+- `Scene` and `Backdrop` only dress the reference screenshots. Never port them.
 - **Port, don't import:** `panel/src/ui/<Component>.tsx` re-implements each component with the same name,
   props, `ca-` class names and CSS variables, plus vitest tests. The panel's `tokens.css` is generated from
   `tokens.json` at build time.
 - **Token guard:** a test fails if any panel `.tsx`/`.css` contains a raw hex color or a token-valued pixel
   size. Use the CSS variable.
-- Resolve panel is always `data-theme="dark"`. It must work at 360px and cap content at 560px. Use sentence
+- Over Resolve the panel is always `data-theme="dark"`; otherwise it follows the Mac. It must work at
+  320×420 and cap content at 560px. Use sentence
   case and verb-first buttons. Use Resolve's vocabulary. Status is never shown by color alone. All motion
   stops under Reduce Motion.
 - A screen with no mockup (Settings, first-run, Learn Style, Segments) gets a static HTML mockup for Nyika

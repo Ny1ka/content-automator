@@ -25,7 +25,7 @@ import {
   Progress,
   RangeTimeline,
   VersionList,
-} from '../ui';
+} from '../legacy';
 import { fromModel, gainWarning, planSay, versionRows } from './format';
 import './PolishScreen.css';
 

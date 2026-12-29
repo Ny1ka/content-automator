@@ -3,7 +3,7 @@ import type { Job, PresetDetail } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { plainError } from '../app/format';
 import { LEARN_STAGES } from '../jobs/mapJob';
-import { Badge, Banner, Button, Disclosure, Progress, SettingsSection, type Stage, Stages } from '../ui';
+import { Badge, Banner, Button, Disclosure, Progress, SettingsSection, type Stage, Stages } from '../legacy';
 import { shortDate } from './format';
 import { insertRules, learnedRows, type LearnedRow } from './learned';
 

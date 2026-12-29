@@ -5,7 +5,7 @@ import { detectResult, fakeState, fakeWebSocketClass, job, learnedPreset, learni
 import { App } from './App';
 import { DaemonProvider } from './daemon';
 import { TwitchSection } from '../settings/TwitchSection';
-import { PanelHeader, SettingRow, Toggle } from '../ui';
+import { PanelHeader, SettingRow, Toggle } from '../legacy';
 
 function mount(st: FakeState) {
   const WS = fakeWebSocketClass(st);
@@ -259,7 +259,7 @@ describe('clips', () => {
     expect(await screen.findByText('4 moments found in 1 m 58 s')).toBeInTheDocument();
     expect(screen.getByText(/From chat, loud reactions, loudness, speech and viewer clips\. Ran on this Mac\./)).toBeInTheDocument();
     const items = screen.getAllByRole('listitem', { name: /to/ });
-    expect(items.map((i) => within(i).getByText(/./, { selector: '.ca-clip__title' }).textContent)).toEqual([
+    expect(items.map((i) => within(i).getByText(/./, { selector: '.ca1-clip__title' }).textContent)).toEqual([
       'He checks his own Twitch numbers live',
       'Sketch is funny, he’s there',
       'Laser beam is better than Laser here',

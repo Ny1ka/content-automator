@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { cx } from './cx';
-import { Icon, type IconName } from './Icon';
+import { cx } from '../ui/cx';
+import { Icon, type IconName } from '../ui/Icon';
 import './Chip.css';
 
 export type ItemKind = 'zoom' | 'caption' | 'media' | 'sfx' | 'music' | 'cut' | 'effect' | 'clip' | 'range';
@@ -30,12 +30,12 @@ export interface ChipProps {
 
 export function Chip({ kind, icon, meta, selected, locked, onClick, className, children }: ChipProps) {
   const glyph = icon ?? (kind ? KIND_ICON[kind] : undefined);
-  const cls = cx('ca-chip', selected && 'is-selected', locked && 'is-locked', className);
+  const cls = cx('ca1-chip', selected && 'is-selected', locked && 'is-locked', className);
   const inner = (
     <>
       {glyph ? <Icon name={glyph} size={14} /> : null}
       <span>{children}</span>
-      {meta ? <span className="ca-chip__meta">{meta}</span> : null}
+      {meta ? <span className="ca1-chip__meta">{meta}</span> : null}
       {locked ? <Icon name="lock" size={12} label="Locked, outside range" /> : null}
     </>
   );

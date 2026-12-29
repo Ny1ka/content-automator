@@ -1,20 +1,30 @@
-/* Base and shared utilities (from design/system/components/bundle.css). */
-body { margin: 0; font-family: var(--font-sans); font-size: 13px; line-height: 20px; color: var(--ink); background: var(--bg-1); -webkit-font-smoothing: antialiased; }
+/* Base and shared utilities (from design/system-v2/components/bundle.css). */
+/* Content Automator Glass. Load after tokens.css. */
+body { margin: 0; font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; color: var(--ink); background: var(--panel-solid); -webkit-font-smoothing: antialiased; }
 .ca-row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .ca-stack { display: flex; flex-direction: column; gap: var(--space-3); }
 .ca-muted { color: var(--ink-muted); }
-.ca-faint { color: var(--ink-faint); }
+.ca-faint { color: var(--ink-muted); }
 .ca-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ca-spacer { flex: 1 1 auto; }
 .ca-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.ca-tc { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-.ca-card { box-sizing: border-box; background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-.ca-card.is-selected { border-color: var(--signal); }
-.ca-section-head { display: flex; align-items: center; gap: var(--space-2); }
-:where(.ca-btn, .ca-iconbtn, .ca-tab, .ca-seg__opt, .ca-chip, .ca-toggle__track, .ca-tl__item, .ca-preset, .ca-input, .ca-composer__input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.ca-spinner { width: 12px; height: 12px; border-radius: var(--radius-full); border: 2px solid currentColor; border-right-color: transparent; animation: ca-spin 700ms linear infinite; }
+.ca-tc { font-variant-numeric: tabular-nums; }
+.ca-icon { display: block; flex: none; }
+.ca-card { box-sizing: border-box; background: var(--fill); border-radius: var(--radius-lg); }
+:where(button, a, input, textarea, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ca-spinner { flex: none; box-sizing: border-box; width: 14px; height: 14px; border-radius: var(--radius-full); border: 2px solid currentColor; border-right-color: transparent; animation: ca-spin 800ms linear infinite; }
+/* Motion: every element rests in its finished look, and only the start is written here. */
+@keyframes ca-view { from { opacity: 0; transform: translateX(8px); } }
+@keyframes ca-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ca-word { from { opacity: 0; } }
+@keyframes ca-swap { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ca-menu { from { opacity: 0; transform: scale(.94) translateY(6px); } }
+@keyframes ca-sub { from { opacity: 0; transform: translateX(14px); } }
+@keyframes ca-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes ca-spin { to { transform: rotate(360deg); } }
+@keyframes ca-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; }
-  .ca-spinner { border-right-color: currentColor; opacity: .6; }
+ [class^="ca-"], [class*=" ca-"], [class^="ca-"]::before { transition: none !important; animation: none !important; }
+ .ca-thinking { background: none; -webkit-text-fill-color: currentColor; }
+ .ca-progress__track.is-indeterminate .ca-progress__fill { width: 100%; opacity: .35; }
 }

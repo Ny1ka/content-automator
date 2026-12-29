@@ -17,6 +17,6 @@ pnpm package        # build/com.contentautomator.panel; then run its install.sh 
 - `src/api/`: the JSON-RPC client and daemon discovery. `src/app/`: the shell and `useRpc`.
   `src/jobs`, `src/settings`, `src/firstrun`: the screens.
 - `tests/fakeDaemon.ts`: an in-memory daemon shared by vitest and Playwright.
-- `src/ui/`: ports of `design/system` components (same names, props, `ca-` classes, CSS variables).
-- `src/styles/tokens.css` is generated from `design/system/tokens.json`; never edit it.
+- `src/ui/`: ports of `design/system-v2` components (same names, props, `ca-` classes, CSS variables).
+- `src/styles/tokens.css` is generated from `design/system-v2/tokens.json`; never edit it.
 - `tests/tokenGuard.test.ts` fails on raw hex colors or pixel sizes that a token names.

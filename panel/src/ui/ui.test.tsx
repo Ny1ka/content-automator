@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as UI from '.';
 import {
-  Disclosure,
+  AspectGlyph,
+  Attachment,
   Badge,
   Banner,
   Button,
@@ -12,35 +13,39 @@ import {
   Chip,
   ClipCard,
   Composer,
-  EmptyState,
+  ContextStrip,
+  Disclosure,
+  EdgeTab,
+  EditList,
+  EditResult,
   Field,
   Icon,
   IconButton,
-  JobRow,
   MetricRow,
-  PanelHeader,
+  PanelBar,
   PlanPreview,
-  PresetCard,
+  PlusMenu,
   Progress,
-  RangeTimeline,
   SegmentedControl,
+  SettingRow,
   Slider,
   StatusBadge,
-  StyleScore,
-  Tabs,
   TextField,
+  Thinking,
   Timecode,
   Toggle,
   VersionList,
+  WorkSteps,
 } from '.';
 
 describe('parity with the design-system bundle', () => {
   it('exports every component the reference bundle puts on window.CA', () => {
-    const bundle = readFileSync(resolve(__dirname, '../../../design/system/components/bundle.js'), 'utf8');
+    const bundle = readFileSync(resolve(__dirname, '../../../design/system-v2/components/bundle.js'), 'utf8');
     const m = bundle.match(/Object\.assign\(CA, \{([\s\S]*?)\}\);/);
     const names = (m?.[1] ?? '').split(',').map((s) => s.split(':')[0]!.trim()).filter(Boolean);
     expect(names.length).toBeGreaterThan(25);
-    for (const n of names) expect(UI).toHaveProperty(n);
+    // Scene and Backdrop only dress the reference screenshots (a fake Resolve, a wallpaper).
+    for (const n of names.filter((x) => x !== 'Scene' && x !== 'Backdrop')) expect(UI).toHaveProperty(n);
   });
 });
 
@@ -89,11 +94,6 @@ describe('status', () => {
     expect(container.querySelector('.ca-badge__dot')).toBeNull();
   });
 
-  it('PanelHeader names the connection state in words', () => {
-    render(<PanelHeader connection="offline" />);
-    expect(screen.getByText('Resolve not found')).toBeInTheDocument();
-  });
-
   it('Progress is determinate with a value and indeterminate without', () => {
     const { rerender } = render(<Progress value={140} label="Indexing" />);
     expect(screen.getByRole('progressbar', { name: 'Indexing' })).toHaveAttribute('aria-valuenow', '100');
@@ -110,51 +110,9 @@ describe('status', () => {
     rerender(<Banner tone="signal" title="Built" />);
     expect(screen.getByRole('status')).toHaveTextContent('Built');
   });
-
-  it('EmptyState renders title, body and action', () => {
-    render(<EmptyState title="No clips yet" action={<Button>Detect clips</Button>}>Set In and Out points.</EmptyState>);
-    expect(screen.getByText('No clips yet')).toHaveClass('title');
-    expect(screen.getByRole('button', { name: 'Detect clips' })).toBeInTheDocument();
-  });
 });
 
 describe('navigation', () => {
-  const items = [
-    { id: 'jobs', label: 'Jobs' },
-    { id: 'clips', label: 'Clips', count: 3 },
-    { id: 'presets', label: 'Presets' },
-  ];
-
-  it('Tabs select on click and keep one tab stop', () => {
-    const onChange = vi.fn();
-    render(<Tabs items={items} onChange={onChange} />);
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1]);
-    fireEvent.click(tabs[1]!);
-    expect(onChange).toHaveBeenCalledWith('clips');
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('Tabs move with arrow keys, Home and End (keyboard-only use)', () => {
-    render(<Tabs items={items} />);
-    const list = screen.getByRole('tablist');
-    fireEvent.keyDown(list, { key: 'ArrowRight' });
-    expect(screen.getByRole('tab', { name: /Clips/ })).toHaveAttribute('aria-selected', 'true');
-    expect(document.activeElement).toBe(screen.getByRole('tab', { name: /Clips/ }));
-    fireEvent.keyDown(list, { key: 'End' });
-    expect(screen.getByRole('tab', { name: 'Presets' })).toHaveAttribute('aria-selected', 'true');
-    fireEvent.keyDown(list, { key: 'ArrowRight' });
-    expect(screen.getByRole('tab', { name: 'Jobs' })).toHaveAttribute('aria-selected', 'true');
-    fireEvent.keyDown(list, { key: 'ArrowLeft' });
-    expect(screen.getByRole('tab', { name: 'Presets' })).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('Tabs respect a controlled value', () => {
-    render(<Tabs items={items} value="presets" />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Jobs' }));
-    expect(screen.getByRole('tab', { name: 'Presets' })).toHaveAttribute('aria-selected', 'true');
-  });
-
   it('SegmentedControl is a radiogroup', () => {
     const onChange = vi.fn();
     render(
@@ -202,116 +160,13 @@ describe('forms', () => {
 });
 
 describe('editing', () => {
-  it('Chip is a toggle button only when clickable, and names a lock', () => {
-    const { rerender } = render(<Chip kind="zoom">Zoom</Chip>);
-    expect(screen.queryByRole('button')).toBeNull();
-    rerender(<Chip kind="zoom" selected onClick={() => undefined}>Zoom</Chip>);
-    expect(screen.getByRole('button', { name: 'Zoom' })).toHaveAttribute('aria-pressed', 'true');
-    rerender(<Chip kind="sfx" locked>Whoosh</Chip>);
-    expect(screen.getByRole('img', { name: 'Locked, outside range' })).toBeInTheDocument();
-  });
-
   it('Timecode uses the mono style', () => {
     render(<Timecode>01:00:42:12</Timecode>);
     expect(screen.getByText('01:00:42:12')).toHaveClass('ca-tc', 'timecode');
   });
-
-  it('RangeTimeline locks items outside the range', () => {
-    const onItemClick = vi.fn();
-    render(
-      <RangeTimeline
-        start={0}
-        end={30}
-        range={[8, 20]}
-        onItemClick={onItemClick}
-        lanes={[{ name: 'Zoom', items: [{ id: 'in', start: 9, end: 13, label: 'zoom in' }, { id: 'out', start: 22, end: 26, label: 'zoom out' }] }]}
-      />,
-    );
-    expect(screen.getByRole('group', { name: 'Timeline, selected range 00:08 to 00:20' })).toBeInTheDocument();
-    const inside = screen.getByRole('button', { name: 'zoom in' });
-    const outside = screen.getByRole('button', { name: 'zoom out' });
-    expect(outside).toBeDisabled();
-    expect(outside).toHaveClass('is-locked');
-    fireEvent.click(inside);
-    expect(onItemClick).toHaveBeenCalledWith('in');
-    expect(inside.style.left).toBe('30%');
-  });
-});
-
-describe('cards', () => {
-  it('JobRow shows status, stages with their state for screen readers, and progress', () => {
-    render(
-      <JobRow title="Index" status="running" progress={50} stage="Vision" stages={[{ name: 'Proxy', status: 'done' }, { name: 'Vision', status: 'active' }]} />,
-    );
-    expect(screen.getByText('Running')).toBeInTheDocument();
-    expect(screen.getByText(', done')).toHaveClass('ca-visually-hidden');
-    expect(screen.getByRole('progressbar', { name: 'Vision' })).toHaveAttribute('aria-valuenow', '50');
-  });
-
-  it('ClipCard explains the pick and exposes approve/reject', () => {
-    const onApprove = vi.fn();
-    render(
-      <ClipCard
-        title="Guesses Peru from one bollard"
-        type="Funny"
-        start="1:52:53"
-        end="1:53:20"
-        signals={[{ icon: 'laugh', label: 'Laughter' }]}
-        status="approved"
-        onApprove={onApprove}
-      />,
-    );
-    expect(screen.getByRole('list', { name: 'Why it was picked' })).toHaveTextContent('Laughter');
-    const approve = screen.getByRole('button', { name: 'Approve clip' });
-    expect(approve).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(approve);
-    expect(onApprove).toHaveBeenCalledOnce();
-    expect(screen.getByText('1:52:53 → 1:53:20')).toBeInTheDocument();
-  });
-
-  it('PresetCard pluralizes references', () => {
-    const { rerender } = render(<PresetCard name="Shorts" aspect="9:16" refs={1} />);
-    expect(screen.getByText('9:16 · 1 reference')).toBeInTheDocument();
-    rerender(<PresetCard name="Shorts" aspect="9:16" refs={3} learned="learned today" selected />);
-    expect(screen.getByText('9:16 · 3 references · learned today')).toBeInTheDocument();
-    expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
-  });
 });
 
 describe('polish', () => {
-  it('ChatMessage labels the editor', () => {
-    render(<ChatMessage role="editor" meta="on this Mac">Two changes.</ChatMessage>);
-    expect(screen.getByText('Editor · on this Mac')).toBeInTheDocument();
-  });
-
-  it('Composer sends on Enter, keeps Shift+Enter, never sends blank text', () => {
-    const onSend = vi.fn();
-    render(<Composer onSend={onSend} />);
-    const box = screen.getByRole('textbox', { name: 'Polish request' });
-    fireEvent.change(box, { target: { value: '   ' } });
-    fireEvent.keyDown(box, { key: 'Enter' });
-    expect(onSend).not.toHaveBeenCalled();
-    fireEvent.change(box, { target: { value: 'bigger captions' } });
-    fireEvent.keyDown(box, { key: 'Enter', shiftKey: true });
-    expect(onSend).not.toHaveBeenCalled();
-    fireEvent.keyDown(box, { key: 'Enter' });
-    expect(onSend).toHaveBeenCalledWith('bigger captions');
-    expect(box).toHaveValue('');
-  });
-
-  it('PlanPreview counts changes and switches to an applied badge', () => {
-    const onApply = vi.fn();
-    const ops = [{ verb: 'Set', target: 'caption_0007.size' }];
-    const { rerender } = render(<PlanPreview ops={ops} version="v4" onApply={onApply} />);
-    expect(screen.getByText('Plan · 1 change')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Apply as v4' }));
-    expect(onApply).toHaveBeenCalledOnce();
-    rerender(<PlanPreview ops={[...ops, ...ops]} version="v4" status="applied" />);
-    expect(screen.getByText('Plan · 2 changes')).toBeInTheDocument();
-    expect(screen.getByText('Applied as v4')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
-  });
-
   it('VersionList reverts non-current versions', () => {
     const onRevert = vi.fn();
     render(
@@ -339,11 +194,6 @@ describe('quality', () => {
     expect(screen.getByText('Low')).toBeInTheDocument();
     expect(screen.getByText('References 1–4/min')).toBeInTheDocument();
   });
-
-  it('StyleScore shows the number in display type', () => {
-    render(<StyleScore score={92} />);
-    expect(screen.getByText('92')).toHaveClass('display');
-  });
 });
 
 describe('Disclosure', () => {
@@ -359,5 +209,213 @@ describe('Disclosure', () => {
     expect(screen.getByText('Zoom size, caption size')).toBeInTheDocument();
     await userEvent.click(summary); // keyboard opening is native <details>, checked in the e2e run
     expect(details.open).toBe(true);
+  });
+});
+
+describe('the chat', () => {
+  it('ChatMessage says who is talking, and only streams a reply that just arrived', () => {
+    const { container, rerender } = render(<ChatMessage role="editor" text="Done in 2:41." />);
+    expect(screen.getByText('Editor:')).toHaveClass('ca-visually-hidden');
+    expect(container.querySelector('.ca-word')).toBeNull();
+    rerender(<ChatMessage role="editor" text="Done in 2:41." stream />);
+    expect(container.querySelectorAll('.ca-word')).toHaveLength(3);
+    expect(container.querySelector('.ca-msg__body')).toHaveTextContent('Done in 2:41.');
+  });
+
+  it('Composer sends on Enter, keeps Shift+Enter, never sends blank text or a half-typed composition', () => {
+    const onSend = vi.fn();
+    render(<Composer onSend={onSend} />);
+    const box = screen.getByRole('textbox', { name: 'Message the editor' });
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    fireEvent.change(box, { target: { value: '   ' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    fireEvent.change(box, { target: { value: 'bigger captions' } });
+    fireEvent.keyDown(box, { key: 'Enter', shiftKey: true });
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onSend).toHaveBeenCalledWith('bigger captions');
+    expect(box).toHaveValue('');
+  });
+
+  it('Composer shows Stop while it works, and Send again once there is text', () => {
+    const onStop = vi.fn();
+    render(<Composer working onStop={onStop} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(onStop).toHaveBeenCalledOnce();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'the other game' } });
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+  });
+
+  it('Composer sends attachments without text, and lets a pasted link become one', () => {
+    const onSend = vi.fn();
+    const onRemove = vi.fn();
+    const onPaste = vi.fn(() => true);
+    render(<Composer onSend={onSend} attachments={[{ name: 'a.mkv', meta: 'Footage' }]} onRemoveAttachment={onRemove} onPasteText={onPaste} />);
+    fireEvent.paste(screen.getByRole('textbox'), { clipboardData: { getData: () => 'https://twitch.tv/videos/1' } });
+    expect(onPaste).toHaveBeenCalledWith('https://twitch.tv/videos/1');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.mkv' }));
+    expect(onRemove).toHaveBeenCalledWith(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSend).toHaveBeenCalledWith('');
+  });
+
+  it('PlusMenu works from the keyboard: opens, goes into a list and back out, closes on Escape', async () => {
+    const onPick = vi.fn();
+    render(
+      <PlusMenu
+        onPick={onPick}
+        items={[
+          { id: 'video', label: 'Add video', icon: 'film' },
+          { id: 'style', label: 'Style', icon: 'wand', items: [{ id: 'style:tt', label: 'TikTok', aspect: '9:16', checked: true }] },
+        ]}
+      />,
+    );
+    const add = screen.getByRole('button', { name: 'Add' });
+    await userEvent.click(add);
+    expect(screen.getByRole('menuitem', { name: 'Add video' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByRole('menuitemradio', { name: 'TikTok' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('menuitemradio', { name: 'TikTok' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    expect(screen.getByRole('menuitem', { name: 'Style' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(add).toHaveFocus();
+    await userEvent.click(add);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add video' }));
+    expect(onPick).toHaveBeenCalledWith('video');
+  });
+
+  it('ContextStrip shows the footage, the style, and a range that can be cleared', async () => {
+    const onClearRange = vi.fn();
+    const onStyle = vi.fn();
+    render(
+      <ContextStrip
+        source="Streams folder"
+        range="0:00–0:03"
+        onClearRange={onClearRange}
+        onStyle={onStyle}
+        styles={[{ id: 'none', label: 'As I describe it', aspect: '' }, { id: 'tt', label: 'TikTok', aspect: '9:16', checked: true }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Stop using the range' }));
+    expect(onClearRange).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole('button', { name: 'Style: TikTok' }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'As I describe it' }));
+    expect(onStyle).toHaveBeenCalledWith('none');
+  });
+
+  it('WorkSteps is one line that opens to every step', () => {
+    render(<WorkSteps eta="About 3 min left" steps={[{ label: 'Found the moment', status: 'done' }, { label: 'Adding captions', status: 'active' }]} />);
+    const line = screen.getByRole('button', { name: /Adding captions/ });
+    expect(line).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(line);
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText(', done')).toHaveClass('ca-visually-hidden');
+  });
+
+  it('WorkSteps says when it is paused, and sums up when it is done', () => {
+    const { rerender } = render(<WorkSteps paused eta="About 3 min left" steps={[{ label: 'Adding captions', status: 'active' }]} />);
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.queryByText('About 3 min left')).toBeNull();
+    rerender(<WorkSteps summary="Edited in 2:41" steps={[{ label: 'Adding captions', status: 'done' }]} />);
+    expect(screen.getByRole('button', { name: 'Edited in 2:41' })).toBeInTheDocument();
+  });
+
+  it('EditResult opens, plays and reveals the edit; Open is quiet when a plan has the main button', () => {
+    const onOpen = vi.fn();
+    const onPlay = vi.fn();
+    const props = { title: 'Bot battle', range: '1:12:04–1:13:01', match: 'Matches TikTok', onOpen, onPlay, onReveal: vi.fn() };
+    const { rerender } = render(<EditResult {...props} />);
+    const open = screen.getByRole('button', { name: 'Open in Resolve' });
+    expect(open).toHaveClass('ca-btn--primary');
+    fireEvent.click(open);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(onPlay).toHaveBeenCalledOnce();
+    rerender(<EditResult {...props} quiet openLabel="Open video" />);
+    expect(screen.getByRole('button', { name: 'Open video' })).toHaveClass('ca-btn--secondary');
+  });
+
+  it('PlanPreview lists the changes, then says which version they became, with Undo', () => {
+    const onApply = vi.fn();
+    const onUndo = vi.fn();
+    const ops = [{ kind: 'caption' as const, label: 'Bigger captions', detail: '64 to 84' }];
+    const { rerender } = render(<PlanPreview ops={ops} version="v4" onApply={onApply} onDiscard={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'Plan' })).toHaveTextContent('Bigger captions64 to 84');
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onApply).toHaveBeenCalledOnce();
+    rerender(<PlanPreview ops={ops} version="v4" status="applied" onUndo={onUndo} />);
+    expect(screen.getByText('Applied as v4')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(onUndo).toHaveBeenCalledOnce();
+  });
+
+  it('ClipCard picks on the card and plays on the picture', () => {
+    const onToggle = vi.fn();
+    const onPlay = vi.fn();
+    render(<ClipCard title="Guesses Peru" why="Big laugh" duration="0:27" status="approved" onToggle={onToggle} onPlay={onPlay} />);
+    const pick = screen.getByRole('button', { name: /^Guesses Peru/ });
+    expect(pick).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(pick);
+    fireEvent.click(screen.getByRole('button', { name: 'Play Guesses Peru' }));
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(onPlay).toHaveBeenCalledOnce();
+  });
+
+  it('EditList shows the newest few and offers the rest', () => {
+    const onAll = vi.fn();
+    const items = [1, 2, 3, 4].map((n) => ({ id: `t${n}`, label: `Edit ${n}`, when: 'Now', working: n === 1 }));
+    render(<EditList items={items} limit={3} total={12} onAll={onAll} />);
+    expect(screen.getByRole('img', { name: 'Working' })).toBeInTheDocument();
+    expect(screen.queryByText('Edit 4')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View all (12)' }));
+    expect(onAll).toHaveBeenCalledOnce();
+  });
+
+  it('PanelBar names every button', () => {
+    render(<PanelBar title="Bot battle" onBack={vi.fn()} onNew={vi.fn()} onSettings={vi.fn()} onMinimize={vi.fn()} />);
+    for (const name of ['Back', 'New edit', 'Settings', 'Minimize to the edge']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  });
+
+  it('EdgeTab says what is happening while the panel is away', () => {
+    const { rerender } = render(<EdgeTab open state="working" />);
+    expect(screen.getByRole('button', { name: 'Open Content Automator, working' })).toBeInTheDocument();
+    rerender(<EdgeTab open state="done" />);
+    expect(screen.getByRole('button', { name: 'Open Content Automator, edit ready' })).toBeInTheDocument();
+  });
+
+  it('Thinking is announced; Attachment and AspectGlyph render', () => {
+    render(
+      <>
+        <Thinking text="Looking" />
+        <Attachment name="vod.mkv" meta="Footage" />
+        <AspectGlyph aspect="9:16" />
+        <Chip label="0:00-0:03" kind="range" />
+      </>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Looking');
+    expect(screen.getByText('vod.mkv')).toBeInTheDocument();
+    expect(screen.getByText('0:00-0:03')).toBeInTheDocument();
+  });
+
+  it('SettingRow is a page link, a pick, a switch or a button', () => {
+    const go = vi.fn();
+    const flip = vi.fn();
+    render(
+      <>
+        <SettingRow kind="link" label="Folders" value="2" onClick={go} />
+        <SettingRow kind="pick" label="TikTok" checked onClick={go} />
+        <SettingRow kind="toggle" label="Sounds" checked onChange={flip} />
+        <SettingRow kind="button" label="Storage" action="Free up space" onClick={go} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Folders/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'TikTok' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Free up space' }));
+    expect(go).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByRole('switch', { name: 'Sounds' }));
+    expect(flip).toHaveBeenCalledWith(false);
   });
 });

@@ -59,7 +59,7 @@ there.
    range changes. Everything outside it stays identical (§7.8).
 9. **Non-destructive.** Never modify or delete the user's source media or their own timelines.
    Every generated or polished result is a new timeline version.
-10. **A clean, consistent UI built from the design system.** Every screen follows `design/system/`
+10. **A clean, consistent UI built from the design system.** Every screen follows `design/system-v2/`
    (tokens, components, screen mockups, content rules). The UI shows scope and reasons: what will
    change, why a clip was picked, how close an edit is to its references (§7.10).
 
@@ -436,8 +436,8 @@ Each pass is a pure function `(IR, context, style) -> IR` with unit tests and pr
 
 ### 7.10 UI & design system
 
-The design system lives in `design/system/` and is the UI's source of truth. **Read
-`design/system/README.md` first**, then each component's `components/<Comp>/README.md` before you
+The design system lives in `design/system-v2/` and is the UI's source of truth. **Read
+`design/system-v2/README.md` first**, then each component's `components/<Comp>/README.md` before you
 build it. It contains:
 
 - `tokens.json` (colors in a `dark` and a `light` theme, type styles, spacing, radius, shadow,
@@ -452,7 +452,7 @@ build it. It contains:
 - **Port, don't import.** The panel re-implements the reference components as typed React
   modules (`panel/src/ui/<Component>.tsx`) with the **same names, props, `ca-` class names and CSS
   variables**, plus unit tests. Copy `bundle.css` into the panel as the starting stylesheet and split it
-  per component. Generate the panel's `tokens.css` from `design/system/tokens.json` at build time
+  per component. Generate the panel's `tokens.css` from `design/system-v2/tokens.json` at build time
   (a small script) so values live in one place. Never paste hex values or pixel sizes into components;
   use tokens.
 - **Dark theme in Resolve**, always (`data-theme="dark"`). The light theme exists for the standalone
@@ -582,8 +582,8 @@ tracked metric regresses > 20%.
 - **When stuck** on a Resolve API behavior: write a minimal probe script in `spikes/`, record findings
   in an ADR, and don't guess.
 - **UI discipline:** build screens only from `panel/src/ui` components and tokens. Match the screen
-  mockups in `design/system/components/Screen*/`. Before building a screen that has no mockup, show a
-  static mockup first (§7.10). Treat `design/system/` as read-only. Propose changes in
+  mockups in `design/system-v2/components/Screen*/`. Before building a screen that has no mockup, show a
+  static mockup first (§7.10). Treat `design/system-v2/` as read-only. Propose changes in
   `design/proposals/`, and once Nyika approves, update the system files and the panel together in one
   commit.
 
@@ -595,7 +595,7 @@ tracked metric regresses > 20%.
 - M0.2 Tooling: uv project, ruff, pyright, pytest, hypothesis, pre-commit, CI workflow. Existing
   tests pass.
 - M0.3 `CLAUDE.md`, `docs/adr/0001-architecture.md` (this spec's architecture, adapted to findings).
-  Confirm `design/system/README.md` is present and summarize the design system in `CLAUDE.md`
+  Confirm `design/system-v2/README.md` is present and summarize the design system in `CLAUDE.md`
   (where it lives, the porting rule, the token guard).
 - M0.4 Spikes (`spikes/`), each with an ADR: (a) connect to Resolve Studio 21.1+ from an external
   Python process and from a Workflow Integration plugin "hello world"; (b) read timeline mark in/out

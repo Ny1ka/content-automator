@@ -3,16 +3,16 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const root = resolve(__dirname, '..');
-const tokens = JSON.parse(readFileSync(resolve(root, '../design/system/tokens.json'), 'utf8'));
+const tokens = JSON.parse(readFileSync(resolve(root, '../design/system-v2/tokens.json'), 'utf8'));
 const px = (group: string) => new Set<number>(tokens[group].tokens.map((t: { value: string }) => parseFloat(t.value)));
 const SPACE = px('spacing');
 const RADIUS = px('radius');
-const SIZE = new Set([...px('size')].filter((v) => v < 100)); // control heights, lane height
+const SIZE = new Set([...px('size')].filter((v) => v < 100)); // control heights
 
 // Which token family a property's pixel values belong to.
 const FAMILY: Array<[RegExp, Set<number>, string]> = [
   [/^(gap|row-gap|column-gap|padding(-\w+)?|margin(-\w+)?|inset|top|right|bottom|left)$/, SPACE, 'space-*'],
-  [/^(height|min-height|max-height|width|min-width|max-width)$/, SIZE, 'control-* / lane-h'],
+  [/^(height|min-height|max-height|width|min-width|max-width)$/, SIZE, 'control-*'],
   [/^border(-\w+)*-radius$/, RADIUS, 'radius-*'],
 ];
 
@@ -63,7 +63,7 @@ it('uses tokens instead of token-valued pixel sizes', () => {
 });
 
 it('catches a violation (self-test)', () => {
-  const css = '.x { gap: 8px; height: 28px; border-radius: 6px; color: #fff; }';
+  const css = '.x { gap: 8px; height: 30px; border-radius: 6px; color: #fff; }';
   const hits = [...css.matchAll(/([a-z-]+)\s*:\s*([^;{}]+)/g)].filter(([, p, v]) => {
     const fam = FAMILY.find(([re]) => re.test(p!));
     return fam && [...v!.matchAll(/(\d+)px/g)].some((x) => fam[1].has(Number(x[1])));

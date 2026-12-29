@@ -3,7 +3,7 @@ import type { Job, Settings, SettingsPatch } from '../api/types';
 import { FolderField } from '../app/FolderField';
 import { useDaemon, useRpc } from '../app/daemon';
 import { fmtEta, plainError } from '../app/format';
-import { Badge, Banner, Button, PresetCard, Progress, Stages, type Stage } from '../ui';
+import { Badge, Banner, Button, PresetCard, Progress, Stages, type Stage } from '../legacy';
 
 const STEPS = ['Resolve', 'Folders', 'Models'];
 
@@ -18,7 +18,7 @@ export function FirstRun({ settings, onSettings }: FirstRunProps) {
   const next = () => setStep((s) => s + 1);
   const back = () => setStep((s) => Math.max(0, s - 1));
   return (
-    <div className="ca-step">
+    <div className="ca-fr">
       {step < STEPS.length ? <Counter step={step} /> : null}
       {step === 0 ? <ResolveStep onNext={next} onHeadless={async () => { await onSettings({ headless: true }); next(); }} /> : null}
       {step === 1 ? <FoldersStep settings={settings} onSettings={onSettings} onBack={back} onNext={next} /> : null}
@@ -31,7 +31,7 @@ export function FirstRun({ settings, onSettings }: FirstRunProps) {
 function Counter({ step }: { step: number }) {
   const stages: Stage[] = STEPS.map((name, i) => ({ name, status: i < step ? 'done' : i === step ? 'active' : 'pending' }));
   return (
-    <div className="ca-step__counter">
+    <div className="ca-fr__counter">
       <span className="caption ca-muted">{`Step ${step + 1} of ${STEPS.length}`}</span>
       <Stages stages={stages} />
     </div>

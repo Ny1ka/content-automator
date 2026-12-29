@@ -1,0 +1,5 @@
+.ca-msg { max-width: 100%; }
+.ca-msg--user .ca-msg__body { padding: var(--space-2) var(--space-3); border-radius: var(--radius-lg); background: var(--fill); }
+.ca-msg__body { white-space: pre-wrap; text-wrap: pretty; }
+.ca-msg.is-entering, .ca-result.is-entering, .ca-plan.is-entering, .ca-clip.is-entering { animation: ca-rise var(--dur-base) var(--ease-out); }
+.ca-word { animation: ca-word var(--dur-base) var(--ease-standard) backwards; }

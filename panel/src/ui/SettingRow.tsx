@@ -1,63 +1,94 @@
 import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react';
+import { AspectGlyph } from './AspectGlyph';
+import { Button } from './Button';
+import { Icon, type IconName } from './Icon';
 import { Toggle } from './Toggle';
 import './SettingRow.css';
 
 export interface SettingRowProps {
+  /** link opens a page, pick is one of a list, toggle/button/text as named. Default: `control`, else link. */
+  kind?: 'link' | 'toggle' | 'pick' | 'button' | 'text';
   label: ReactNode;
   hint?: ReactNode;
-  /** Shown before the label in mono (the AI model order). */
-  num?: string;
-  /** The control on the right. A Toggle gets labelledBy/describedBy wired to this row. */
+  value?: string;
+  icon?: IconName;
+  aspect?: string;
+  /** `button`: what the button says */
+  action?: string;
+  checked?: boolean;
+  disabled?: boolean;
+  busy?: boolean;
+  onClick?: () => void;
+  onChange?: (checked: boolean) => void;
+  /** Any other control on the right (a badge, two buttons, a segmented control). */
   control?: ReactNode;
 }
 
-/** One setting: label and muted hint on the left, the control on the right (proposal, CHECKPOINT 2a). */
-export function SettingRow({ label, hint, num, control }: SettingRowProps) {
+/** One setting: label and quiet hint on the left, the value or control on the right. */
+export function SettingRow({ kind, label, hint, value, icon, aspect, action, checked, disabled, busy, onClick, onChange, control }: SettingRowProps) {
   const id = useId();
   const labelId = `${id}-label`;
   const hintId = hint ? `${id}-hint` : undefined;
+  const text = (
+    <>
+      {aspect ? <AspectGlyph aspect={aspect} size={18} /> : icon ? <Icon name={icon} size={18} /> : null}
+      <span className="ca-setting__text">
+        <span id={labelId}>{label}</span>
+        {hint ? (
+          <span id={hintId} className="caption ca-muted">
+            {hint}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+  const what = kind ?? (control !== undefined ? 'text' : 'link');
+  if (what === 'link' || what === 'pick') {
+    return (
+      <button type="button" className="ca-setting is-link" onClick={onClick} disabled={disabled} aria-pressed={what === 'pick' ? !!checked : undefined}>
+        {text}
+        {value ? <span className="ca-setting__value ca-truncate">{value}</span> : null}
+        {what === 'link' ? <Icon name="chevron-right" size={14} /> : checked ? <Icon name="check" size={16} /> : null}
+      </button>
+    );
+  }
   const wired =
     isValidElement(control) && control.type === Toggle
       ? cloneElement(control as ReactElement<{ labelledBy?: string; describedBy?: string }>, { labelledBy: labelId, describedBy: hintId })
       : control;
   return (
     <div className="ca-setting">
-      {num ? (
-        <span className="timecode ca-setting__num" aria-hidden>
-          {num}
-        </span>
+      {text}
+      {what === 'toggle' ? <Toggle checked={!!checked} disabled={disabled} onChange={onChange} labelledBy={labelId} describedBy={hintId} /> : null}
+      {what === 'button' ? (
+        <Button size="sm" onClick={onClick} disabled={disabled} loading={busy} aria-describedby={labelId}>
+          {action}
+        </Button>
       ) : null}
-      <div className="ca-setting__text">
-        <span id={labelId} className="body">
-          {label}
-        </span>
-        {hint ? (
-          <span id={hintId} className="caption ca-muted">
-            {hint}
-          </span>
-        ) : null}
-      </div>
+      {value && what === 'text' ? <span className="ca-setting__value ca-truncate">{value}</span> : null}
       {wired ?? null}
     </div>
   );
 }
 
 export interface SettingsSectionProps {
-  title: string;
+  title?: string;
   hint?: ReactNode;
   children: ReactNode;
 }
 
-/** A heading, an optional caption, then a card of SettingRows separated by hairlines. */
+/** A card of SettingRows separated by hairlines, with an optional heading above and a quiet note below. */
 export function SettingsSection({ title, hint, children }: SettingsSectionProps) {
   const id = useId();
   return (
-    <section className="ca-settings-section" aria-labelledby={id}>
-      <h2 id={id} className="heading">
-        {title}
-      </h2>
-      {hint ? <p className="caption ca-muted">{hint}</p> : null}
-      <div className="ca-card ca-settings-section__card">{children}</div>
+    <section className="ca-settings-section" aria-labelledby={title ? id : undefined}>
+      {title ? (
+        <h3 id={id} className="heading ca-settings-section__title">
+          {title}
+        </h3>
+      ) : null}
+      <div className="ca-settings">{children}</div>
+      {hint ? <p className="caption ca-panel__note">{hint}</p> : null}
     </section>
   );
 }

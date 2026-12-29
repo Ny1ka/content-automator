@@ -1,4 +1,4 @@
-import type { JobRowProps, JobStatus, Stage } from '../ui';
+import type { JobRowProps, JobStatus, Stage } from '../legacy';
 import type { Job } from '../api/types';
 import { basename, fmtClock, fmtEta, plainError } from '../app/format';
 

@@ -45,8 +45,8 @@ function firstRun(resolveOk: boolean): FakeState {
 
 async function axe(page: Page, label: string) {
   // Rejected clip cards are dimmed to 55% by the design system; see design/proposals/ClipCard-rejected-contrast.md.
-  const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('.ca-clip.is-rejected').analyze();
-  expect(res.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('.ca1-clip.is-rejected').analyze();
+  expect(res.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(' ') + " " + JSON.stringify(n.any[0]?.data)).join(', ')}`)).toEqual([]);
 }
 
 async function noOverflow(page: Page) {
@@ -79,8 +79,8 @@ for (const width of WIDTHS) {
       await page.keyboard.press('Enter');
       await page.getByRole('textbox', { name: 'How should it be edited?' }).fill(MOCKUP_GUIDANCE);
       // the chips come back a moment after typing stops (debounced)
-      await expect(page.locator('.ca-chip', { hasText: 'Where I lose to the bot' })).toBeVisible();
-      await expect(page.locator('.ca-chip', { hasText: 'No music' })).toBeVisible();
+      await expect(page.locator('.ca1-chip', { hasText: 'Where I lose to the bot' })).toBeVisible();
+      await expect(page.locator('.ca1-chip', { hasText: 'No music' })).toBeVisible();
       await expect(page.getByText('Indexed')).toBeVisible();
       await page.locator('summary', { hasText: 'More options' }).click();
       await expect(page).toHaveScreenshot(`edit-filled-${width}.png`, { fullPage: true });
@@ -154,7 +154,7 @@ for (const width of WIDTHS) {
       await page.goto('/');
       await page.getByRole('tab', { name: 'Clips' }).click();
       await expect(page.getByText('4 moments found in 1 m 58 s')).toBeVisible();
-      await expect(page.locator('.ca-thumb__img').first()).toBeVisible();
+      await expect(page.locator('.ca1-thumb__img').first()).toBeVisible();
       await expect(page).toHaveScreenshot(`clips-${width}.png`, { fullPage: true });
       await axe(page, 'clips');
       await noOverflow(page);

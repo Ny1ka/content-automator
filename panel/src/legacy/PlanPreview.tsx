@@ -1,6 +1,6 @@
-import { Badge } from './Badge';
-import { Banner } from './Banner';
-import { Button } from './Button';
+import { Badge } from '../ui/Badge';
+import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
 import './PlanPreview.css';
 
 export interface PlanOp {
@@ -24,22 +24,22 @@ export interface PlanPreviewProps {
 export function PlanPreview({ ops, range, version, warning, status, applying, onApply, onDiscard }: PlanPreviewProps) {
   const n = ops.length;
   return (
-    <section className="ca-card ca-plan" aria-label="Plan preview">
-      <header className="ca-plan__head">
+    <section className="ca-card ca1-plan" aria-label="Plan preview">
+      <header className="ca1-plan__head">
         <span className="heading">{`Plan · ${n} change${n === 1 ? '' : 's'}`}</span>
-        {range ? <span className="ca-plan__range ca-tc caption">{range}</span> : null}
+        {range ? <span className="ca1-plan__range ca-tc caption">{range}</span> : null}
       </header>
-      <ol className="ca-plan__ops">
+      <ol className="ca1-plan__ops">
         {ops.map((o, i) => (
-          <li key={i} className="ca-op">
-            <span className="ca-op__verb">{o.verb}</span>
-            <span className="ca-op__target code">{o.target}</span>
-            {o.detail ? <span className="ca-op__detail caption ca-muted">{o.detail}</span> : null}
+          <li key={i} className="ca1-op">
+            <span className="ca1-op__verb">{o.verb}</span>
+            <span className="ca1-op__target code">{o.target}</span>
+            {o.detail ? <span className="ca1-op__detail caption ca-muted">{o.detail}</span> : null}
           </li>
         ))}
       </ol>
       {warning ? <Banner tone="warn" compact title={warning} /> : null}
-      <footer className="ca-plan__foot">
+      <footer className="ca1-plan__foot">
         {status === 'applied' ? (
           <Badge tone="signal" icon="check">{`Applied as ${version}`}</Badge>
         ) : (

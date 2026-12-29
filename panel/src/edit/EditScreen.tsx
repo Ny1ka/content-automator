@@ -28,7 +28,7 @@ import {
   Thumb,
   type IconName,
   type ItemKind,
-} from '../ui';
+} from '../legacy';
 import { altLabel, editStages, editorSay, fmtHMS, footageMeta, footageOf, footageSummary, isLink, readingLabel, refLabel, startHint } from './format';
 import './EditScreen.css';
 

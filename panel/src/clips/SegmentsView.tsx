@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BuildPreset, Segment, SegmentSource } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, plainError } from '../app/format';
-import { Badge, Banner, Button, EmptyState, Field, SegmentedControl, SettingRow, TextArea, TextField } from '../ui';
+import { Badge, Banner, Button, EmptyState, Field, SegmentedControl, SettingRow, TextArea, TextField } from '../legacy';
 import { hms, mss, typeLabel } from './ClipsScreen';
 
 const SOURCES: { value: SegmentSource; label: string }[] = [

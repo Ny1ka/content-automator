@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Badge, type Tone } from './Badge';
-import { IconButton } from './IconButton';
+import { Badge, type Tone } from '../ui/Badge';
+import { IconButton } from '../ui/IconButton';
 import './PanelHeader.css';
 
 export type Connection = 'connected' | 'offline' | 'headless';

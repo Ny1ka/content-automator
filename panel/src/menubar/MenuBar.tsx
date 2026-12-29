@@ -6,7 +6,7 @@ import type { Deliverable, Job } from '../api/types';
 import { DaemonProvider, useDaemon, useRpc } from '../app/daemon';
 import { basename, plainError } from '../app/format';
 import { jobTitle, mapJob } from '../jobs/mapJob';
-import { Banner, Button, EmptyState, IconButton, JobRow, PanelHeader, Toggle, type Connection } from '../ui';
+import { Banner, Button, EmptyState, IconButton, JobRow, PanelHeader, Toggle, type Connection } from '../legacy';
 import './MenuBar.css';
 
 /** The menu-bar app's popover (M7.2, design/proposals/MenuBar.md): start work, watch it, get the results. */
