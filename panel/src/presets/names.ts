@@ -11,5 +11,6 @@ export const BUILTIN_NAMES: Record<string, string> = {
 export function usePresetNames(): (slug: string) => string {
   const list = useRpc('presets.list');
   const names = new Map((list.data?.presets ?? []).map((p) => [p.slug, p.name]));
-  return (slug) => names.get(slug) ?? BUILTIN_NAMES[slug] ?? slug;
+  // "No style" still starts these screens' builds from the vertical short (panel_api.default_preset)
+  return (slug) => names.get(slug === 'none' ? 'shorts_9x16' : slug) ?? BUILTIN_NAMES[slug === 'none' ? 'shorts_9x16' : slug] ?? slug;
 }

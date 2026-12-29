@@ -15,10 +15,13 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
+from .api import eta_from_rate
 
 log = logging.getLogger("engine.edit")
 
@@ -225,7 +228,12 @@ def understand(guidance: str, *, style_aspect: str | None = None) -> Understandi
         which_label = None
         words = [w for w in left.split() if len(w) > 2]
         styleish = [w for w in words if _STYLE_WORDS.search(w) or w in ("lots", "more", "less", "fewer", "plenty")]
-        if len(words) >= 2 and len(styleish) * 2 < len(words):
+        # one word is enough when it's plainly the part: "a short of the raid"
+        named = len(words) == 1 and re.search(rf"\b(?:of|from) (?:the|my|our|that) {re.escape(words[0])}\b", lowered)
+        if named and not styleish:
+            u.which = words[0]
+            which_label = f"The {words[0]}"
+        elif len(words) >= 2 and len(styleish) * 2 < len(words):
             u.which = " ".join(words)
             which_label = _sentence(re.sub(r"\bi\b", "I", u.which))
         elif words:
@@ -360,6 +368,29 @@ def find_moments(views: Any, u: Understanding, fmt: str) -> tuple[list[Moment], 
 # ------------------------------------------------------------------ the job
 
 
+class Eta:
+    """Seconds left for a whole edit: reading goes at its own measured rate, and each edit after it is
+    planned at `BUILD_S` until the first one shows its real rate. None until there's enough to go on."""
+
+    BUILD_S = 45.0  # one short, found to checked: 12 s (FFmpeg) to 110 s (Resolve launched) in ADR 0015
+
+    def __init__(self, held: Callable[[], float]) -> None:
+        self._held = held  # seconds the job was paused, which say nothing about its speed
+        self.edits = 1
+        self._phase = ""
+        self._t0 = 0.0
+
+    def left(self, phase: str, frac: float) -> float | None:
+        now = time.monotonic() - self._held()
+        if phase != self._phase:
+            self._phase, self._t0 = phase, now
+        rest = self.edits * self.BUILD_S if phase == "index" else 0.0
+        rate = eta_from_rate(now - self._t0, frac)
+        if rate is None:
+            return rest * (1 - frac) if phase == "build" else None
+        return round(rate + rest, 1)
+
+
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".flv", ".ts", ".m4v", ".webm")
 
 
@@ -441,7 +472,13 @@ def validate(p: dict[str, Any], known_styles: Sequence[str]) -> dict[str, Any]:
             raise ValueError("there's no style with that id")
         out["style"] = str(p["style"])
     else:
-        raise ValueError("pick a style, or add reference videos")
+        out["style"] = None  # "No style": the words decide, on top of the format's built-in defaults
+    if p.get("twitch_vod"):
+        from twitch.helix import parse_vod_id
+
+        if len(footage) != 1:
+            raise ValueError("a Twitch link belongs to one video")
+        out["twitch_vod"] = parse_vod_id(str(p["twitch_vod"]))
     if p.get("window") is not None:
         w = p["window"]
         if not (isinstance(w, list) and len(w) == 2 and all(isinstance(x, int | float) for x in w) and w[0] < w[1]):  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
@@ -475,6 +512,7 @@ def run_edit(
     from .settings import ai_config
 
     p = ctx.job.params
+    eta = Eta(lambda: float(getattr(ctx, "held_s", 0.0)))
     store = PresetStore(settings.folder("styles"))
     router = Router(ai_config(engine.root))
     refs: list[str] = list(p.get("refs") or [])
@@ -482,9 +520,19 @@ def run_edit(
 
     def stage(name: str, a: float, b: float) -> Callable[[str, float], None]:
         # "edit:build:check": the panel's Stages read the part after "edit:" (and "check" for the last step)
-        return lambda sub, f: ctx.progress(
-            f"edit:{name}:{sub}" if sub else f"edit:{name}", min(0.99, a + (b - a) * max(0.0, min(1.0, f)))
-        )
+        def report(sub: str, f: float) -> None:
+            f = max(0.0, min(1.0, f))
+            overall = min(0.99, a + (b - a) * f)
+            lo, hi = phases.get(name, (a, b))
+            ctx.progress(
+                f"edit:{name}:{sub}" if sub else f"edit:{name}",
+                overall,
+                eta.left(name, (overall - lo) / max(0.01, hi - lo)),
+            )
+
+        return report
+
+    phases = {"index": (span_learn, span_learn + 0.45), "build": (span_learn + 0.5, 0.99)}
 
     # 1. the style
     if refs:
@@ -495,11 +543,15 @@ def run_edit(
             store.add_ref(slug, r)
         report = stage("learn", 0.0, span_learn)
         learn(store, slug, engine.root / "references", progress=lambda s, f: report(s, f), router=router)
-    else:
+    elif p.get("style"):
         slug = str(p["style"])
+    else:
+        slug = FORMAT_PRESET[understand(str(p.get("guidance") or "")).format or "short"]
+    plain = not refs and not p.get("style")
     pack = store.pack(slug)
     aspect = str(pack.format.aspect)
-    u = understand(str(p.get("guidance") or ""), style_aspect=aspect)
+    u = understand(str(p.get("guidance") or ""), style_aspect=None if plain else aspect)
+    eta.edits = u.count
 
     # 2. the footage: one video is indexed fully; several get a light read first (enough to find the part)
     raw_footage: Any = p["footage"]
@@ -514,7 +566,7 @@ def run_edit(
         report = stage("index", lo, hi)
         try:
             run_index(
-                index_params(f, root=engine.root),
+                index_params(f, twitch_vod=p.get("twitch_vod"), root=engine.root),
                 lambda s, fr, _eta=None, report=report, k=k: report(f"{k + 1}/{len(paths)}:{s}", fr),
                 root=engine.root / "index",
                 only=LIGHT_STAGES if light else None,
@@ -588,12 +640,14 @@ def run_edit(
             if restyle:
                 report("restyle", base + (1 - base) * 0.65)
                 d |= restyle_and_render(polish(), r, u.style, settings, store, slug)
+            if plain and d.get("style"):  # nothing was picked, so there's nothing to match or score
+                d["style"] = {k: v for k, v in d["style"].items() if k in ("measured", "issues", "warnings")}
             d["moment"] = m.to_json()
             d["footage"] = readable[m.source]
             deliverables.append(d)
     return {
-        "style": slug,
-        "style_name": pack.name,
+        "style": None if plain else slug,
+        "style_name": None if plain else pack.name,
         "understood": u.to_json(),
         "deliverables": deliverables,
         "alternatives": [o.to_json() | {"footage": readable[o.source]} for o in others],

@@ -20,7 +20,7 @@ from styles.store import PresetStore
 from .api import Engine
 from .jobs import JobState
 from .policy import EnginePolicy
-from .settings import BUILD_PRESETS, Settings
+from .settings import BUILD_PRESETS, NO_STYLE, Settings
 from .worker import Cancelled, JobContext
 
 log = logging.getLogger("engine.panel_api")
@@ -340,7 +340,8 @@ def validate_build(p: dict[str, Any], known: Sequence[str] = BUILD_PRESETS) -> d
 
 
 def default_preset(settings: Settings) -> str:
-    """The user's default preset, or the builtin 9:16 one if it was deleted since."""
+    """What a build with no style named is made from: the usual style, or the builtin 9:16 one when that is
+    "No style" or was deleted since."""
     slug = str(settings.get()["default_preset"])
     return slug if slug in PresetStore(settings.folder("styles")).slugs() else "shorts_9x16"
 
@@ -751,7 +752,7 @@ def register(
         return _job(engine.queue.submit("edit", params, dedupe_key=f"edit:{key}"))
 
     def set_settings(p: dict[str, Any]) -> dict[str, Any]:
-        if "default_preset" in p and p["default_preset"] not in presets_store().slugs():
+        if "default_preset" in p and p["default_preset"] not in (NO_STYLE, *presets_store().slugs()):
             raise ValueError("there's no preset with that id")
         return settings.patch(dict(p))
 

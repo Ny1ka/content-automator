@@ -15,6 +15,7 @@ from typing import Any
 
 SCHEMA = 1
 RESOURCE_MODES = ("background", "balanced", "fast")
+NO_STYLE = "none"  # edits go by what the user says (docs/CHAT_UI_SPEC.md §4)
 
 DEFAULTS: dict[str, Any] = {
     "schema": SCHEMA,
@@ -23,7 +24,7 @@ DEFAULTS: dict[str, Any] = {
     "resource_mode": "balanced",
     "pause_while_live": True,
     "paused_by_hand": False,  # the "I'm streaming" switch (§4 "pauses on request"; the menu-bar app, M7.2)
-    "default_preset": "shorts_9x16",
+    "default_preset": NO_STYLE,  # the usual style. Someone with a settings.json already keeps theirs
     "folders": {
         "vods": "~/Movies",
         "library": "~/Movies/Content Automator/Library",
@@ -37,7 +38,7 @@ DEFAULTS: dict[str, Any] = {
 
 PRESETS = ("shorts_9x16", "shorts_1x1")  # styles/builtin: the default preset for shorts
 BUILD_PRESETS = (*PRESETS, "longform_16x9")  # anything a build may use
-# default_preset may be any preset (M4.1); panel_api checks it exists, and a build falls back to
+# default_preset may be NO_STYLE or any preset (M4.1); panel_api checks it exists, and a build falls back to
 # shorts_9x16 if the user deleted it since.
 ENUMS: dict[str, tuple[str, ...]] = {"resource_mode": RESOURCE_MODES}
 

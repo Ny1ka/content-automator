@@ -131,6 +131,12 @@ def test_notification_messages() -> None:
     assert notify.message(failed) == ("Content Automator", "Couldn't index stream.mp4: ffmpeg could not read the file")
     built = {"kind": "build", "state": "done", "params": {"vod": "/m/s.mp4"}, "result": {"deliverables": [1, 2]}}
     assert notify.message(built) == ("Content Automator", "2 shorts ready from s.mp4")
+    edit = {"kind": "edit", "state": "done", "params": {}, "result": {"deliverables": [{"title": "Bot loses"}]}}
+    assert notify.message(edit) == ("Content Automator", "Bot loses is ready")
+    two = {**edit, "result": {"deliverables": [{"title": "a"}, {"title": "b"}]}}
+    assert notify.message(two) == ("Content Automator", "2 edits are ready")
+    lost = {**edit, "state": "failed", "result": None, "error": "OSError: the disk is full"}
+    assert notify.message(lost) == ("Content Automator", "I couldn't finish that edit: the disk is full")
     assert notify.message({"kind": "echo", "state": "done"}) is None
     assert notify.message({**idx, "state": "cancelled"}) is None
 

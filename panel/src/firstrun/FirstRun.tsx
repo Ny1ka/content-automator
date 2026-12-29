@@ -240,11 +240,11 @@ const PRESETS = [
 
 function PresetStep({ settings, onSettings }: FirstRunProps) {
   const [pick, setPick] = useState<Settings['default_preset']>(settings.default_preset);
-  const chosen = PRESETS.find((p) => p.id === pick) ?? PRESETS[0];
+  const chosen = PRESETS.find((p) => p.id === pick);
   return (
     <>
       <h1 className="title">Make your first preset</h1>
-      <p className="body ca-muted">A preset is a style for your edits: aspect, zooms, captions, pacing. Start from a built-in one; learning a style from videos you like comes in a later version.</p>
+      <p className="body ca-muted">A preset is a style for your edits: aspect, zooms, captions, pacing. You don’t need one: with none picked, your words decide. Or start from a built-in one; learning a style from videos you like comes in a later version.</p>
       <div className="ca-list" role="group" aria-label="Built-in presets">
         {PRESETS.map((p) => (
           <PresetCard key={p.id} name={p.name} aspect={p.aspect} refs={0} learned="Built in" selected={pick === p.id} onClick={() => setPick(p.id)} />
@@ -252,7 +252,7 @@ function PresetStep({ settings, onSettings }: FirstRunProps) {
       </div>
       <div className="ca-actions">
         <Button variant="primary" size="lg" onClick={() => void onSettings({ default_preset: pick, first_run_done: true })}>
-          {`Use ${chosen.name}`}
+          {chosen ? `Use ${chosen.name}` : 'Start with no style'}
         </Button>
       </div>
     </>

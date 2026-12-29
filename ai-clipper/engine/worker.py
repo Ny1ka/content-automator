@@ -34,6 +34,7 @@ class JobContext:
         self._worker = worker
         self._hold = hold
         self._hold_poll_s = hold_poll_s
+        self.held_s = 0.0  # how long this job has been paused, so far
 
     def progress(self, stage: str, progress: float, eta_s: float | None = None) -> None:
         self._queue.progress(self.job.id, stage=stage, progress=progress, eta_s=eta_s)
@@ -46,10 +47,12 @@ class JobContext:
         if self._hold is None or not self._hold():
             return
         self._queue.note(self.job.id, "held")
+        t0 = time.monotonic()
         while self._hold():
             self._queue.heartbeat(self.job.id, self._worker)
             self.check_cancelled()
             time.sleep(self._hold_poll_s)
+        self.held_s += time.monotonic() - t0
         self._queue.note(self.job.id, "resumed")
 
     def check_cancelled(self) -> None:

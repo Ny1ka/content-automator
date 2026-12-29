@@ -16,7 +16,7 @@ from typing import Any
 log = logging.getLogger("engine.notify")
 
 TITLE = "Content Automator"
-NOTIFY_KINDS = {"index", "build", "tier2.install"}
+NOTIFY_KINDS = {"index", "build", "edit", "tier2.install"}
 _SCRIPT = ["on run argv", "display notification (item 2 of argv) with title (item 1 of argv)", "end run"]
 
 Notifier = Callable[[str, str], None]
@@ -47,11 +47,16 @@ def message(job: dict[str, Any]) -> tuple[str, str] | None:
     params: dict[str, Any] = job.get("params") or {}
     result: dict[str, Any] = job.get("result") or {}
     vod = Path(str(params.get("vod", ""))).name
+    made: list[dict[str, Any]] = result.get("deliverables") or []
     if kind == "index":
         what = f"Indexed {vod}" if state == "done" else f"Couldn't index {vod}"
     elif kind == "build":
-        n = len(result.get("deliverables") or [])
+        n = len(made)
         what = f"{n} short{'s' if n != 1 else ''} ready from {vod}" if state == "done" else f"Build failed for {vod}"
+    elif kind == "edit":
+        title = str(made[0].get("title") or "Your edit") if made else "Your edit"
+        ready = f"{len(made)} edits are ready" if len(made) > 1 else f"{title} is ready"
+        what = ready if state == "done" else "I couldn't finish that edit"
     else:
         what = "Qwen3.5 2B is ready on this Mac" if state == "done" else "The model download stopped"
     if state == "done":

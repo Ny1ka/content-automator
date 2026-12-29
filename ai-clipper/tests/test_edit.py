@@ -31,6 +31,8 @@ def test_the_mockup_sentence_reads_as_format_length_part_and_two_style_changes()
         ("square clip when chat spams W", "chat spams w", None, 1),
         ("a short where I rage at the game and quit", "i rage at the game and quit", None, 1),
         ("two clips, 30 seconds each", None, 30, 2),
+        ("a short of the raid", "raid", None, 1),
+        ("a short of my best moment", None, None, 1),
         ("", None, None, 1),
     ],
 )
@@ -61,13 +63,12 @@ def test_windows_fit_the_asked_length_with_room_for_trimmed_pauses() -> None:
     assert _clamp(3590, 3600, 60, 3600, short=True) == (3531, 3600)  # stays inside the video
 
 
-def test_validate_needs_footage_and_a_style_or_references(tmp_path: Path) -> None:
+def test_validate_needs_footage_and_a_style_is_optional(tmp_path: Path) -> None:
     vod = tmp_path / "stream.mp4"
     vod.write_bytes(b"x")
     with pytest.raises(ValueError, match="video file"):
         validate({"footage": str(tmp_path / "nope.mp4"), "style": "shorts_9x16"}, ["shorts_9x16"])
-    with pytest.raises(ValueError, match="pick a style"):
-        validate({"footage": str(vod)}, ["shorts_9x16"])
+    assert validate({"footage": str(vod)}, ["shorts_9x16"])["style"] is None  # "No style": the words decide
     with pytest.raises(ValueError, match="no style"):
         validate({"footage": str(vod), "style": "nope"}, ["shorts_9x16"])
     ref = tmp_path / "a.mp4"
@@ -234,3 +235,27 @@ def test_find_moments_picks_across_videos(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(seg, "find_many", hits)
     picked, _ = find_moments(views, understand("a short of the part where i clutch"), "short")
     assert [(m.source, m.start) for m in picked] == [(0, 900)]
+
+
+def test_a_twitch_page_goes_with_one_video(tmp_path: Path) -> None:
+    vods = [tmp_path / "a.mp4", tmp_path / "b.mp4"]
+    for v in vods:
+        v.write_bytes(b"x")
+    link = "https://www.twitch.tv/videos/2345678901"
+    assert validate({"footage": str(vods[0]), "twitch_vod": link}, [])["twitch_vod"] == "2345678901"
+    with pytest.raises(ValueError, match="one video"):
+        validate({"footage": [str(v) for v in vods], "twitch_vod": link}, [])
+
+
+def test_time_left_waits_for_a_rate_and_leaves_out_pauses(monkeypatch: pytest.MonkeyPatch) -> None:
+    from engine import edit
+
+    now, held = [100.0], [0.0]
+    monkeypatch.setattr(edit.time, "monotonic", lambda: now[0])
+    eta = edit.Eta(lambda: held[0])
+    assert eta.left("index", 0.0) is None
+    now[0] += 60
+    assert eta.left("index", 0.5) == 60 + edit.Eta.BUILD_S  # as long again to read, then one edit
+    now[0] += 3600
+    held[0] += 3600  # live for an hour: nothing learned about the speed
+    assert eta.left("index", 0.5) == 60 + edit.Eta.BUILD_S
