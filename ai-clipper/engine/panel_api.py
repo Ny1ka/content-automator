@@ -846,6 +846,11 @@ def register(
     from .polish_api import register_polish
 
     polish_svc.append(register_polish(daemon, engine, settings, router=_polish_router(settings)))
+    from .chat_api import register_chat
+    from .export_api import register_export
+
+    register_export(daemon, engine, settings)
+    register_chat(daemon, engine, settings, pol)
     return settings
 
 

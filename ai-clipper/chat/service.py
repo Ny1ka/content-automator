@@ -1,0 +1,553 @@
+"""The conversation (docs/CHAT_UI_SPEC.md §9): runs what a message wants, follows its jobs, writes the replies.
+
+The daemon owns this, so a chat fills in with every window closed. It works through the engine's own methods
+(`call`), reads disk through `Facts`, and says things through `answer`. What each intent does lives next door:
+`edits`, `changes`, `streams`, `styles`. Message text never reaches a log: only the intent and where it came from.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from . import answer, steps
+from .facts import Facts
+from .intent import settle
+from .route import Context, Route, route
+from .store import ChatStore, Message, Part, Thread
+
+log = logging.getLogger("chat.service")
+
+MAX_TEXT = 500  # like the engine's MAX_GUIDANCE
+MAX_ADDED = 50
+PROGRESS_EVERY_S = 0.5  # how often a running job redraws its line
+ACTIVE = ("queued", "running")
+
+Call = Callable[[str, dict[str, Any]], Any]
+Publish = Callable[[dict[str, Any]], None]
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One message being answered, with everything that was sent along with it."""
+
+    thread: Thread
+    message: Message
+    route: Route
+    text: str = ""
+    footage: list[str] = field(default_factory=lambda: list[str]())
+    refs: list[str] = field(default_factory=lambda: list[str]())
+    twitch: str | None = None
+    range: dict[str, Any] | None = None
+
+    @property
+    def args(self) -> dict[str, Any]:
+        return self.route.args
+
+
+Handler = Callable[["ChatService", Turn], None]
+# (service, thread, message the job belongs to, its work part, the finished job)
+Ender = Callable[["ChatService", Thread, Message, Part, dict[str, Any]], None]
+
+
+class ChatService:
+    def __init__(
+        self,
+        store: ChatStore,
+        facts: Facts,
+        call: Call,
+        publish: Publish,
+        *,
+        router: Callable[[], Any] = lambda: None,
+        paused: Callable[[], bool] = lambda: False,
+        now: Callable[[], datetime] = datetime.now,
+        run: Callable[[Callable[[], None]], None] | None = None,
+    ) -> None:
+        from . import handlers
+
+        self.store = store
+        self.facts = facts
+        self.call = call
+        self.paused = paused
+        self.now = now
+        self._publish = publish
+        self._router = router
+        self._handlers: dict[str, Handler] = handlers.HANDLERS
+        self._enders: dict[str, Ender] = handlers.ENDERS
+        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="chat") if run is None else None
+        self._run = run or self._in_pool
+        self._locks: defaultdict[str, threading.RLock] = defaultdict(threading.RLock)
+        self._drawn: dict[str, float] = {}  # job id -> when its line was last redrawn
+
+    def _in_pool(self, fn: Callable[[], None]) -> None:
+        assert self._pool is not None
+        self._pool.submit(fn)
+
+    # ------------------------------------------------------------- methods
+
+    def list(self, p: dict[str, Any]) -> dict[str, Any]:
+        found = self.store.threads(limit=int(p.get("limit") or 200), query=str(p.get("query") or "").strip())
+        return {"threads": [self.summary(t) for t in found], "source": self.source(None)}
+
+    def get(self, p: dict[str, Any]) -> dict[str, Any]:
+        t = self.store.thread(str(p["id"]))
+        return {
+            **self.summary(t),
+            "messages": [self.view(m) for m in self.store.messages(t.id)],
+            "source": self.source(t),
+            "paused": self.paused(),
+        }
+
+    def send(self, p: dict[str, Any]) -> dict[str, Any]:
+        """Store the message and answer it in the background: this returns at once."""
+        text = str(p.get("text") or "").strip()
+        if len(text) > MAX_TEXT:
+            raise ValueError(f"keep a message under {MAX_TEXT} characters")
+        footage, refs = _strings(p.get("footage")), _strings(p.get("refs"))
+        if not (text or footage or refs):
+            raise ValueError("write a message, or add a video")
+        style = p.get("style")
+        span: dict[str, Any] | None = dict(p["range"]) if isinstance(p.get("range"), dict) else None
+        if p.get("thread"):
+            t = self.store.thread(str(p["thread"]))
+        else:
+            title = answer.title_from(text) if text else Path((footage or refs)[0]).stem[:48] or "New edit"
+            t = self.store.create_thread(title)
+        if style is not None and str(style) != t.style:  # picked in the strip: for this chat only
+            t = self.store.update_thread(t.id, style=str(style))
+        parts: list[Part] = []
+        if footage or refs:
+            parts.append({"type": "files", "footage": footage, "refs": refs})
+        if span:
+            parts.append({"type": "range", **span})
+        if text:
+            parts.append({"type": "text", "text": text})
+        m = self.store.add_message(t.id, "user", parts)
+        self._tell_message(m)
+        self._run(lambda: self._answer(t.id, m))
+        return {"thread": self.summary(self.store.thread(t.id)), "message": self.view(m)}
+
+    def act(self, p: dict[str, Any]) -> dict[str, Any]:
+        """A button under a message: `action` with `args`, on the message's own part."""
+        from .handlers import ACTIONS
+
+        m = self.store.message(str(p["message"]))
+        action = str(p.get("action"))
+        if action not in ACTIONS:
+            raise ValueError("there's no button like that")
+        args: dict[str, Any] = dict(p.get("args") or {})
+
+        def do() -> None:
+            with self._locks[m.thread_id]:
+                try:
+                    ACTIONS[action](self, self.store.thread(m.thread_id), self.store.message(m.id), args)
+                except Exception:  # noqa: BLE001 - said in the chat, details in the log
+                    log.exception("chat action failed", extra={"action": action})
+                    self.say(m.thread_id, answer.BROKE)
+
+        self._run(do)
+        return {"ok": True}
+
+    def stop(self, p: dict[str, Any]) -> dict[str, Any]:
+        """Stop everything this chat is doing or waiting to do."""
+        thread_id = str(p["thread"])
+        with self._locks[thread_id]:
+            return {"stopped": self.halt(thread_id)}
+
+    def rename(self, p: dict[str, Any]) -> dict[str, Any]:
+        t = self.store.set_title(str(p["id"]), str(p.get("title") or ""), by_user=True)
+        self._tell_thread(t)
+        return self.summary(t)
+
+    def delete(self, p: dict[str, Any]) -> dict[str, Any]:
+        """The chat goes; its edits and videos stay."""
+        thread_id = str(p["id"])
+        with self._locks[thread_id]:
+            self.halt(thread_id)
+            self.store.delete_thread(thread_id)
+        self._publish({"thread": thread_id, "type": "deleted"})
+        return {"ok": True}
+
+    # ------------------------------------------------------------- answering
+
+    def _answer(self, thread_id: str, m: Message, redo: Route | None = None) -> None:
+        with self._locks[thread_id]:
+            t0 = time.monotonic()
+            try:
+                turn = self._turn(self.store.thread(thread_id), m, redo)
+                log.info(
+                    "chat message",
+                    extra={"intent": turn.route.intent, "source": turn.route.source, "sure": turn.route.sure},
+                )
+                if not turn.route.sure:
+                    self._ask_which(turn)
+                else:
+                    self._handlers[turn.route.intent](self, turn)
+            except KeyError as err:
+                if err.args == (thread_id,):  # the chat was deleted meanwhile
+                    return
+                log.exception("chat reply failed")
+                self.say(thread_id, answer.BROKE)
+            except Exception:  # noqa: BLE001 - an unanswered message is worse than a plain apology
+                log.exception("chat reply failed")
+                self.say(thread_id, answer.BROKE)
+            finally:
+                log.info("chat replied", extra={"s": round(time.monotonic() - t0, 3)})
+
+    def again(self, thread_id: str, m: Message, redo: Route, *, more: str = "") -> None:
+        """Answer an earlier message now that a question about it is settled. `more`: what they added."""
+        t = self.store.thread(thread_id)
+        turn = self._turn(t, m, redo)
+        self._handlers[redo.intent](self, replace(turn, text=f"{turn.text}, {more}" if more else turn.text))
+
+    def _turn(self, t: Thread, m: Message, redo: Route | None = None) -> Turn:
+        none: Part = {}
+        files = next((x for x in m.parts if x["type"] == "files"), none)
+        text = next((str(x["text"]) for x in m.parts if x["type"] == "text"), "")
+        refs, twitch = _twitch(_strings(files.get("refs")))
+        text, links = _links(text)
+        more, link = _twitch(links)
+        span = next(({k: v for k, v in x.items() if k != "type"} for x in m.parts if x["type"] == "range"), None)
+        turn = Turn(t, m, Route("help"), text, _strings(files.get("footage")), [*refs, *more], twitch or link, span)
+        ctx = self.context(t, turn)
+        r = redo or route(text, ctx)
+        if not r.sure:
+            r = settle(text, ctx, r, self._router())
+        return replace(turn, route=r)
+
+    def context(self, t: Thread, turn: Turn | None = None) -> Context:
+        s = t.state
+        ask: dict[str, Any] = s.get("ask") or {}
+        options: Sequence[dict[str, Any]] = ask.get("options") or []
+        listed: Sequence[Any] = s.get("listed") or []
+        clips: dict[str, Any] = s.get("clips") or {}
+        shown: Sequence[Any] = clips.get("shown") or []
+        return Context(
+            edit_open=t.current is not None,
+            has_range=bool(turn and turn.range),
+            plan_open=bool(s.get("plan")),
+            clips=len(shown),
+            listed=len(listed),
+            options=[str(o["label"]) for o in options],
+            offered=bool(s.get("offered")),
+            working=bool(s.get("job") or s.get("waiting")),
+            footage_added=bool(turn and turn.footage),
+            refs_added=bool(turn and turn.refs),
+        )
+
+    def _ask_which(self, turn: Turn) -> None:
+        question, options = answer.which_did_you_mean(self.context(turn.thread, turn), turn.route.intent)
+        self.ask(turn, question, [{"label": label, "intent": intent} for label, intent in options])
+
+    # ------------------------------------------------------------- for the handlers
+
+    def say(self, thread_id: str, text: str, *parts: Part, **extra: Any) -> Message:
+        """An editor message. `extra` goes on the text part: `suggest` (buttons that send their words),
+        `actions` (buttons that do something), `options` (the choices of a question)."""
+        first: list[Part] = [{"type": "text", "text": text, **extra}] if text else []
+        m = self.store.add_message(thread_id, "editor", [*first, *parts])
+        self._tell_message(m)
+        return m
+
+    def ask(self, turn: Turn, question: str, options: Sequence[dict[str, Any]]) -> None:
+        """One short question. Each option: {label, intent, args?, text?}: what to do with the message that led
+        here once it's chosen."""
+        self.state(turn.thread.id, ask={"message": turn.message.id, "options": list(options)}, offered=False)
+        self.say(turn.thread.id, question, options=[str(o["label"]) for o in options])
+
+    def state(self, thread_id: str, *, touch: bool = True, **changes: Any) -> Thread:
+        t = self.store.thread(thread_id)
+        merged = {k: v for k, v in {**t.state, **changes}.items() if v not in (None, [], {}, False)}
+        return self.store.update_thread(thread_id, touch=touch, state=merged)
+
+    def start(self, thread_id: str, text: str, method: str, params: dict[str, Any], say: dict[str, Any]) -> bool:
+        """Say what's about to happen and start the job, or line it up behind the one this chat is on.
+        `say`: the words for its steps (`steps.labels`)."""
+        t = self.store.thread(thread_id)
+        part: Part = {"type": "work", "method": method, "params": params, "say": say}
+        if t.state.get("job"):
+            m = self.say(thread_id, f"{text} {answer.waiting()}".strip(), {**part, "waiting": True})
+            waiting: list[str] = [*(t.state.get("waiting") or []), m.id]
+            self._tell_thread(self.state(thread_id, waiting=waiting))
+            return True
+        try:
+            job = self.call(method, params)
+        except (ValueError, KeyError, OSError) as err:
+            log.info("chat job refused", extra={"method": method, "error": type(err).__name__})
+            self.say(thread_id, answer.refused(str(err)))
+            return False
+        self.state(thread_id, job=job["id"])
+        self.say(thread_id, text, {**part, "job_id": job["id"]})
+        self._tell_thread(self.store.thread(thread_id))
+        return True
+
+    def halt(self, thread_id: str) -> int:
+        """Cancel this chat's running and waiting jobs. How many there were."""
+        t = self.store.thread(thread_id)
+        n = 0
+        waiting: list[str] = t.state.get("waiting") or []
+        for mid in waiting:
+            for m, i, _part in self._works(mid):
+                self.store.update_part(m.id, i, waiting=False, stopped=True, ended=True)
+                self._tell_message(self.store.message(m.id))
+            n += 1
+        job = t.state.get("job")
+        if job:
+            try:
+                self.call("jobs.cancel", {"id": job})
+                n += 1
+            except (ValueError, KeyError):  # it ended just now
+                pass
+            for m in self.store.messages_for_job(str(job)):
+                for i, part in enumerate(m.parts):
+                    if part.get("job_id") == job:
+                        self.store.update_part(m.id, i, ended=True, stopped=True)
+                self._tell_message(self.store.message(m.id))
+        self._tell_thread(self.state(thread_id, job=None, waiting=None))
+        return n
+
+    def _works(self, message_id: str) -> list[tuple[Message, int, Part]]:
+        try:
+            m = self.store.message(message_id)
+        except KeyError:
+            return []
+        return [(m, i, p) for i, p in enumerate(m.parts) if p["type"] == "work"]
+
+    # ------------------------------------------------------------- jobs
+
+    def on_job_event(self, ev: dict[str, Any]) -> None:
+        """Every job event of the engine. Ours are the jobs a message points at."""
+        job_id, kind = str(ev["job_id"]), str(ev["type"])
+        if kind in ("progress", "held", "resumed", "claimed"):
+            now = time.monotonic()
+            if kind == "progress" and now - self._drawn.get(job_id, 0.0) < PROGRESS_EVERY_S:
+                return
+            self._drawn[job_id] = now
+            for m in self.store.messages_for_job(job_id):
+                for i, part in enumerate(m.parts):
+                    if part.get("job_id") == job_id and not part.get("ended"):
+                        self._publish({"thread": m.thread_id, "type": "work", "message": m.id, "index": i,
+                                       "view": self._work(part)})  # fmt: skip
+        elif kind in ("done", "failed", "cancelled"):
+            self._drawn.pop(job_id, None)
+            self._ended(self.call("jobs.get", {"id": job_id}))
+
+    def _ended(self, job: dict[str, Any]) -> None:
+        for m in self.store.messages_for_job(str(job["id"])):
+            with self._locks[m.thread_id]:
+                try:
+                    self._end_one(job, self.store.message(m.id))
+                except KeyError:  # the chat was deleted meanwhile
+                    continue
+
+    def _end_one(self, job: dict[str, Any], m: Message) -> None:
+        for i, part in enumerate(m.parts):
+            if part.get("job_id") != job["id"] or part.get("ended"):
+                continue  # not this one, or already written up (an event and a restart can both arrive here)
+            self.store.update_part(m.id, i, ended=True)
+            t = self.store.thread(m.thread_id)
+            if t.state.get("job") == job["id"]:
+                t = self.state(t.id, job=None)
+            self._tell_message(self.store.message(m.id))
+            try:
+                if job["state"] == "done" and job["kind"] in self._enders:
+                    self._enders[job["kind"]](self, t, m, part, job)
+                elif job["state"] == "failed":
+                    log.info("chat job failed", extra={"job": job["id"], "kind": job["kind"]})
+                    self.say(t.id, answer.failed(job.get("error")), actions=[{"id": "retry", "label": "Try again"}])
+            except Exception:  # noqa: BLE001
+                log.exception("chat job write-up failed", extra={"job": job["id"]})
+                self.say(t.id, answer.BROKE)
+            self._next(t.id)
+
+    def _next(self, thread_id: str) -> None:
+        """Start the next request this chat has waiting."""
+        t = self.store.thread(thread_id)
+        waiting: list[str] = list(t.state.get("waiting") or [])
+        if t.state.get("job") or not waiting:
+            self._tell_thread(t)
+            return
+        mid = waiting.pop(0)
+        self.state(thread_id, waiting=waiting)
+        for m, i, part in self._works(mid):
+            try:
+                job = self.call(str(part["method"]), dict(part["params"]))
+            except (ValueError, KeyError, OSError) as err:
+                self.store.update_part(m.id, i, waiting=False, stopped=True, ended=True)
+                self._tell_message(self.store.message(m.id))
+                self.say(thread_id, answer.refused(str(err)))
+                self._next(thread_id)
+                return
+            self.state(thread_id, job=job["id"])
+            self.store.update_part(m.id, i, waiting=False, job_id=job["id"])
+            self._tell_message(self.store.message(m.id))
+        self._tell_thread(self.store.thread(thread_id))
+
+    # ------------------------------------------------------------- starting up
+
+    def resume(self) -> None:
+        """After a restart: pick up every job a chat was following, and close what can't be picked up."""
+        self._adopt_old_edits()
+        for m in self.store.messages_with_part("plan"):
+            for i, part in enumerate(m.parts):
+                if part["type"] == "plan" and part.get("status") in ("open", "applying"):
+                    self.store.update_part(m.id, i, status="expired")
+                    self.state(m.thread_id, touch=False, plan=None)
+        for m in self.store.messages_with_part("work"):
+            for part in m.parts:
+                if part["type"] != "work" or part.get("ended") or not part.get("job_id"):
+                    continue
+                try:
+                    job = self.call("jobs.get", {"id": part["job_id"]})
+                except KeyError:
+                    job = {"id": part["job_id"], "kind": "", "state": "failed", "error": "the job is gone"}
+                if job["state"] not in ACTIVE:
+                    self._ended(job)
+        for t in self.store.threads(limit=100_000):
+            if t.state.get("waiting") and not t.state.get("job"):
+                self._next(t.id)
+            last = self.store.messages(t.id, limit=1)
+            if last and last[0].role == "user":
+                self.say(t.id, answer.RESTARTED)
+
+    def _adopt_old_edits(self) -> None:
+        """The first time the chat runs: a chat for each edit made before there were chats."""
+        if self.store.get_meta("adopted_edits"):
+            return
+        from .edits import finished_parts
+
+        jobs: list[dict[str, Any]] = self.call("jobs.list", {"states": ["done"], "limit": 100_000})
+        for job in reversed([j for j in jobs if j["kind"] == "edit"]):
+            result: dict[str, Any] = job.get("result") or {}
+            made: list[dict[str, Any]] = result.get("deliverables") or []
+            if not made:
+                continue
+            asked = str(job["params"].get("guidance") or "").strip()
+            title = str(made[0].get("title") or "") or answer.title_from(asked)
+            used = _strings(job["params"].get("footage"))
+            t = self.store.create_thread(title, style=result.get("style"), footage=used, created_at=job["created_at"])
+            self.store.add_message(t.id, "user", [{"type": "text", "text": asked or "Make an edit"}],
+                                   created_at=job["created_at"])  # fmt: skip
+            parts, current = finished_parts(result)
+            self.store.add_message(t.id, "editor", [{"type": "text", "text": answer.done(result)}, *parts],
+                                   created_at=job["updated_at"])  # fmt: skip
+            self.store.update_thread(t.id, touch=False, current=current)
+        self.store.set_meta("adopted_edits", "1")
+
+    # ------------------------------------------------------------- what the panel draws
+
+    def summary(self, t: Thread) -> dict[str, Any]:
+        return {
+            "id": t.id,
+            "title": t.title,
+            "updated_at": t.updated_at,
+            "working": bool(t.state.get("job") or t.state.get("waiting")),
+            "style": t.style,
+            "current": t.current,
+        }
+
+    def source(self, t: Thread | None) -> dict[str, Any]:
+        """What the next message will use, for the strip."""
+        from .edits import usual_footage
+
+        return usual_footage(self, t).to_json()
+
+    def view(self, m: Message) -> dict[str, Any]:
+        """A message with everything the panel needs to draw it."""
+        return {
+            "id": m.id,
+            "thread": m.thread_id,
+            "role": m.role,
+            "created_at": m.created_at,
+            "parts": [self._part(p) for p in m.parts],
+        }
+
+    def _part(self, p: Part) -> dict[str, Any]:
+        kind = p["type"]
+        if kind == "work":
+            return {"type": kind, "job_id": p.get("job_id"), "view": self._work(p)}
+        if kind == "result":
+            return {**p, "view": self.facts.edit(p)}
+        if kind == "files":
+            return {
+                "type": kind,
+                "files": [*[self._file(f) for f in _strings(p.get("footage"))],
+                          *[self._file(r, ref=True) for r in _strings(p.get("refs"))]],
+            }  # fmt: skip
+        return dict(p)
+
+    def _file(self, path: str, *, ref: bool = False) -> dict[str, Any]:
+        out: dict[str, Any] = {"name": Path(path).name or path, "meta": "Style to copy" if ref else "", "ref": ref}
+        if path.startswith("http"):
+            return {**out, "name": path.split("://", 1)[-1][:80]}
+        if not ref:
+            try:
+                f = Path(path)
+                length = None if f.is_dir() else self.facts.video(path).duration_s
+                out["meta"] = "Folder" if f.is_dir() else answer.clock(length) if length else ""
+            except OSError:
+                out["meta"] = "Moved or deleted"
+        return out
+
+    def _work(self, p: Part) -> dict[str, Any]:
+        if p.get("stopped"):
+            return {"steps": [], "eta": "", "paused": False, "summary": answer.STOPPED, "over": True}
+        job: dict[str, Any] = {"kind": _kind(str(p["method"])), "state": "queued"}
+        paused = False
+        if p.get("job_id"):
+            try:
+                job = self.call("jobs.get", {"id": p["job_id"]})
+            except KeyError:
+                job["state"] = "failed"
+            paused = job["state"] in ACTIVE and self.paused()
+        ran = time.time() - float(job["created_at"]) if job.get("created_at") else None
+        return steps.view(job, dict(p.get("say") or {}), paused=paused, running_s=ran)
+
+    # ------------------------------------------------------------- events
+
+    def _tell_message(self, m: Message) -> None:
+        self._publish({"thread": m.thread_id, "type": "message", "message": self.view(m)})
+
+    def _tell_thread(self, t: Thread) -> None:
+        self._publish({"thread": t.id, "type": "thread", "summary": self.summary(t)})
+
+    def redraw(self, message_id: str) -> None:
+        self._tell_message(self.store.message(message_id))
+
+
+_KINDS = {"edit.start": "edit", "index.submit": "index", "build.submit": "build", "presets.learn": "learn"}
+
+
+def _kind(method: str) -> str:
+    return _KINDS.get(method, method)
+
+
+def _strings(value: Any) -> list[str]:
+    raw: list[Any] = list(value) if isinstance(value, list | tuple) else []  # pyright: ignore[reportUnknownArgumentType]
+    return list(dict.fromkeys(str(x).strip() for x in raw if str(x).strip()))[:MAX_ADDED]
+
+
+def _links(text: str) -> tuple[str, list[str]]:
+    """(the message without its links, the links): a pasted link is something added, not something said."""
+    import re
+
+    found = re.findall(r"https?://[^\s<>\"]+", text)
+    for u in found:
+        text = text.replace(u, " ")
+    return re.sub(r"\s+", " ", text).strip(), [u.rstrip(".,)") for u in found]
+
+
+def _twitch(links: list[str]) -> tuple[list[str], str | None]:
+    """A twitch.tv/videos link is the stream's own page (its chat and markers), never a style to copy."""
+    import re
+
+    page = next((u for u in links if re.match(r"https?://(?:www\.|m\.)?twitch\.tv/videos/\d+", u)), None)
+    return [u for u in links if u != page], page

@@ -83,6 +83,9 @@ class Daemon:
         self.token = secrets.token_urlsafe(32)
         self.clients: set[ServerConnection] = set()
         self.stop_event = threading.Event()
+        self.listeners: list[Callable[[dict[str, Any]], None]] = []  # called with every job event
+        self.on_start: list[Callable[[], None]] = []
+        self._loop: asyncio.AbstractEventLoop | None = None
         self.n_workers = workers
         self.methods: dict[str, Method] = {
             "ping": lambda p: {"ok": True, "version": VERSION, "pid": os.getpid()},
@@ -110,6 +113,21 @@ class Daemon:
 
     def add_method(self, name: str, fn: Method) -> None:
         self.methods[name] = fn
+
+    def publish(self, method: str, params: dict[str, Any]) -> None:
+        """Send a notification to every connected client, from any thread. With no one connected (or before
+        the server is up) it goes nowhere: the state it describes is on disk, and a client reads that."""
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            return
+        msg = json.dumps({"jsonrpc": "2.0", "method": method, "params": params}, default=str)
+        with contextlib.suppress(RuntimeError):  # the loop closed in between
+            asyncio.run_coroutine_threadsafe(self._send_all(msg), loop)
+
+    async def _send_all(self, msg: str) -> None:
+        for ws in list(self.clients):
+            with contextlib.suppress(ConnectionClosed):
+                await ws.send(msg)
 
     # ------------------------------------------------------------- auth
 
@@ -178,6 +196,8 @@ class Daemon:
 
     async def _broadcast_events(self) -> None:
         seq = max((e["seq"] for e in self.engine.queue.events(after=0, limit=1_000_000)), default=0)
+        for start in self.on_start:  # after `seq`, so nothing that happens from here on is missed
+            await asyncio.to_thread(_guarded, start)
         while not self.stop_event.is_set():
             await asyncio.sleep(0.5)
             events = await asyncio.to_thread(self.engine.queue.events, after=seq)
@@ -186,9 +206,9 @@ class Daemon:
                 if self.notifier is not None and ev["type"] in ("done", "failed"):
                     await asyncio.to_thread(self._notify, str(ev["job_id"]))
                 msg = json.dumps({"jsonrpc": "2.0", "method": "job.event", "params": ev}, default=str)
-                for ws in list(self.clients):
-                    with contextlib.suppress(ConnectionClosed):
-                        await ws.send(msg)
+                await self._send_all(msg)
+                for listener in self.listeners:
+                    await asyncio.to_thread(_guarded, listener, ev)
 
     def _notify(self, job_id: str) -> None:
         try:
@@ -221,6 +241,7 @@ class Daemon:
             select_subprotocol=_select_subprotocol,
         ) as server:
             self.port = _bound_port(server)
+            self._loop = asyncio.get_running_loop()
             self._write_daemon_file()
             threads = self._start_workers()
             bcast = asyncio.create_task(self._broadcast_events())
@@ -261,6 +282,13 @@ class Daemon:
         info = read_daemon_file(self.engine.root)
         if info is not None and info.get("pid") == os.getpid():
             p.unlink(missing_ok=True)
+
+
+def _guarded(fn: Callable[..., None], *args: Any) -> None:
+    try:
+        fn(*args)
+    except Exception:  # noqa: BLE001 - a listener must never break event delivery
+        log.exception("listener failed")
 
 
 def _select_subprotocol(connection: ServerConnection, offered: Sequence[Subprotocol]) -> Subprotocol | None:

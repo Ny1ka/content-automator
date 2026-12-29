@@ -1,0 +1,803 @@
+- id: d2-edit-01
+  text: "Hard cuts, no fades."
+  context: empty
+  intent: edit
+
+- id: d2-edit-02
+  text: "Keep the facecam small."
+  context: empty
+  intent: edit
+
+- id: d2-edit-03
+  text: "Subtitles below my chin."
+  context: empty
+  intent: edit
+
+- id: d2-edit-04
+  text: "Less dead air between moves."
+  context: empty
+  intent: edit
+
+- id: d2-edit-05
+  text: "When the caramel finally goes amber and I realize the stove is still on, that's the bit I want folks to see on their phones."
+  context: added_footage
+  intent: edit
+
+- id: d2-edit-06
+  text: "For the next video I want the lobby knife whiff, right through my duo going bro who are you even swinging at."
+  context: edit_open
+  intent: edit
+
+- id: d2-edit-07
+  text: "Wrong run! The PB with the wall kick, please."
+  context: working
+  intent: edit
+
+- id: d2-edit-08
+  text: "Could the bit with the mannequin turning its head get this treatment? I want something I can post tonight."
+  context: added_reference
+  intent: edit
+
+- id: d2-edit-09
+  text: "Give me a portrait cut of the giveaway."
+  context: answer_shown
+  intent: edit
+
+- id: d2-clips-01
+  text: "Anything in here worth putting in the group chat? Lemme browse before I commit."
+  context: added_footage
+  intent: clips
+
+- id: d2-clips-02
+  text: "I need a shortlist from yesterday's scrims. Little previews will do."
+  context: empty
+  intent: clips
+
+- id: d2-clips-03
+  text: "What bits from the charity stream could I watch back and choose from for socials?"
+  context: empty
+  intent: clips
+
+- id: d2-clips-04
+  text: "Got more from Sunday I could audition for a separate post? Show me a few to choose between."
+  context: edit_open
+  intent: clips
+
+- id: d2-clips-05
+  text: "Line up the parts of the bakealong you'd bookmark for TikTok."
+  context: empty
+  intent: clips
+
+- id: d2-clips-06
+  text: "Want to see some possibles out of this vod, can decide after."
+  context: added_footage
+  intent: clips
+
+- id: d2-clips-07
+  text: "Can I have a look at the most shareable bits of the drunk chess stream?"
+  context: empty
+  intent: clips
+
+- id: d2-clips-08
+  text: "Can you give me playable picks from the rest of that broadcast?"
+  context: answer_shown
+  intent: clips
+
+- id: d2-clips-09
+  text: "Find me a handful of postable spots across the weekend streams and lay them out so I can pick."
+  context: empty
+  intent: clips
+
+- id: d2-build-01
+  text: "Turn the second one into a reel."
+  context: clips_shown
+  intent: build
+
+- id: d2-build-02
+  text: "First card's the keeper. Give me a video I can post."
+  context: clips_shown
+  intent: build
+
+- id: d2-build-03
+  text: "Send the checked ones to the timeline, please."
+  context: clips_shown
+  intent: build
+
+- id: d2-build-04
+  text: "Just the two I ticked. One file apiece."
+  context: clips_shown
+  intent: build
+
+- id: d2-build-05
+  text: "The opener and the closer on your list can both go out as verticals."
+  context: clips_shown
+  intent: build
+
+- id: d2-build-06
+  text: "Leave the stalemate card out and render the rest."
+  context: clips_shown
+  intent: build
+
+- id: d2-build-07
+  text: "Make a separate upload for every result on screen, I'm using them all."
+  context: clips_shown
+  intent: build
+
+- id: d2-build-08
+  text: "Can I get the third preview finished for YouTube Shorts?"
+  context: clips_shown
+  intent: build
+
+- id: d2-build-09
+  text: "Selected two on purpose, I'd like both as actual videos please."
+  context: clips_shown
+  intent: build
+
+- id: d2-change-01
+  text: "Hard cuts, no fades."
+  context: edit_open
+  intent: change
+
+- id: d2-change-02
+  text: "Keep the facecam small."
+  context: edit_open
+  intent: change
+
+- id: d2-change-03
+  text: "Subtitles below my chin."
+  context: edit_open_ranged
+  intent: change
+
+- id: d2-change-04
+  text: "Less dead air between moves."
+  context: edit_open
+  intent: change
+
+- id: d2-change-05
+  text: "By the time the intro ends they've already swiped."
+  context: edit_open
+  intent: change
+
+- id: d2-change-06
+  text: "Can't hear the door creak under me yapping in this stretch."
+  context: edit_open_ranged
+  intent: change
+
+- id: d2-change-07
+  text: "The fade can stay after all, the jump in volume is what bothers me."
+  context: plan_open
+  intent: change
+
+- id: d2-change-08
+  text: "Could we be off the scoreboard by the time I say gg?"
+  context: edit_open
+  intent: change
+
+- id: d2-change-09
+  text: "Take that out before I post it."
+  context: edit_open
+  intent: change
+  also: [ask]
+  note: "I can't tell whether “that” refers to a sound or an image in the cut."
+
+- id: d2-pick-other-01
+  text: "Take the middle one instead."
+  context: edit_open
+  intent: pick_other
+
+- id: d2-pick-other-02
+  text: "I'd rather use the take you found at 36 minutes."
+  context: edit_open
+  intent: pick_other
+
+- id: d2-pick-other-03
+  text: "Of the alternates you found, the missed mate lands better. Cut around that one in its place."
+  context: edit_open
+  intent: pick_other
+
+- id: d2-pick-other-04
+  text: "Trade this source moment for the earlier one on your list, where the timer is still green."
+  context: edit_open_ranged
+  intent: pick_other
+
+- id: d2-pick-other-05
+  text: "Can we use option C for the same short?"
+  context: edit_open
+  intent: pick_other
+
+- id: d2-pick-other-06
+  text: "The version with the actual scare ought to come from your last suggestion. Swap to that moment."
+  context: edit_open
+  intent: pick_other
+
+- id: d2-pick-other-07
+  text: "Use 1:12:09 from the stream, you had that down as another match."
+  context: edit_open
+  intent: pick_other
+
+- id: d2-pick-other-08
+  text: "Eh, swap in your runner-up."
+  context: edit_open
+  intent: pick_other
+
+- id: d2-pick-other-09
+  text: "You showed me a second take from the same round. I want that footage here."
+  context: edit_open
+  intent: pick_other
+
+- id: d2-undo-01
+  text: "Back a version please."
+  context: edit_open
+  intent: undo
+
+- id: d2-undo-02
+  text: "I need the cut from before we touched the audio."
+  context: edit_open_ranged
+  intent: undo
+
+- id: d2-undo-03
+  text: "The last pass was a downgrade. Restore what I had."
+  context: edit_open
+  intent: undo
+
+- id: d2-undo-04
+  text: "Roll me back to v2."
+  context: edit_open
+  intent: undo
+
+- id: d2-undo-05
+  text: "I liked the edit the way it was when you first sent it over."
+  context: edit_open
+  intent: undo
+
+- id: d2-undo-06
+  text: "Whoops I want my old cut bac"
+  context: edit_open
+  intent: undo
+
+- id: d2-undo-07
+  text: "Any chance you can take back the edit I just approved?"
+  context: edit_open
+  intent: undo
+
+- id: d2-undo-08
+  text: "Restore the version before I asked for that freeze frame, please."
+  context: edit_open
+  intent: undo
+
+- id: d2-undo-09
+  text: "That was better one revision ago, put it there again."
+  context: edit_open_ranged
+  intent: undo
+
+- id: d2-ask-stream-01
+  text: "What happens at 0:17?"
+  context: empty
+  intent: ask_stream
+
+- id: d2-ask-stream-02
+  text: "How does it start?"
+  context: empty
+  intent: ask_stream
+
+- id: d2-ask-stream-03
+  text: "Did I actually call stalemate before moving the queen?"
+  context: empty
+  intent: ask_stream
+
+- id: d2-ask-stream-04
+  text: "Which match had the guy who kept saying rotate in my ear?"
+  context: working
+  intent: ask_stream
+
+- id: d2-ask-stream-05
+  text: "When in Sunday's broadcast did the oil start smoking? Timestamp would help."
+  context: empty
+  intent: ask_stream
+
+- id: d2-ask-stream-06
+  text: "About that raid you mentioned, what did I say right before it?"
+  context: answer_shown
+  intent: ask_stream
+
+- id: d2-ask-stream-07
+  text: "Find the time in the full VOD when I first told chat the run was dead."
+  context: edit_open
+  intent: ask_stream
+
+- id: d2-ask-stream-08
+  text: "Fill me in on what happened in the second half of the co-stream."
+  context: empty
+  intent: ask_stream
+
+- id: d2-ask-stream-09
+  text: "Where was I talking about my rent going up on the morning stream?"
+  context: empty
+  intent: ask_stream
+
+- id: d2-ask-edit-01
+  text: "What happens at 0:17?"
+  context: edit_open
+  intent: ask_edit
+
+- id: d2-ask-edit-02
+  text: "How does it start?"
+  context: edit_open
+  intent: ask_edit
+
+- id: d2-ask-edit-03
+  text: "Please tell me which timestamp in the original this selection came from."
+  context: edit_open_ranged
+  intent: ask_edit
+
+- id: d2-ask-edit-04
+  text: "Is the stuff after the buzzer still in this cut?"
+  context: edit_open
+  intent: ask_edit
+
+- id: d2-ask-edit-05
+  text: "How come you used the warmup board here?"
+  context: edit_open
+  intent: ask_edit
+
+- id: d2-ask-edit-06
+  text: "Tell me the dimensions on this one so I know where it fits."
+  context: edit_open
+  intent: ask_edit
+
+- id: d2-ask-edit-07
+  text: "Are these my usual captions or baked in from the recording?"
+  context: edit_open
+  intent: ask_edit
+
+- id: d2-ask-edit-08
+  text: "Does this version end on my scream or on the menu?"
+  context: edit_open
+  intent: ask_edit
+
+- id: d2-ask-edit-09
+  text: "How many seconds am I looking at between these handles?"
+  context: edit_open_ranged
+  intent: ask_edit
+
+- id: d2-style-01
+  text: "Bottle whatever this editor is doing with the reaction shots so I can reuse it."
+  context: added_reference
+  intent: style
+
+- id: d2-style-02
+  text: "Every cooking short from now on should use the tiny lower thirds in my Kitchen style, can you set that up?"
+  context: empty
+  intent: style
+
+- id: d2-style-03
+  text: "Make me something reusable out of the way this is put together."
+  context: added_reference
+  intent: style
+
+- id: d2-style-04
+  text: "Can we get rid of punch-ins in my usual setup for future videos? Starting to make me seasick."
+  context: edit_open
+  intent: style
+
+- id: d2-style-05
+  text: "For my ranked template I'd like game audio to sit behind the mic every time."
+  context: empty
+  intent: style
+
+- id: d2-style-06
+  text: "Study how long they hold on people's faces and save that look for me."
+  context: added_reference
+  intent: style
+
+- id: d2-style-07
+  text: "This is what I'd like mine to feel like."
+  context: added_reference
+  intent: style
+  also: [ask]
+  note: "The attached reference could be for a reusable style or a new edit in this chat."
+
+- id: d2-style-08
+  text: "Set the standard for my horror shorts to plain white type going forward."
+  context: edit_open
+  intent: style
+
+- id: d2-open-01
+  text: "Reveal."
+  context: edit_open
+  intent: open
+
+- id: d2-open-02
+  text: "Take me to the file on disk; I need to drag it into the upload box."
+  context: edit_open_ranged
+  intent: open
+
+- id: d2-open-03
+  text: "Can I see this as a timeline in DaVinci?"
+  context: edit_open
+  intent: open
+
+- id: d2-open-04
+  text: "Put me in the folder where the finished video lives."
+  context: edit_open
+  intent: open
+
+- id: d2-open-05
+  text: "Load the finished cut into Resolve so I can fix the last frame by hand."
+  context: edit_open
+  intent: open
+
+- id: d2-open-06
+  text: "I need the actual export selected in Finder."
+  context: edit_open
+  intent: open
+
+- id: d2-open-07
+  text: "Bring the video up so I can watch it through."
+  context: edit_open
+  intent: open
+
+- id: d2-open-08
+  text: "Over to the Resolve timeline with this, please."
+  context: edit_open_ranged
+  intent: open
+
+- id: d2-status-01
+  text: "Still cooking?"
+  context: working
+  intent: status
+
+- id: d2-status-02
+  text: "Any chance it'll be ready by the end of my break?"
+  context: working
+  intent: status
+
+- id: d2-status-03
+  text: "Where are we at with the short now"
+  context: working
+  intent: status
+
+- id: d2-status-04
+  text: "Did you get past the part where you have to watch the whole run yet?"
+  context: working
+  intent: status
+
+- id: d2-status-05
+  text: "gonna grab tea do i have two minutes or twenty"
+  context: working
+  intent: status
+
+- id: d2-status-06
+  text: "The computer's gone quiet. Is the video still being made?"
+  context: working
+  intent: status
+
+- id: d2-status-07
+  text: "Am I in line behind the chess one?"
+  context: working
+  intent: status
+
+- id: d2-status-08
+  text: "What is it doing right this second"
+  context: working
+  intent: status
+
+- id: d2-help-01
+  text: "Capabilities?"
+  context: empty
+  intent: help
+
+- id: d2-help-02
+  text: "I'm new here. What are folks supposed to type in this box?"
+  context: empty
+  intent: help
+
+- id: d2-help-03
+  text: "So I've dropped in a broadcast. What kind of things can I ask you to do with it?"
+  context: added_footage
+  intent: help
+
+- id: d2-help-04
+  text: "Can you walk me through what sorts of requests I can make now that there's a video here?"
+  context: edit_open
+  intent: help
+
+- id: d2-help-05
+  text: "Is this where I ask for things in regular English? Give me something I could try."
+  context: empty
+  intent: help
+
+- id: d2-help-06
+  text: "Please show me a few starter prompts for this panel."
+  context: empty
+  intent: help
+
+- id: d2-help-07
+  text: "Need the quick tour of what you handle for streamers."
+  context: empty
+  intent: help
+
+- id: d2-help-08
+  text: "My mod normally makes the videos and all I have right now is a folder full of recordings from OBS that I haven't gone through yet what kind of stuff can I ask you to do with those in here"
+  context: empty
+  intent: help
+
+- id: d2-other-01
+  text: "Convert fifty euros to yen."
+  context: empty
+  intent: other
+
+- id: d2-other-02
+  text: "Who won the candidates tournament in 2018?"
+  context: edit_open
+  intent: other
+
+- id: d2-other-03
+  text: "What's a decent substitute for buttermilk in pancakes"
+  context: working
+  intent: other
+
+- id: d2-other-04
+  text: "Draft a text to my landlord about the sink."
+  context: empty
+  intent: other
+
+- id: d2-other-05
+  text: "Help me set up a poll bot in my Discord."
+  context: clips_shown
+  intent: other
+
+- id: d2-other-06
+  text: "Can you book me a haircut for Friday?"
+  context: empty
+  intent: other
+
+- id: d2-other-07
+  text: "Explain why cats like cardboard boxes so much."
+  context: answer_shown
+  intent: other
+
+- id: d2-other-08
+  text: "Make me a four week workout plan for the gym."
+  context: empty
+  intent: other
+
+- id: d2-answer-01
+  text: "Turn the second one into a reel."
+  context: asked
+  intent: answer
+
+- id: d2-answer-02
+  text: "Take the middle one instead."
+  context: asked
+  intent: answer
+
+- id: d2-answer-03
+  text: "Neither of those, actually."
+  context: asked
+  intent: answer
+
+- id: d2-answer-04
+  text: "landscape pls, the one for regular youtube"
+  context: asked
+  intent: answer
+
+- id: d2-answer-05
+  text: "It's the blindfold game."
+  context: asked
+  intent: answer
+
+- id: d2-answer-06
+  text: "Yea the one that went into overtime."
+  context: asked
+  intent: answer
+
+- id: d2-answer-07
+  text: "No thanks, I only needed the time for my mod."
+  context: answer_shown
+  intent: answer
+
+- id: d2-answer-08
+  text: "Sure, do the bit where the smoke alarm comes on."
+  context: answer_shown
+  intent: answer
+
+- id: d2-read-01
+  text: "Get familiar with this recording for later, please."
+  context: added_footage
+  intent: read
+
+- id: d2-read-02
+  text: "Can you get Friday's bakealong searchable for me?"
+  context: empty
+  intent: read
+
+- id: d2-read-03
+  text: "Here's the vod from the race."
+  context: added_footage
+  intent: read
+
+- id: d2-read-04
+  text: "Go through my morning stream now so I can ask you where stuff was later."
+  context: empty
+  intent: read
+
+- id: d2-read-05
+  text: "I want to be able to look up what I said in this one later. Can you process it?"
+  context: added_footage
+  intent: read
+
+- id: d2-read-06
+  text: "Please go ahead and read the older replay you couldn't answer from."
+  context: answer_shown
+  intent: read
+
+- id: d2-read-07
+  text: "Log the events in my last horror broadcast so I've got them to refer to."
+  context: empty
+  intent: read
+
+- id: d2-read-08
+  text: "Think of this as reference for questions about my stream later. Go through the footage now if you can."
+  context: added_footage
+  intent: read
+
+- id: d2-stop-01
+  text: "Never mind, leave it."
+  context: working
+  intent: stop
+
+- id: d2-stop-02
+  text: "Forget the whole thing."
+  context: working
+  intent: stop
+
+- id: d2-stop-03
+  text: "Hold up I need you to quit making this."
+  context: working
+  intent: stop
+
+- id: d2-stop-04
+  text: "Call off the export, I'm about to go live."
+  context: working
+  intent: stop
+
+- id: d2-stop-05
+  text: "Pull the plug on the current job please."
+  context: working
+  intent: stop
+
+- id: d2-stop-06
+  text: "I changed my mind, there's no need to finish it."
+  context: working
+  intent: stop
+
+- id: d2-stop-07
+  text: "Cancel this run. The guest asked me to pull their footage."
+  context: working
+  intent: stop
+
+- id: d2-stop-08
+  text: "Halt."
+  context: working
+  intent: stop
+
+- id: d2-apply-01
+  text: "That's exactly how I pictured it, make it real."
+  context: plan_open
+  intent: apply
+
+- id: d2-apply-02
+  text: "Use everything you've shown me here."
+  context: plan_open
+  intent: apply
+
+- id: d2-apply-03
+  text: "Sold. Put those fixes in the video."
+  context: plan_open
+  intent: apply
+
+- id: d2-apply-04
+  text: "You've got my go-ahead for the previewed changes."
+  context: plan_open
+  intent: apply
+
+- id: d2-apply-05
+  text: "Yes to the whole list, thanks."
+  context: plan_open
+  intent: apply
+
+- id: d2-apply-06
+  text: "I'm happy with the proposal. Commit it to the cut."
+  context: plan_open
+  intent: apply
+
+- id: d2-apply-07
+  text: "Run it as written."
+  context: plan_open
+  intent: apply
+
+- id: d2-apply-08
+  text: "Okay that fixes the issue, put it in."
+  context: plan_open
+  intent: apply
+
+- id: d2-discard-01
+  text: "Never mind, leave it."
+  context: plan_open
+  intent: discard
+
+- id: d2-discard-02
+  text: "Forget the whole thing."
+  context: plan_open
+  intent: discard
+
+- id: d2-discard-03
+  text: "Close this preview for me. The current cut is good enough."
+  context: plan_open
+  intent: discard
+
+- id: d2-discard-04
+  text: "Let's skip these tweaks. I need the version I already have."
+  context: plan_open
+  intent: discard
+
+- id: d2-discard-05
+  text: "I changed my mind about the proposal, throw it out pls"
+  context: plan_open
+  intent: discard
+
+- id: d2-discard-06
+  text: "Pass on all of those."
+  context: plan_open
+  intent: discard
+
+- id: d2-discard-07
+  text: "Nothing on that list should land in the video."
+  context: plan_open
+  intent: discard
+
+- id: d2-discard-08
+  text: "On second thought I'd rather keep the cut before this preview."
+  context: plan_open
+  intent: discard
+
+- id: d2-notes-01
+  text: "My editor left little flags with fixes all over the Resolve timeline. Can you prep those for me?"
+  context: edit_open
+  intent: notes
+
+- id: d2-notes-02
+  text: "Can you queue up the changes from my timeline annotations?"
+  context: edit_open_ranged
+  intent: notes
+
+- id: d2-notes-03
+  text: "Everything I want tweaked is written on the markers. Give me a pass I can review for each."
+  context: edit_open
+  intent: notes
+
+- id: d2-notes-04
+  text: "The sticky bits my mod put on the timeline are the to-do list, work off those please."
+  context: edit_open
+  intent: notes
+
+- id: d2-notes-05
+  text: "Please turn the feedback pinned to timecodes in Resolve into proposed changes."
+  context: edit_open
+  intent: notes
+
+- id: d2-notes-06
+  text: "I marked up the timeline during playback. Pull the fixes from there."
+  context: edit_open_ranged
+  intent: notes
+
+- id: d2-notes-07
+  text: "Can we work through what I wrote on the flags in DaVinci?"
+  context: edit_open
+  intent: notes
+
+- id: d2-notes-08
+  text: "I left comments at the places that need fixing on the timeline. Show me what you'd do at each spot."
+  context: edit_open
+  intent: notes
