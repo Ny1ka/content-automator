@@ -27,11 +27,20 @@
     chat's title.
   - **The same moment again:** "now a square one", "make it 30 seconds".
   - **Ask about it:** "what did you change?", "how long is it?".
-  - What it doesn't understand it names, and it never guesses.
+  - **In your own words (ADR 0045):** a small model on this Mac reads loose wording. When it isn't sure, it says what it
+    didn't get and offers what you may have meant as buttons. It remembers what you pick.
+- **Without Resolve (ADR 0044).** Everything in the chat works with Resolve closed.
+  - **Edits play in the panel.** "Where's the file?" shows it in Finder.
+  - **If Resolve closes halfway,** the edit is finished as a video instead of failing.
+  - **For another editor:** "export the timeline" saves a file to import in Premiere, Final Cut or Avid.
+  - **A notification opens its chat** when you click it. macOS asks once if the app may show them.
 - **Plans survive a restart,** and applying one twice makes one version.
 - **A style is optional.** With "No style", your words decide. New installs start there; yours stays as it is.
 - **New RPCs:** `chat.list`, `get`, `send`, `act`, `stop`, `rename`, `delete`, `versions`, `use_version`, and
-  `chat.event`. `polish.request` takes several `parts`.
+  `chat.event`. `polish.request` takes several `parts`. `edit.render` makes the video of a version that has none,
+  and `notify.here` lets a window show the notifications itself.
+- **Fixed:** with a plan open, "make the zoom sooner at 0:16" applied that plan instead of changing the zoom.
+- **Fixed:** quitting Resolve during an automatic build could start it again in the background.
 - **Fixed:** a job that was running when the Mac went to sleep could fail as "couldn't read any of those videos" and
   leave the engine with one worker fewer.
 

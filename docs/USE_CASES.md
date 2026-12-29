@@ -48,7 +48,7 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 | Select a section in Resolve and change only that | Done (M3). Real Resolve: human test |
 | Comments on several sections, all worked through | Done (M3), as one plan. Real Resolve: human test |
 | The same on the finished video, Resolve closed | Done (M3) |
-| Captions, zooms, cuts, music, sound effects, memes | Partly (M3): common wording works. Long, loose messages are often only half understood (ADR 0043) |
+| Captions, zooms, cuts, music, sound effects, memes | Mostly (M3, M4): of long, loose messages nobody tuned for, 84% of the changes are found, and 91% counting "Did you mean" (ADR 0045) |
 | See the plan, apply or discard it | Done (M3) |
 | Undo, or go back to any version | Done (M3) |
 | Keep edits made by hand in Resolve | Done (M3). Real Resolve: human test |
@@ -60,7 +60,7 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 | Use case | Status |
 | --- | --- |
 | The current step, the time left, and Stop | Done (M2) |
-| Keep working with the window closed, and notify | Partly (M2): the notification opens the app, not that chat yet (M4) |
+| Keep working with the window closed, and notify | Done (M2, M4). Clicking the notification: human test |
 | Pick up after a restart | Done (M2, and plans in M3) |
 | Pause while live, continue afterward | Done (M2) |
 | Say what went wrong, and try again | Done (M2) |
@@ -69,8 +69,8 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 
 | Use case | Status |
 | --- | --- |
-| Everything except timeline work with Resolve closed | Partly: all that's in the chat so far. Saving a timeline file: M4 |
-| Open a finished edit as a timeline | Partly: the button (M2). Asking for it in words: M4 |
-| Finish as a video if Resolve closes partway | M4 |
+| Everything except timeline work with Resolve closed | Done for all that's in the chat so far (M4) |
+| Open a finished edit as a timeline | Done (M2, M4). Real Resolve: human test |
+| Finish as a video if Resolve closes partway | Done (M4). Real Resolve: human test |
 | Saved chats that can be reopened and continued | Done (M2, M3) |
 | Never change or delete the original footage | Done: footage is only ever read |

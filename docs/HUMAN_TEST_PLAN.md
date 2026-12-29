@@ -292,3 +292,19 @@ setup yet, so that comes up first. What needs you:
   the handles, and the change lands where you picked.
 - [ ] **Undo and versions:** Undo, then the list behind the title. With Resolve open, its timeline switches too.
 - [ ] **VoiceOver:** the picker's handles read as Start and End with their times.
+
+### Without Resolve (ADR 0044)
+
+- [ ] **Quit Resolve while an edit is being built** in it. The edit still arrives, as a video, and the reply says why.
+- [ ] **Quit Resolve with an edit open:** the panel comes loose, one line says Resolve is closed, and the main button
+      says Play. Open Resolve again: the line goes and the button says "Open in Resolve".
+- [ ] **Play** in the panel, with sound: over Resolve, free, and at the smallest size. Minimize while it plays: it stops.
+- [ ] **Notifications:** start your first edit. macOS asks if the app may show them. Allow it, close the panel and wait.
+      Clicking the notification opens that chat. There's only one for each edit.
+- [ ] **Not allowed:** say no (or turn them off in System Settings). You still get the plain one.
+- [ ] **"Export the timeline"** and import the file in Premiere, Final Cut or Avid, if you have one of them.
+
+### Loose wording (ADR 0045)
+
+- [ ] **Five changes said as sloppily as you'd type them.** Where it offers buttons, is what you meant one of them?
+- [ ] **Say one of those again** after pressing its button. It should just know.

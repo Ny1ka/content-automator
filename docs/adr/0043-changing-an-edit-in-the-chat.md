@@ -19,7 +19,7 @@ six notes from Resolve's markers, and its plans have to survive a restart (`docs
 3. **Everyday words are translated before the grammar** (`chat/wording.py`, `chat/split.py`). The grammar, the passes
    and the tuned constants are untouched.
 4. **What isn't understood is named, not guessed.** The reply says which part it couldn't read and plans the rest.
-   A model call for those was built, measured and removed (below).
+   A model call for those was built, measured and removed (below). ADR 0045 adds a small model that does help.
 5. **A part belongs to a version.** One picked in version 1 is refused once the edit is on version 2, with both
    ways on: its times would point somewhere else. This also catches an old timeline open in Resolve.
 6. **Spoken times are rough, picked ones are exact.** "No zoom at 0:15" means the whole zoom there, and a spoken
