@@ -238,7 +238,7 @@ _KINDS: dict[str, str] = {  # how a kind of thing is named here: what people cal
 }
 _KIND_RX = {k: re.compile(rf"\b(?:{v})\b") for k, v in _KINDS.items()}
 _OFF = re.compile(
-    r"\b(?:no|zero|without|remove|kill|lose|ditch|stop|never|get rid of|skip|disable|cut out|take out|leave out|leave off|nix|scrap|off|out|none|don'?t (?:want|use|add|put|need|do|include|show|have)|strip|hide|axe|ban|mute[ds]?|silenced?(?= (?:the|my|all) )|can go|gone|not have|hate|sick of|done with)\b"
+    r"\b(?:no|zero|without|remove|kill|lose|ditch|stop|never|get rid of|skip|disable|cut out|take out|leave out|leave off|nix|scrap|off|out|none|(?:don'?t|do not) (?:ever )?(?:want|use|add|put|need|do|include|show|have)|strip|hide|axe|ban|mute[ds]?|silenced?(?= (?:the|my|all) )|can go|gone|not have|hate|sick of|done with)\b"
 )
 _DROP = re.compile(r"\b(?:drop|cut|delete|take away)\b")  # off, unless it's about how loud or how many
 _ON = re.compile(

@@ -57,6 +57,12 @@ def test_the_rules_keep_their_score_on_the_development_cases(name: str, floor: f
         ("can you make a short of that?", Context(), "edit"),
         ("no, the other bot game", Context(working=True), "edit"),
         ("stop", Context(working=True), "stop"),
+        ("never use zooms", Context(), "style"),
+        ("don't ever add music", EDIT, "style"),
+        ("no more music ever", EDIT, "style"),
+        ("no zooms", EDIT, "change"),
+        ("a short where I always use the awp", Context(), "edit"),
+        ("the part where I never use my knife", Context(), "edit"),
         # the same words, with cards or an edit on show
         ("make a short of the first game from yesterday", Context(clips=4), "edit"),
         ("make a short of the second round", Context(clips=4), "edit"),

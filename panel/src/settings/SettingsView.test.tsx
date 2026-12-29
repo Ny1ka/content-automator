@@ -196,6 +196,9 @@ describe('a style’s page', () => {
     expect(screen.queryByRole('switch', { name: 'Captions' })).toBeNull();
     await press('Copy');
     expect(await screen.findByRole('switch', { name: 'Captions' })).toBeInTheDocument();
+    await press('Delete');
+    await press('Delete style');
+    expect(await screen.findByRole('button', { name: 'Add videos' })).toBeInTheDocument();
   });
 
   it('learns a new one in a chat of its own', async () => {

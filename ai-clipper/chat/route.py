@@ -227,8 +227,19 @@ _USUAL = re.compile(
     r"\b(?:my |the )?(?:usual|default|normal|main|saved) (?:style|preset|look)\b|\bmy (?:[\w'-]+ ){1,3}style\b|\bmy usual \w+\b|\b(?:change|update|edit|tweak|adjust) (?:that|this|the|my) (?:[\w'-]+ ){0,3}style\b"
 )
 _LASTING = re.compile(
-    r"\b(?:from now on|going forward|in (?:the )?future|for future|always|every time (?:you|i ask)|by default|as my (?:usual|default)|permanently)\b"
+    r"\b(?:from now on|going forward|in (?:the )?future|for future|always|every time (?:you|i ask)|by default|as my (?:usual|default)|permanently|for good|"
+    r"never (?:ever )?(?:use|add|put|include|do|give|show|want|have|need)|(?:don'?t|do not) ever)\b|\bever(?: again)?[.! ]*$"
 )
+_A_PART = re.compile(
+    r"\bwhere (?:i|we|he|she|they|chat|my)\b.*|\b(?:part|bit|moment|time|clip|short|one) (?:when|that)\b.*"
+)
+
+
+def lasts(t: str) -> bool:
+    """Meant for every edit from here on. "The part where I always lose" isn't."""
+    return bool(_LASTING.search(_A_PART.sub("", t)))
+
+
 _OFF_TOPIC = re.compile(
     r"^(?:(?:can|could|will|would) (?:you|u) |please |pls )?(?:write|draft|order|book|translate|convert|code|remind me to|solve|google|call|email|"
     r"search (?:the )?(?:web|internet)|explain|recommend|buy|reset|install|send (?:an )?(?:email|text))\b|"
@@ -548,9 +559,7 @@ def _aside(t: str, ctx: Context, n_words: int, question: bool) -> Route | None:
         return None
     if question or n_words > 10 or _STOP.search(t) or _HELP.search(t) or _UNDO.search(t) or _OPEN.search(t):
         return None
-    if re.match(
-        rf"(?:make|remove|delete|cut|move|turn|trim|find|when|what|where|why|how|{_MAKE})\b", t
-    ) or _LASTING.search(t):
+    if re.match(rf"(?:make|remove|delete|cut|move|turn|trim|find|when|what|where|why|how|{_MAKE})\b", t) or lasts(t):
         return None
     if _LOOK.search(re.sub(r"\b(?:memes?|images?|pictures?|photos?|gifs?|stickers?|inserts?|overlays?)\b", "", t)):
         return None  # "bigger captions" isn't a picture of something
@@ -561,15 +570,15 @@ def _about_styles(t: str, ctx: Context) -> bool:
     """A style as a whole ("delete kitchen", "what styles do I have"), or a lasting change to what's in one."""
     from .style_words import manages, read_changes, style_in
 
-    if ctx.refs_added or ctx.footage_added or ctx.has_range or wants_new(t) and not _LASTING.search(t):
+    if ctx.refs_added or ctx.footage_added or ctx.has_range or wants_new(t) and not lasts(t):
         return False
     if ctx.edit_open and asks(t) and re.search(r"\b(?:this|it|you use|did you)\b", t) and not _USUAL.search(t):
         return False  # "which style is this?" is about the edit
     if manages(t, ctx.styles) is not None:
         return True
     named = style_in(t, ctx.styles)[0] is not None and re.search(r"\b(?:style|preset|look)\b", t)
-    lasts = _LASTING.search(t) or _USUAL.search(t)
-    return bool((named or lasts) and not says_a_time(t) and read_changes(t)[0])
+    every = lasts(t) or _USUAL.search(t)
+    return bool((named or every) and not says_a_time(t) and read_changes(t)[0])
 
 
 def says_a_time(t: str) -> bool:
@@ -579,7 +588,7 @@ def says_a_time(t: str) -> bool:
 
 
 def _style(t: str, ctx: Context, question: bool) -> Route | None:
-    usual, lasting = _USUAL.search(t), _LASTING.search(t)
+    usual, lasting = _USUAL.search(t), lasts(t)
     if question and not _REQUEST.search(t):
         return None
     thing = _NEW_THING.search(t)

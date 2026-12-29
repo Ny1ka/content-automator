@@ -48,6 +48,8 @@ export function SettingsView({ settings, onSettings, onBack, onLearn, onShowJobs
   const page = path[path.length - 1] ?? { id: 'root' };
   const go = (id: string, slug?: string) => setPath((p) => [...p, { id, slug }]);
   const back = () => (path.length > 1 ? setPath((p) => p.slice(0, -1)) : onBack());
+  // a copy is opened from the style it's a copy of: deleting it goes back to the list, not there
+  const toStyles = () => setPath((p) => p.slice(0, p.findIndex((x) => x.id === 'styles') + 1));
   const slug = page.slug ?? '';
   const pages: Record<string, () => ReactNode> = {
     root: () => (
@@ -57,7 +59,7 @@ export function SettingsView({ settings, onSettings, onBack, onLearn, onShowJobs
       </>
     ),
     styles: () => <StylesPage settings={settings} onSettings={onSettings} onOpen={(s) => go('style', s)} onLearn={onLearn} />,
-    style: () => <StylePage key={slug} slug={slug} settings={settings} onSettings={onSettings} go={go} onName={setName} onGone={back} />,
+    style: () => <StylePage key={slug} slug={slug} settings={settings} onSettings={onSettings} go={go} onName={setName} onGone={toStyles} />,
     learned: () => <LearnedPage slug={slug} />,
     tune: () => <FineTunePage slug={slug} />,
     check: () => <CheckPage slug={slug} />,
