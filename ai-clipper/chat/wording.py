@@ -120,12 +120,16 @@ def named(clause: str) -> str | None:
     return noun_of(t)
 
 
-def plainly(clause: str) -> str:
-    """The clause in the grammar's words, when those can be read; else as it was said."""
+def in_plain_words(clause: str) -> str:
     t = without_reason(clause)
     for rx, word in (*_NOUNS, *_DOES):
         t = re.sub(rx, word, t)
-    t = _tidy(t)
+    return _tidy(t)
+
+
+def plainly(clause: str) -> str:
+    """The clause in the grammar's words, when those can be read; else as it was said."""
+    t = in_plain_words(clause)
     was, now = parse(clause), parse(t)
     if now is None or was and [(i.action, i.target) for i in was] == [(i.action, i.target) for i in now]:
         return clause

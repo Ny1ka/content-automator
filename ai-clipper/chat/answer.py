@@ -380,6 +380,7 @@ NO_PLAN = "There are no changes waiting. Tell me what to change."
 LEFT_AS_IS = "Okay, I left it as it is."
 FIRST_VERSION = "This is the first version, so there's nothing to undo."
 ONE_AT_A_TIME = "I'm still making the last change. I'll plan this one as soon as it's in."
+STILL_CHANGING = "I'm still making the last change. Press that again once it's in."
 TRY_SAYING = "Try something like “bigger captions”, “no zoom at 0:08” or “quieter music at the end”."
 
 
@@ -398,8 +399,13 @@ def not_understood(asks: Sequence[str]) -> list[str]:
     return [f"I didn't get {quoted(asks)}, so I left {it} out."]
 
 
-def didnt_get_change(asks: Sequence[str]) -> str:
+def didnt_get_change(asks: Sequence[str], *, offers: bool = False) -> str:
+    if offers:
+        return f"I didn't get {quoted(asks)}. {DID_YOU_MEAN}"
     return f"I didn't get what to change{f' with {quoted(asks)}' if asks else ''}. {TRY_SAYING}"
+
+
+DID_YOU_MEAN = "Did you mean one of these?"
 
 
 def nothing_to_do(why: str) -> str:
@@ -413,7 +419,9 @@ def plain_question(q: str) -> str:
     return nothing_to_do(q)
 
 
-def plan_says(changes: int, seconds: float, skipped: Sequence[tuple[str, str]], unread: Sequence[str]) -> str:
+def plan_says(
+    changes: int, seconds: float, skipped: Sequence[tuple[str, str]], unread: Sequence[str], *, offers: bool = False
+) -> str:
     """Above the plan: what it is, what it does to the length, and what isn't in it."""
     says = ["Here's the change." if changes == 1 else f"Here are {count(changes)} changes."]
     if abs(seconds) >= 0.1:
@@ -423,7 +431,7 @@ def plan_says(changes: int, seconds: float, skipped: Sequence[tuple[str, str]], 
         reason = nothing_to_do(why)
         reason = reason if reason.startswith("I ") else reason[:1].lower() + reason[1:]
         says.append(f"I left out “{shorten(ask, 60)}”: {reason}")
-    return " ".join([*says, *not_understood(unread)])
+    return " ".join([*says, *not_understood(unread), *([DID_YOU_MEAN] if offers else [])])
 
 
 def changed(result: dict[str, Any], ops: Sequence[dict[str, str]]) -> str:

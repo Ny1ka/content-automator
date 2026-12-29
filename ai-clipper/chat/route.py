@@ -16,6 +16,7 @@ from functools import cache
 from typing import Any, Literal, get_args
 
 from .refer import match_option, moment, norm, picks, yes_no
+from .wording import named
 
 Intent = Literal[
     "edit", "clips", "build", "change", "pick_other", "undo", "ask_stream", "ask_edit", "style", "open", "status",
@@ -301,6 +302,31 @@ def _length_only(t: str) -> bool:
     )
 
 
+_LONGEST_EDIT_S = 600.0  # a later time is one in the stream
+_PLAIN_QUESTION = re.compile(
+    r"^(?:so |and |ok |wait )*(?:what|how|why|when|where|who|which|did|does|do|is|are|was|were)\b"
+)
+
+
+def _says_a_change(t: str) -> bool:
+    """It names a time in the edit and something to change there: "make the zoom kick in sooner at 0:16". Whatever else
+    its words look like ("make the…" is close to "make them"), that's what it is."""
+    from polish.grammar import parse
+
+    from .split import split
+
+    if _PLAIN_QUESTION.match(t) or _NEW_THING.search(t):
+        return False
+    return any(a.span is not None and parse(a.text) is not None for a in split(t, _LONGEST_EDIT_S))
+
+
+def _likely_a_change(t: str, sure: float) -> bool:
+    from .guess import NOTHING, guesses
+
+    best = guesses(t)[0]
+    return best.label != NOTHING and best.p >= sure
+
+
 def route(text: str, ctx: Context) -> Route:
     t = clean(text)
     r = _route(t, ctx)
@@ -344,6 +370,8 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
         return Route("answer", "answer", args={"option": None})
     if ctx.working and (r := _while_working(t, ctx)) is not None:
         return r
+    if ctx.edit_open and not ctx.has_range and _says_a_change(t):
+        return Route("change", args={"replan": True} if ctx.plan_open else {})
     if ctx.plan_open and (r := _on_plan(t)) is not None:
         return r
     if ctx.offered and not ctx.footage_added:
@@ -477,6 +505,8 @@ def _on_plan(t: str) -> Route | None:
     if change and not re.search(r"\bappl(?:y|ied)\b", t):
         return Route("change", args={"replan": True})
     yes = yes_no(t)
+    if yes is None and len(t.split()) > 3 and _likely_a_change(t, 0.5):
+        return Route("change", args={"replan": True})
     if yes is False and len(t.split()) <= 8:
         return Route("discard", "answer")
     if (yes or _APPLY.search(t)) and not asks(t) and not _NEW_THING.search(t):
@@ -569,6 +599,8 @@ def _on_edit(t: str) -> Route | None:
 
 def _guess(t: str, ctx: Context) -> Route:
     """No rule was sure. The guess only orders the choices when the editor asks."""
+    if ctx.edit_open and not _PLAIN_QUESTION.match(t) and (_likely_a_change(t, 0.3) or not asks(t) and named(t)):
+        return Route("change", "parser")  # it only makes a plan, or says what it didn't get
     if asks(t):
         return Route("ask_edit" if ctx.edit_open else "ask_stream" if _STREAM.search(t) else "other", sure=False)
     if ctx.edit_open:

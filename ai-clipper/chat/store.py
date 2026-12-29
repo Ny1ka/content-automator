@@ -86,6 +86,11 @@ class ChatStore:
                     parts TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS messages_thread_seq ON messages (thread_id, seq);
+                CREATE TABLE IF NOT EXISTS wording (
+                    said TEXT PRIMARY KEY,
+                    means TEXT NOT NULL,
+                    thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE
+                );
                 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 """
             )
@@ -301,6 +306,24 @@ class ChatStore:
         with self._connect() as connection:
             row = connection.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
             return str(row["value"]) if row is not None else None
+
+    def wording(self) -> dict[str, str]:
+        """The user's own words for a change, as they confirmed them: {what they say: what it means}."""
+        with self._connect() as connection:
+            return {str(r["said"]): str(r["means"]) for r in connection.execute("SELECT said, means FROM wording")}
+
+    def learn_wording(self, thread_id: str, said: str, means: str) -> None:
+        """It goes when the chat it was learned in is deleted."""
+        with self._connect() as connection:
+            connection.execute(
+                "INSERT INTO wording (said, means, thread_id) VALUES (?, ?, ?) "
+                "ON CONFLICT(said) DO UPDATE SET means = excluded.means, thread_id = excluded.thread_id",
+                (said, means, thread_id),
+            )
+
+    def forget_wording(self, said: Sequence[str]) -> None:
+        with self._connect() as connection:
+            connection.executemany("DELETE FROM wording WHERE said = ?", [(s,) for s in said])
 
     def set_meta(self, key: str, value: str) -> None:
         with self._connect() as connection:

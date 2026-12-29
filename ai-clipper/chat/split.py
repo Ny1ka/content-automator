@@ -9,16 +9,27 @@ zoom at 0:08"). What a clause means is the change grammar's business (`polish.gr
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from polish.grammar import _target as noun_of  # pyright: ignore[reportPrivateUsage]
 from polish.grammar import parse
 
+from . import guess
 from .refer import CLOCK, EDGE_S, NUM, clock_s, norm, number
 from .wording import named, plainly, without_reason
 
 Span = tuple[float, float]
 AROUND_S = 1.0  # "at 0:08" is the second before it and the second after (§5)
+
+# How sure `guess` must be. Measured on phrases it had not learned (eval/results/chat_changes.md).
+SURE = 0.4  # to plan what the rules could not read: right 3 times in 4 there, and more often above it
+OVERRULE = (
+    0.4  # to plan something else than what the rules read: right 51 to 95% of the time there, and the rules at most 33%
+)
+CHATTER = 0.5  # to pass over words as not asking for anything
+MAYBE = 0.06  # to be offered as a button
+OFFERS = 3
 
 _SEC = r"s(?:ec\w*)?\b"
 _T = rf"(?:{CLOCK}|(?:{NUM}) ?{_SEC})"
@@ -80,6 +91,11 @@ _ABOUT_THEM = re.compile(
 )
 
 
+# Told to do something, even if it's not clear what: that's never passed over without a word.
+_TOLD = re.compile(
+    r"^(?:make|add|give|put|get|do|don'?t|use|turn|cut|take|let|have|keep|move|change|fix|try|need|want|more|less|no|"
+    r"can|could|should|swap|show|bring|drop|throw|stick|remove|lose)\b"
+)
 # A time that none of the patterns above could place. Without it the change would be made to the whole edit.
 _LOST = re.compile(
     rf"\b{CLOCK}\b|\b(?:at|after|before|from|between|until|till|past|around|near) (?:the |about )?"
@@ -98,6 +114,7 @@ class Ask:
     said: str  # in the user's
     span: Span | None  # seconds of the edit; None: all of it
     point: bool = False  # one time was named ("at 0:08"), not a part: it means what's there
+    maybe: tuple[str, ...] = ()  # it can't be read: what it may mean, likeliest first
 
 
 @dataclass
@@ -213,8 +230,36 @@ def _said_already(before: str, now: str) -> bool:
     )
 
 
-def split(text: str, duration: float) -> list[Ask]:
-    """The asks in the order they were said."""
+def _likely(clause: str, words: str, about: str | None) -> tuple[str, tuple[str, ...]] | None:
+    """(the change in the grammar's words, what else it may mean), by what the phrases it learned from make of it.
+    None: it isn't asking for a change."""
+    rules = guess.label_of(words)
+    if rules is None and _reads(words):  # more than one thing: the rules know better
+        return words, ()
+    context = about if named(clause) is None and _IT.search(clause) else None
+    got = guess.guesses(clause, context)
+    best = got[0]
+    if rules is not None:
+        if best.label in (rules, guess.NOTHING) or best.p < OVERRULE:
+            return words, ()
+        return guess.words_for(best.label, clause) or words, ()
+    if best.label == guess.NOTHING and best.p >= CHATTER and not _TOLD.match(clause):
+        return None
+    if best.label != guess.NOTHING and best.p >= SURE and (says := guess.words_for(best.label, clause)):
+        return says, ()
+    offers = [guess.words_for(g.label, clause) for g in got[: OFFERS + 2] if g.p >= MAYBE]
+    return words, tuple(x for x in offers if x)[:OFFERS]
+
+
+def own_words(said: str) -> str | None:
+    """How a clause is remembered once the user has said what it means. None: it only makes sense where it was said
+    ("make it pop")."""
+    t = without_reason(norm(said))
+    return None if _IT.search(t) and named(t) is None else t
+
+
+def split(text: str, duration: float, known: Mapping[str, str] | None = None) -> list[Ask]:
+    """The asks in the order they were said. `known`: the user's own words for a change, by `own_words`."""
     points: set[Span] = set()
     t, spans = _mask(_BW.sub("bw", norm(text)), duration, points)
     carried: Span | None = None
@@ -261,12 +306,20 @@ def split(text: str, duration: float) -> list[Ask]:
             vague = own is None or own[0].target == "any" or own[0].action == "color"
             if mine is None and noun and vague and _reads(f"{noun} {short}"):
                 words = f"{noun} {short}"
-            elif mine and last and not _reads(words) and (verb := _VERB.get(last[-1].action)):
+            elif (
+                mine and last and not _TOLD.match(short) and not _reads(words) and (verb := _VERB.get(last[-1].action))
+            ):
                 words = f"{verb} {short}"  # "delete the music and that end sound"
         if len(placed) > 1 and (
             _REMARK.match(c.text) and not _reads(words) or _ABOUT_THEM.match(c.text) and not _reads(c.text)
         ):
             continue  # why, not what
+        theirs = (known or {}).get(own_words(c.text) or "")
+        likely = (theirs, ()) if theirs else _likely(short, words, noun)
+        if likely is None and len(placed) > 1:
+            continue
+        words, maybe = likely or (words, ())
+        mine = noun_of(words) or mine
         if out and _said_already(out[-1].text, words):
             if out[-1].span == c.span:
                 continue  # "the captions are huge, shrink them": one ask
@@ -275,7 +328,7 @@ def split(text: str, duration: float) -> list[Ask]:
         if out and out[-1].span == c.span and _reads(out[-1].text) and _reads(words):
             out[-1] = Ask(f"{out[-1].text}, {words}", f"{out[-1].said}, {c.text}", c.span, c.span in points)
         else:  # words the grammar can't read stand alone, so they don't spoil the ones it can
-            out.append(Ask(words, c.text, c.span, c.span in points))
+            out.append(Ask(words, c.text, c.span, c.span in points, maybe))
         noun = mine or noun
     return [one for a in out for one in _apart(a)]
 

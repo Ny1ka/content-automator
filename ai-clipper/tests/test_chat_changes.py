@@ -6,7 +6,7 @@ from __future__ import annotations
 import importlib
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -159,6 +159,75 @@ def test_style_words_in_the_first_message_are_not_versions(edit: Edit) -> None:
     edit.send("undo that", edit.t)
     assert edit.new() == ["This is the first version, so there's nothing to undo."]
     assert [r["n"] for r in edit.call("chat.versions", thread=edit.t)["versions"]] == [1]
+
+
+def messages(edit: Edit) -> list[dict[str, Any]]:
+    return edit.call("chat.get", id=edit.t)["messages"]
+
+
+def buttons(m: dict[str, Any]) -> list[dict[str, Any]]:
+    parts: list[dict[str, Any]] = m["parts"]
+    return [b for p in parts for b in cast("list[dict[str, Any]]", p.get("actions") or [])]
+
+
+def offered(edit: Edit) -> list[dict[str, Any]]:
+    return buttons(messages(edit)[-1])
+
+
+def pressed(edit: Edit, label: str) -> None:
+    m = messages(edit)[-1]
+    button = next(b for b in buttons(m) if b["label"] == label)
+    edit.call("chat.act", message=m["id"], action=button["id"], args=button["args"])
+
+
+UNCLEAR = "make the words chonky"  # no rule reads it, and the model isn't sure enough to plan it
+
+
+def test_words_it_cannot_read_come_with_what_they_may_mean(edit: Edit) -> None:
+    edit.send(f"no music at the end, and {UNCLEAR}", edit.t)
+    said = edit.new()[-1]
+    assert said.endswith("so I left it out. Did you mean one of these?"), said
+    assert "Bigger captions" in [b["label"] for b in offered(edit)]
+    before = len(edit.parts(edit.t, "plan"))
+    pressed(edit, "Bigger captions")
+    plans = edit.parts(edit.t, "plan")
+    assert len(plans) == before + 1  # one plan with both, in place of the first
+    assert [p["status"] for p in plans[-2:]] == ["discarded", "open"]
+    assert len(plans[-1]["ops"]) > len(plans[-2]["ops"])
+    edit.press("apply")
+    edit.work()
+
+    edit.send(UNCLEAR, edit.t)  # from now on it knows
+    assert "Did you mean" not in edit.new()[-1] and edit.parts(edit.t, "plan")[-1]["status"] == "open"
+    edit.press("discard")  # that was wrong after all: it asks again
+    edit.send(UNCLEAR, edit.t)
+    assert "Did you mean" in edit.new()[-1]
+
+
+def test_nothing_readable_is_a_question_with_buttons(edit: Edit) -> None:
+    edit.send(UNCLEAR, edit.t)
+    assert edit.new()[-1] == f"I didn't get “{UNCLEAR}”. Did you mean one of these?"
+    assert 1 <= len(offered(edit)) <= 3
+    m = messages(edit)[-1]["id"]
+    n = len(messages(edit))
+    edit.call("chat.act", message=m, action="meant", args={"ask": 0, "means": "cut the footage, all of it"})
+    assert len(messages(edit)) == n  # only what was offered can be pressed
+    version = edit.current()["version"]
+    edit.send("bigger captions", edit.t)
+    edit.press("apply")
+    edit.work()
+    assert edit.current()["version"] != version
+    button = next(buttons(x)[0] for x in messages(edit) if x["id"] == m)
+    edit.call("chat.act", message=m, action="meant", args=button["args"])
+    assert edit.new()[-1].startswith("This edit is on another version")
+
+
+def test_what_it_learned_goes_with_the_chat(edit: Edit) -> None:
+    edit.send(UNCLEAR, edit.t)
+    pressed(edit, "Bigger captions")
+    assert edit.svc.store.wording() == {UNCLEAR: "bigger captions"}
+    edit.call("chat.delete", id=edit.t)
+    assert edit.svc.store.wording() == {}
 
 
 def test_what_it_did_not_get_is_named(edit: Edit) -> None:

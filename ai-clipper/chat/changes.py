@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
@@ -18,7 +18,8 @@ from polish.intent import KIND_OF
 
 from . import answer
 from .refer import NUM, norm, number
-from .split import Ask, past_end, split
+from .route import Route
+from .split import Ask, own_words, past_end, split
 from .store import Message, Part, Thread
 
 if TYPE_CHECKING:
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("chat.changes")
 
 SHORT_REPLY = 8  # words
-AskJson = dict[str, Any]  # {text, said, in_s, out_s, answers}
+AskJson = dict[str, Any]  # {text, said, in_s, out_s, answers, maybe}
 
 
 # ------------------------------------------------------------------ which edit, which part
@@ -60,6 +61,8 @@ def _length(svc: ChatService, cur: dict[str, Any]) -> float:
 def _json(a: Ask, span: tuple[float, float] | None = None) -> AskJson:
     s = a.span or span
     out: AskJson = {"text": a.text, "said": a.said, "in_s": s[0] if s else None, "out_s": s[1] if s else None}
+    if a.maybe:
+        out["maybe"] = list(a.maybe)
     return {**out, "spoken": "point" if a.point else "part"} if a.span else out
 
 
@@ -75,7 +78,9 @@ def _placed(svc: ChatService, cur: dict[str, Any], a: AskJson) -> AskJson:
     return {**keep, "in_s": lo, "out_s": hi}
 
 
-def asks_in(text: str, ranges: Sequence[dict[str, Any]], duration: float) -> list[AskJson]:
+def asks_in(
+    text: str, ranges: Sequence[dict[str, Any]], duration: float, known: Mapping[str, str] | None = None
+) -> list[AskJson]:
     """What the message and the notes on its parts ask for. Words without a part of their own are about the parts
     that came without a note, or else about the whole edit."""
     out: list[AskJson] = []
@@ -83,10 +88,10 @@ def asks_in(text: str, ranges: Sequence[dict[str, Any]], duration: float) -> lis
     for r in ranges:
         span = (float(r["in_s"]), float(r["out_s"]))
         if note := str(r.get("note") or "").strip():
-            out += [_json(a, span) for a in split(note, duration)]
+            out += [_json(a, span) for a in split(note, duration, known)]
         else:
             bare.append(span)
-    said = split(text, duration) if text else []
+    said = split(text, duration, known) if text else []
     if out and not bare and not any(parse(a.text) for a in said):
         said = []  # "do these", next to parts that say it all
     for a in said:
@@ -131,7 +136,7 @@ def do_change(svc: ChatService, turn: Turn) -> None:
         if (t := past_end(text, duration)) is not None:
             svc.say(turn.thread.id, answer.past_the_end(t, duration))
             return
-    asks = asks_in(turn.text, turn.ranges, duration)
+    asks = asks_in(turn.text, turn.ranges, duration, svc.store.wording())
     before = open_plan(svc, turn.thread) if turn.args.get("replan") else None
     if before is not None and _where(before[1]) == _where(cur):
         asks = [*_kept(before[1].get("asks") or [], asks), *asks]
@@ -175,10 +180,11 @@ def plan(svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson])
     thread = turn.thread.id
     readable = [a for a in asks if parse(a["text"]) is not None]
     unread = [str(a["said"]) for a in asks if parse(a["text"]) is None]
-    if not readable:
-        svc.say(thread, answer.didnt_get_change(unread))
-        return
     where = _where(cur)
+    offers = _offers([a for a in asks if parse(a["text"]) is None], where)
+    if not readable:
+        svc.say(thread, answer.didnt_get_change(unread, offers=bool(offers)), **offers)
+        return
     parts = [_placed(svc, cur, a) for a in readable]
     try:
         got = svc.call("polish.request", {**where, "parts": parts, "text": turn.text or "notes", "ai": False})
@@ -190,7 +196,8 @@ def plan(svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson])
         _ask(svc, turn, got, asks, readable, where)
         return
     if got["kind"] == "say":
-        svc.say(thread, " ".join([answer.nothing_to_do(str(got["text"])), *answer.not_understood(unread)]))
+        said_so = [answer.nothing_to_do(str(got["text"])), *answer.not_understood(unread)]
+        svc.say(thread, " ".join([*said_so, *([answer.DID_YOU_MEAN] if offers else [])]), **offers)
         return
     drop_plan(svc, turn.thread)
     said = {a["text"]: a["said"] for a in readable}
@@ -204,9 +211,48 @@ def plan(svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson])
         "asks": readable,
     }
     seconds = float(got["ripple"]) / svc.facts.fps(cur)
-    text = answer.plan_says(len(got["changes"]), seconds, skipped, unread)
-    m = svc.say(thread, text, part)
+    text = answer.plan_says(len(got["changes"]), seconds, skipped, unread, offers=bool(offers))
+    m = svc.say(thread, text, part, **offers)
     svc.state(thread, plan=m.id, ask=None, offered=None)
+
+
+def _offers(unread: Sequence[AskJson], where: dict[str, Any]) -> dict[str, Any]:
+    """What words that weren't read may mean, as buttons, and what they need when one is pressed (`meant`). With more
+    than one of them each gets its likeliest two."""
+    each = 3 if len(unread) == 1 else 2
+    actions: list[dict[str, Any]] = []
+    for i, a in enumerate(unread[:2]):
+        maybe: list[str] = a.get("maybe") or []
+        for words in maybe[:each]:
+            label = answer.upper(words)
+            if all(x["label"] != label for x in actions):
+                actions.append({"id": "meant", "label": label, "args": {"ask": i, "means": words}})
+    return {"actions": actions, "unread": list(unread), "on": where} if actions else {}
+
+
+def meant(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:
+    """ "Did you mean…": it joins what's planned already, and those words are read like that from now on."""
+    from .service import Turn
+
+    part = next((p for p in m.parts if p.get("unread")), None)
+    button = next((b for b in part["actions"] if b["args"] == args), None) if part else None
+    if part is None or button is None or t.current is None:
+        return
+    if part["on"] != _where(t.current):
+        svc.say(t.id, answer.EDIT_MOVED)
+        return
+    if busy(svc, t):
+        svc.say(t.id, answer.STILL_CHANGING)
+        return
+    unread: list[AskJson] = list(part["unread"])
+    was = unread.pop(int(args["ask"]))
+    ask: AskJson = {**{k: v for k, v in was.items() if k != "maybe"}, "text": str(args["means"])}
+    if theirs := own_words(str(was["said"])):
+        svc.store.learn_wording(t.id, theirs, str(args["means"]))
+    before = open_plan(svc, t)
+    kept = _kept(before[1].get("asks") or [], [ask]) if before and _where(before[1]) == part["on"] else []
+    asked = next((x for x in reversed(svc.store.messages(t.id)) if x.role == "user"), m)
+    plan(svc, Turn(t, asked, Route("change"), str(was["said"])), t.current, [*kept, ask, *unread])
 
 
 def _ask(
@@ -357,6 +403,10 @@ def discard_plan(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) 
     before = open_plan(svc, t)
     if before is not None and before[0].id == m.id:
         drop_plan(svc, t)
+        # if words were taken wrong, this is where it shows: they get asked about again
+        asks: list[AskJson] = before[1].get("asks") or []
+        said = [own_words(str(a["said"])) for a in asks]
+        svc.store.forget_wording([s for s in said if s])
     else:
         svc.redraw(m.id)
 
