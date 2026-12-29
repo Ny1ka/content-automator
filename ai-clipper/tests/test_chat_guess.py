@@ -55,6 +55,22 @@ def test_told_to_leave_something_alone_it_does(said: str) -> None:
     assert [(a.text, a.maybe) for a in split.split(said, 40)] == [("", ())]
 
 
+ASKS = ["cut the", "remove the", "no", "bigger", "smaller", "louder", "quieter", "more", "less", "add a", "redo the"]
+PLAIN = [
+    f"{ask} {thing}"
+    for ask in ASKS
+    for thing in ("clip", "section", "captions", "zoom", "music", "sound", "picture", "voice")
+]
+
+
+def test_a_plain_command_means_what_it_says() -> None:
+    """ "cut the clip from 0:05 to 0:07" was once taken for "end later"."""
+    for said in PLAIN:
+        if (meant := guess.label_of(said)) is not None:
+            for text in (said, f"{said} from 0:05 to 0:07", f"at 0:05 {said}"):
+                assert [guess.label_of(a.text) for a in split.split(text, 40)] == [meant], text
+
+
 def test_words_the_user_explained_come_first() -> None:
     known = {"make the words chonky": "bigger captions"}
     assert split.split("make the words chonky", 40)[0].maybe
@@ -77,7 +93,15 @@ def test_a_change_with_a_time_never_answers_the_open_plan(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("text", "intent"), [("apply", "apply"), ("make those changes", "apply"), ("yes", "apply"), ("scrap it", "discard")]
+    ("text", "intent"),
+    [
+        ("apply", "apply"),
+        ("make those changes", "apply"),
+        ("yes", "apply"),
+        ("scrap it", "discard"),
+        ("can you apply the bigger captions", "apply"),
+        ("apply the zoom at 0:12", "apply"),
+    ],
 )
 def test_answers_to_the_plan_stay_answers(text: str, intent: str) -> None:
     assert route(text, Context(edit_open=True, plan_open=True)).intent == intent

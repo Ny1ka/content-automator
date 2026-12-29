@@ -181,6 +181,7 @@ _APPLY = re.compile(
     r"looks? (?:good|great|right|perfect)|sounds good|ship it|send it|perfect|save (?:it|them|those)|sold|commit|as (?:written|is|planned|shown)|"
     r"make it (?:real|happen|so)|applied|make (?:this|that|the) pass|put (?:that|those|these|it) into|happy with|exactly (?:how|what)|(?:use|keep|take) (?:everything|all|them all)|put (?:those|these|them|that) (?:\w+ )?in|approved?|run it)\b"
 )
+_APPLY_IT = re.compile(r"\bappl(?:y|ied)\b(?! (?:an?|some|more)\b)")  # "apply a zoom" is a new one
 _DISCARD = re.compile(
     r"\b(?:drop|lose|leave|forget|kill|ditch) (?:the |this |that |those |these |my )?(?:\w+ )?(?:tweaks|changes|plan|preview|proposals?|suggestions?)\b|\bleave (?:\w+ ){1,4}alone\b|\b(?:pack it in|rather not)\b|"
     r"\b(?:discard|bin|scrap|scratch|toss|trash|throw (?:it|that|those) (?:away|out)|forget|cancel|never ?mind|nvm|"
@@ -204,7 +205,7 @@ _HELP = re.compile(
 _PLACE = r"(?:resolve|davinci|da ?vinci|finder|folder|timeline|project|disk|desktop)"
 _OPEN = re.compile(
     rf"\b(?:open|show|pop|send|bring|pull|load|import|export|get|put|see|view|find|save|take|over)\b.*\b{_PLACE}\b|^(?:open|reveal|show|play)(?: (?:it|this|that|me|the (?:video|file|short|edit)))*[.!]*$|"
-    r"\bwhere(?:'?s|'?d| is| did| are)\b.*\b(?:file|mp4|mov|video|render|export|saved?|land)\b|\b(?:xml|otio|aaf)\b|\b(?:in|into|for|to) (?:premiere|final cut|avid)\b|\b(?:show|take|give|get) (?:me )?(?:to )?(?:the )?(?:file|mp4)\b|\btimeline file\b|"
+    r"\bwhere(?:'?s|'?d| is| did| are)\b.*\b(?:file|mp4|mov|video|render|export|saved?|land)\b|\b(?:save|export|download|get|give|send|need|want|have|make|import|open|use|edit|finish|continue)\b.*\b(?:(?:an?|the|as|to) (?:xml|otio|aaf)|(?:in|into|for|to) (?:adobe )?(?:premiere|final cut|avid))\b|\b(?:show|take|give|get) (?:me )?(?:to )?(?:the )?(?:file|mp4)\b|\btimeline file\b|"
     r"\b(?:bring|pull) (?:it|this|the \w+) up\b|^(?:(?:let me|i want to|can i|i wanna) )?(?:play|watch) (?:it|this|the (?:video|short|edit))\b|^(?:\w+ ){0,2}(?:finder|davinci|resolve)(?: \w+)?[.?!]*$|\bfolder where\b"
 )
 _STATUS = re.compile(
@@ -370,7 +371,7 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
         return Route("answer", "answer", args={"option": None})
     if ctx.working and (r := _while_working(t, ctx)) is not None:
         return r
-    if ctx.edit_open and not ctx.has_range and _says_a_change(t):
+    if ctx.edit_open and not ctx.has_range and not (ctx.plan_open and _APPLY_IT.search(t)) and _says_a_change(t):
         return Route("change", args={"replan": True} if ctx.plan_open else {})
     if ctx.plan_open and (r := _on_plan(t)) is not None:
         return r
@@ -505,7 +506,7 @@ def _on_plan(t: str) -> Route | None:
     if change and not re.search(r"\bappl(?:y|ied)\b", t):
         return Route("change", args={"replan": True})
     yes = yes_no(t)
-    if yes is None and len(t.split()) > 3 and _likely_a_change(t, 0.5):
+    if yes is None and len(t.split()) > 3 and not _APPLY_IT.search(t) and _likely_a_change(t, 0.5):
         return Route("change", args={"replan": True})
     if yes is False and len(t.split()) <= 8:
         return Route("discard", "answer")

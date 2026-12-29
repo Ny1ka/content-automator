@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -11,6 +12,7 @@ from typing import Any
 import pytest
 
 from chat import answer
+from chat.route import Context, route
 from engine.worker import JobContext
 from tests.test_chat_changes import Edit
 
@@ -71,12 +73,28 @@ def test_with_resolve_closed_it_offers_a_timeline_file(edit: Edit) -> None:
     assert [Path(p).name for p in paths] == ["short.otio"]
 
 
-@pytest.mark.parametrize("text", ["save a timeline file", "export the timeline", "can i get an xml for premiere"])
+@pytest.mark.parametrize(
+    "text", ["save a timeline file", "export the timeline", "can i get an xml for premiere", "export it as xml"]
+)
 def test_a_timeline_file_can_be_asked_for(edit: Edit, text: str) -> None:
     exported(edit, [])
     edit.send(text, edit.t)
     edit.work()
-    assert edit.new()[-1].startswith("I saved a timeline file.") and "Volume" not in edit.new()[-1]
+    said = edit.new()[-1]
+    assert said.startswith("I saved a timeline file.") and ".xml next to it is for Premiere" in said
+    assert "Volume" not in said
+
+
+@pytest.mark.parametrize("text", ["send it to final cut", "export it for avid", "can you save an aaf"])
+def test_an_editor_it_has_nothing_for_is_named_as_such(edit: Edit, text: str) -> None:
+    exported(edit, [])
+    edit.send(text, edit.t)
+    assert edit.new()[-1] == answer.OTHER_EDITOR
+
+
+@pytest.mark.parametrize("text", ["remove the XML image", "swap the picture for the premiere poster"])
+def test_a_format_in_passing_is_not_an_export(text: str) -> None:
+    assert route(text, Context(edit_open=True)).intent == "change"
 
 
 def test_a_version_without_a_video_gets_one_when_it_is_needed(edit: Edit) -> None:
@@ -94,11 +112,28 @@ def test_a_version_without_a_video_gets_one_when_it_is_needed(edit: Edit) -> Non
 
 def test_play_on_a_card_without_a_video_makes_one(edit: Edit) -> None:
     card = edit.message_of("result")
-    edit.press("render", card)
-    edit.press("render", card)  # it's on it already
-    assert len([p for p in edit.parts(edit.t, "work") if p.get("method") == "edit.render" or "video" in str(p)]) <= 1
+    where = {k: edit.current()[k] for k in ("job", "deliverable", "version")}
+
+    def play(**other: object) -> None:
+        edit.call("chat.act", message=card, action="render", args={**where, **other})
+
+    play(version=99)  # not one of this message's cards
+    assert answer.NO_VIDEO_YET not in edit.new()
+    play()
+    play()  # it's on it already
+    assert edit.new().count(answer.NO_VIDEO_YET) == 1
     edit.work()
     assert edit.parts(edit.t, "result")[0]["view"]["video"]
+
+
+def test_play_makes_the_video_of_the_card_that_was_pressed(edit: Edit) -> None:
+    first = {"type": "result", **edit.current()}
+    m = edit.svc.say(edit.t, "Two of them.", first, {**first, "deliverable": "another"})
+    asked: list[dict[str, Any]] = []
+    edit.svc.start = lambda *a, **_k: bool(asked.append(a[3]))  # type: ignore[method-assign]
+    args = {"job": first["job"], "deliverable": "another", "version": first["version"]}
+    edit.call("chat.act", message=m.id, action="render", args=args)
+    assert asked == [args]
 
 
 def test_a_failed_open_says_what_to_do(edit: Edit) -> None:
@@ -127,6 +162,7 @@ def test_a_build_whose_resolve_closes_becomes_a_video(
     build = importlib.import_module("engine.build")
     ffmpeg = importlib.import_module("compile.ffmpeg")
     monkeypatch.setattr(importlib.import_module("resolve_api.connect"), "running", lambda: still_open)
+    monkeypatch.setattr(build, "QUITTING_S", 0.0)
 
     def halfway(*_a: object, **_k: object) -> Any:
         raise RuntimeError("AppendToTimeline returned None")
@@ -151,6 +187,23 @@ def test_a_build_whose_resolve_closes_becomes_a_video(
         return
     made = run()
     assert made.summary["resolve_closed"] is True and made.video.suffix == ".mp4"
+
+
+def test_resolve_refusing_scripts_is_not_resolve_closing(monkeypatch: pytest.MonkeyPatch) -> None:
+    build = importlib.import_module("engine.build")
+    connect = importlib.import_module("resolve_api.connect")
+    refused = importlib.import_module("resolve_api").ResolveUnavailable("External scripting is off")
+    monkeypatch.setattr(build, "QUITS_WITHIN_S", 0.0)
+    monkeypatch.setattr(connect, "running", lambda: True)
+    assert build.resolve_gone(refused) is False
+
+    def still_quitting(_s: float) -> None: ...
+
+    still = iter([True, True, False])  # its scripting is gone before the app is
+    monkeypatch.setattr(build, "QUITS_WITHIN_S", 5.0)
+    monkeypatch.setattr(build.time, "sleep", still_quitting)
+    monkeypatch.setattr(connect, "running", lambda: next(still))
+    assert build.resolve_gone(refused) is True
 
 
 def test_automatic_never_starts_resolve_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -203,3 +256,9 @@ def test_the_mac_app_gets_the_notification_with_its_chat(edit: Edit) -> None:
     assert len(plain) == 1
     assert sent[0]["method"] == "notify" and sent[0]["params"]["thread"] == edit.t
     assert sent[0]["params"]["body"] == "The bot beats me is ready"
+    take(ws, '{"id": 3, "method": "notify.here", "params": {"on": false, "missed": true}}')  # macOS said no meanwhile
+    for th in [x for x in threading.enumerate() if x.daemon and x.name == "notify-again"]:
+        th.join(5)
+    assert len(plain) == 2 and plain[1] == plain[0]  # shown the plain way after all, and so are the next ones
+    asyncio.run(edit.daemon._notify(job))  # pyright: ignore[reportPrivateUsage]
+    assert len(plain) == 3 and len(sent) == 1

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
@@ -322,12 +323,23 @@ def _to_resolve(
         conn.close()  # quits Resolve only if we launched it
 
 
+QUITS_WITHIN_S = 15.0
+QUITTING_S = 5.0
+
+
 def resolve_gone(err: Exception) -> bool:
-    """Whether a build failed because Resolve isn't there anymore, and not because of the edit."""
+    """Whether a build failed because Resolve isn't there anymore. Its scripting stops a while before the app does,
+    so when it can't be reached that's worth a wait. Still open after that, it's refusing (External scripting is off),
+    and the user has to hear about it."""
     from resolve_api import ResolveUnavailable
     from resolve_api.connect import running
 
-    return isinstance(err, ResolveUnavailable) or not running()
+    until = time.monotonic() + (QUITS_WITHIN_S if isinstance(err, ResolveUnavailable) else QUITTING_S)
+    while running():
+        if time.monotonic() >= until:
+            return False
+        time.sleep(0.5)
+    return True
 
 
 def plan_target(target: str, resolve_running: bool) -> tuple[bool, str]:

@@ -17,20 +17,22 @@ export function useNotifications(onOpen: (thread: string) => void, looking: stri
   useEffect(() => {
     if (state !== 'open' || !h?.canNotify || !h.notify) return;
     let gone = false;
-    let asked = false;
-    const claim = (ask: boolean) =>
-      void h.canNotify!(ask)
-        .then((on) => (on && !gone ? client.call('notify.here', { on }) : undefined))
-        .catch(() => undefined); // the engine shows them then
-    claim(false);
+    let claimed = false;
+    // Asked again each time: it can be allowed or taken away in System Settings any time.
+    const claim = async (ask: boolean, missed = false): Promise<boolean> => {
+      const on = await h.canNotify!(ask).catch(() => false);
+      if (gone || on === claimed) return on;
+      claimed = on;
+      await client.call('notify.here', missed && !on ? { on, missed } : { on }).catch(() => undefined);
+      return on;
+    };
+    void claim(false);
     const offChat = client.onChat((e) => {
-      if (asked || e.type !== 'message' || !e.message.parts.some((p) => p.type === 'work')) return;
-      asked = true;
-      claim(true);
+      if (e.type === 'message' && e.message.parts.some((p) => p.type === 'work' && !p.view.over)) void claim(true);
     });
     const offNotice = client.onNotice((n) => {
       if (n.thread && n.thread === seen.current && !document.hidden) return;
-      void h.notify!(n).catch(() => undefined);
+      void claim(false, true).then((on) => (on ? h.notify!(n) : undefined)).catch(() => undefined);
     });
     return () => {
       gone = true;

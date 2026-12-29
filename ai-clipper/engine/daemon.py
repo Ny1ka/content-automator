@@ -82,7 +82,9 @@ class Daemon:
         self.port = port
         self.token = secrets.token_urlsafe(32)
         self.clients: set[ServerConnection] = set()
-        self.notifying: set[ServerConnection] = set()  # the ones that show notifications themselves (the Mac app)
+        self.notifying: dict[
+            ServerConnection, tuple[str, str] | None
+        ] = {}  # the ones that show notifications themselves (the Mac app)
         self.chat_of: Callable[[str], str | None] = lambda _job: None  # the chat a job was started from
         self.stop_event = threading.Event()
         self.listeners: list[Callable[[dict[str, Any]], None]] = []  # called with every job event
@@ -166,21 +168,28 @@ class Daemon:
             pass
         finally:
             self.clients.discard(ws)
-            self.notifying.discard(ws)
+            self.notifying.pop(ws, None)
 
     def _takes_notifications(self, ws: ServerConnection, raw: str) -> str | None:
         """`notify.here {on}`: this connection shows notifications, and a click on one opens its chat. While it's
-        there the plain ones, which can't open anything, aren't sent."""
+        there the plain ones, which can't open anything, aren't sent. `on` false: macOS doesn't let it any more. With
+        `missed`, the last one it was sent wasn't shown, so it's shown the plain way."""
         if '"notify.here"' not in raw:
             return None
         try:
             req = json.loads(raw)
             if req["method"] != "notify.here":
                 return None
-            on = req.get("params", {}).get("on") is not False
+            params: dict[str, Any] = req.get("params") or {}
+            on = params.get("on") is not False
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
-        (self.notifying.add if on else self.notifying.discard)(ws)
+        if on:
+            self.notifying.setdefault(ws, None)
+        else:
+            last = self.notifying.pop(ws, None)
+            if last and params.get("missed") is True and self.notifier is not None:
+                threading.Thread(target=self.notifier, args=last, name="notify-again", daemon=True).start()
         return json.dumps({"jsonrpc": "2.0", "id": req.get("id"), "result": {"ok": True}})
 
     def dispatch(self, raw: str) -> str | None:
@@ -239,6 +248,7 @@ class Daemon:
                 thread = await asyncio.to_thread(self.chat_of, job_id)
                 params = {"title": msg[0], "body": msg[1], "thread": thread}
                 with contextlib.suppress(ConnectionClosed):
+                    self.notifying[ws] = msg
                     await ws.send(json.dumps({"jsonrpc": "2.0", "method": "notify", "params": params}))
                     return
             if self.notifier is not None:

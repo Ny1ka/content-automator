@@ -10,6 +10,7 @@ from typing import Any, cast
 
 import pytest
 
+from chat import answer
 from edit_ir import Caption, EditIR, Zoom
 from eval.polish_fixture import f
 from tests.test_chat_service import ASK, Chat
@@ -202,6 +203,14 @@ def test_words_it_cannot_read_come_with_what_they_may_mean(edit: Edit) -> None:
     edit.press("discard")  # that was wrong after all: it asks again
     edit.send(UNCLEAR, edit.t)
     assert "Did you mean" in edit.new()[-1]
+
+
+def test_turning_a_plan_down_in_words_forgets_it_too(edit: Edit) -> None:
+    edit.send(UNCLEAR, edit.t)
+    pressed(edit, "Bigger captions")
+    assert edit.svc.store.wording()
+    edit.send("discard the plan", edit.t)
+    assert edit.new()[-1] == answer.LEFT_AS_IS and not edit.svc.store.wording()
 
 
 def test_nothing_readable_is_a_question_with_buttons(edit: Edit) -> None:

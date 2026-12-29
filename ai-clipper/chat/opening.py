@@ -13,10 +13,12 @@ from .store import Message, Part, Thread
 if TYPE_CHECKING:
     from .service import ChatService, Turn
 
+_NOT_THERE = re.compile(r"\b(?:in|into|for|to) (final cut|avid)\b|\b(final cut pro|fcp ?x?|avid|aaf)\b")
 _TIMELINE_FILE = re.compile(
-    r"\b(?:timeline file|otio|open ?timeline ?io|xml|aaf|premiere|final ?cut|fcp ?x?|avid|import(?:able)?)\b"
+    r"\b(?:timeline file|otio|open ?timeline ?io|xml|premiere|import(?:able)?)\b"
     r"|\b(?:export|save|download)\b.*\btimeline\b"
 )
+SAVE_IT = {"id": "save_timeline", "label": "Save a timeline file"}
 _RESOLVE = re.compile(r"\b(?:resolve|davinci|timeline|project|nle)\b")
 _FILE = re.compile(r"\b(?:finder|folder|file|mp4|mov|where|disk|desktop|save|saved|export|render(?:ed)?|download)\b")
 
@@ -30,13 +32,15 @@ def do_open(svc: ChatService, turn: Turn) -> None:
         svc.say(t.id, answer.NO_EDIT)
         return
     text = norm(turn.text)
-    if _TIMELINE_FILE.search(text):
+    if _NOT_THERE.search(text):
+        svc.say(t.id, answer.OTHER_EDITOR, actions=[SAVE_IT])
+    elif _TIMELINE_FILE.search(text):
         export(svc, t, cur)
     elif _RESOLVE.search(text):
         if resolve_open(svc):
             svc.start(t.id, answer.OPENING, "edit.resolve", _where(cur), {})
         else:
-            svc.say(t.id, answer.RESOLVE_CLOSED, actions=[{"id": "save_timeline", "label": "Save a timeline file"}])
+            svc.say(t.id, answer.RESOLVE_CLOSED, actions=[SAVE_IT])
     elif _FILE.search(text):
         show(svc, t, cur)
     elif resolve_open(svc) and re.search(r"\bopen\b", text):
@@ -80,16 +84,16 @@ def _reveal(svc: ChatService, t: Thread, path: str) -> None:
 
 
 def render(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:
-    """Play, on a version that only has a timeline: its video is made first. The card then has it."""
-    del args
-    part = next((p for p in m.parts if p["type"] == "result"), None)
+    """Play, on a version that only has a timeline: its video is made first. The card then has it. `args`: which
+    card, of the ones in this message."""
+    part = next((p for p in m.parts if p["type"] == "result" and _where(p) == args), None)
     on_it = any(
-        p["type"] == "work" and p["method"] == "edit.render" and p["say"].get("card") == m.id and not p.get("ended")
+        p["type"] == "work" and p["method"] == "edit.render" and p["params"] == args and not p.get("ended")
         for x in svc.store.messages(t.id)
         for p in x.parts
     )
     if part is not None and not on_it:
-        svc.start(t.id, answer.NO_VIDEO_YET, "edit.render", _where(part), {"card": m.id})
+        svc.start(t.id, answer.NO_VIDEO_YET, "edit.render", _where(part), {})
 
 
 def save_timeline(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:

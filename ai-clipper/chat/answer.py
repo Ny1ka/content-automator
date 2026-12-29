@@ -299,6 +299,7 @@ RESOLVE_CLOSED = "Resolve is closed. Open it and ask me again, or I can save a t
 NO_VIDEO_YET = "This version doesn't have a video yet, so I'm making one."
 IN_FINDER = "It's selected in Finder."
 OPENING = "Putting it on a timeline."
+OTHER_EDITOR = "I can only save a timeline file for Resolve and Premiere, not for that one. I can still save it."
 SAVING_TIMELINE = "I'll save a timeline file, with its clips next to it."
 GONE = "I can't find that edit's files anymore. They may have been moved or deleted."
 
@@ -308,7 +309,10 @@ def opened(timeline: str) -> str:
 
 
 def timeline_saved(manual: int) -> str:
-    text = "I saved a timeline file. In Resolve, choose File, Import, Timeline to open it."
+    text = (
+        "I saved a timeline file. In Resolve, choose File, Import, Timeline to open it. "
+        "The .xml next to it is for Premiere: choose File, Import there."
+    )
     if manual:
         text += " Volume, fades and some effects don't travel in that kind of file, so check those."
     return text

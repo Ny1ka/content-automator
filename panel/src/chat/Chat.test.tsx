@@ -217,10 +217,32 @@ describe('a chat', () => {
     const { emit } = await open(st);
     const shown = await screen.findByRole('article');
     await userEvent.click((await within(shown).findAllByRole('button', { name: 'Play' }))[1]!);
-    expect(calls(st, 'chat.act')).toEqual([{ message: m.id, action: 'render', args: undefined }]);
+    expect(calls(st, 'chat.act')).toEqual([{ message: m.id, action: 'render', args: { job: 'e1', deliverable: 'short_01', version: 1 } }]);
     expect(document.querySelector('video')).toBeNull();
     emit({ thread: 't1', type: 'message', message: { ...m, thread: 't1', parts: m.parts.map((p) => (p.type === 'result' ? { ...p, view } : p)) } });
     await waitFor(() => expect(document.querySelector('video')).not.toBeNull());
+  });
+
+  it('doesn’t start playing while the panel is minimized', async () => {
+    let shell: (s: ShellState) => void = () => undefined;
+    fakeHost({ videoUrl: async (p) => `asset://${p}`, minimize: async () => undefined, onShell: (cb) => ((shell = cb), cb({ mode: 'attached', minimized: false, width: 380 }), () => undefined) });
+    const st = fakeState({ chats: mockupChats() });
+    const m = st.chats[0]!.messages.at(-1)!;
+    const card = m.parts.find((p) => p.type === 'result')!;
+    const { view } = card;
+    card.view = { ...view!, video: null };
+    const { emit } = await open(st);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    await userEvent.click(await within(await screen.findByRole('article')).findByRole('button', { name: 'Play' }));
+    act(() => shell({ mode: 'attached', minimized: true, width: 380 }));
+    emit({ thread: 't1', type: 'message', message: { ...m, thread: 't1', parts: m.parts.map((p) => (p.type === 'result' ? { ...p, view } : p)) } });
+    await waitFor(() => expect(document.querySelector('video')).not.toBeNull());
+    const video = document.querySelector('video')!;
+    expect(video).not.toHaveAttribute('autoplay');
+    pause.mockClear();
+    fireEvent.play(video);
+    expect(pause).toHaveBeenCalledOnce();
+    pause.mockRestore();
   });
 
   it('says so once when Resolve closes under an open edit, and keeps the chat as it was', async () => {
@@ -572,16 +594,22 @@ describe('around the panel', () => {
     answer('t2', [work()]);
     answer('t2', [work()]);
     await waitFor(() => expect(calls(st, 'notify.here')).toEqual([{ on: true }]));
-    expect(canNotify.mock.calls).toEqual([[false], [true]]); // asked once, when something was being made
+    expect(canNotify.mock.calls.slice(0, 2)).toEqual([[false], [true]]); // asked when something was being made
 
     const tell = (thread: string | null) => act(() => WS.instances.at(-1)!.emit('notify', { title: 'Your edit is ready', body: 'The Door Dash part', thread }));
     tell('t2');
+    await waitFor(() => expect(notify).toHaveBeenCalled());
     expect(notify).toHaveBeenCalledExactlyOnceWith({ title: 'Your edit is ready', body: 'The Door Dash part', thread: 't2' });
     act(() => click('t2'));
     expect(await screen.findByRole('log')).toHaveTextContent('The Door Dash part');
     tell('t2');
     expect(notify).toHaveBeenCalledOnce();
     tell(null);
+    await waitFor(() => expect(notify).toHaveBeenCalledTimes(2));
+
+    allowed = false; // turned off in System Settings: the engine shows that one, and the next
+    tell(null);
+    await waitFor(() => expect(calls(st, 'notify.here')).toEqual([{ on: true }, { on: false, missed: true }]));
     expect(notify).toHaveBeenCalledTimes(2);
   });
 

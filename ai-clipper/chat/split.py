@@ -96,6 +96,14 @@ _TOLD = re.compile(
     r"^(?:make|add|give|put|get|do|don'?t|use|turn|cut|take|let|have|keep|move|change|fix|try|need|want|more|less|no|"
     r"can|could|should|swap|show|bring|drop|throw|stick|remove|lose)\b"
 )
+# "cut the clip", "no zoom", "bigger captions": an ask and the thing, and nothing around them. That means what it says.
+_PLAIN = re.compile(
+    r"^(?:please |pls |just )*(?:cut|remove|delete|mute|add|no|get rid of|take out|drop|kill|lose|swap|replace|redo|"
+    r"bigger|smaller|louder|quieter|more|less|higher|lower|shorter|longer|smoother|earlier|later|make|turn|move)(?: out)?"
+    r"(?: (?:the|this|that|these|those|my|all|a|an|any|some|of|it))*(?: [a-z-]+)?"
+    r"(?: (?:bigger|smaller|louder|quieter|higher|lower|shorter|longer|smoother|up|down|out|off|earlier|later))?"
+    r"(?: a (?:bit|little|lot))?$"
+)
 # Not to do something: doing nothing is what's asked.
 _HANDS_OFF = re.compile(
     r"^(?:(?:pls |please |but |just )*(?:don'?t|do not|never) (?:touch|change|mess with|alter|edit|do anything (?:to|with))\b"
@@ -246,7 +254,8 @@ def _likely(clause: str, words: str, about: str | None) -> tuple[str, tuple[str,
     got = guess.guesses(clause, context)
     best = got[0]
     if rules is not None:
-        if best.label in (rules, guess.NOTHING) or best.p < OVERRULE:
+        plain = _PLAIN.match(clause) and guess.label_of(clause)
+        if plain or best.label in (rules, guess.NOTHING) or best.p < OVERRULE:
             return words, ()
         return guess.words_for(best.label, clause) or words, ()
     if best.label == guess.NOTHING and best.p >= CHATTER and not _TOLD.match(clause):

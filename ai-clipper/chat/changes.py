@@ -393,8 +393,19 @@ def apply_plan(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) ->
 
 
 def do_discard(svc: ChatService, turn: Turn) -> None:
-    dropped = drop_plan(svc, turn.thread)
+    dropped = reject_plan(svc, turn.thread)
     svc.say(turn.thread.id, answer.LEFT_AS_IS if dropped else answer.NO_PLAN)
+
+
+def reject_plan(svc: ChatService, t: Thread) -> bool:
+    """They don't want it. If their words were taken wrong this is where it shows, so those are asked about again."""
+    before = open_plan(svc, t)
+    if before is None:
+        return False
+    asks: list[AskJson] = before[1].get("asks") or []
+    said = [own_words(str(a["said"])) for a in asks]
+    svc.store.forget_wording([s for s in said if s])
+    return drop_plan(svc, t)
 
 
 def discard_plan(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:
@@ -402,11 +413,7 @@ def discard_plan(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) 
     del args
     before = open_plan(svc, t)
     if before is not None and before[0].id == m.id:
-        drop_plan(svc, t)
-        # if words were taken wrong, this is where it shows: they get asked about again
-        asks: list[AskJson] = before[1].get("asks") or []
-        said = [own_words(str(a["said"])) for a in asks]
-        svc.store.forget_wording([s for s in said if s])
+        reject_plan(svc, t)
     else:
         svc.redraw(m.id)
 

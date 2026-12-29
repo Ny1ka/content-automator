@@ -19,6 +19,8 @@ export function Player({ video, title, aspect, onFail }: PlayerProps) {
   const player = useRef<HTMLVideoElement>(null);
   const failed = useRef(onFail);
   failed.current = onFail;
+  const out = useRef(minimized);
+  out.current = minimized;
 
   useEffect(() => {
     let gone = false;
@@ -48,9 +50,10 @@ export function Player({ video, title, aspect, onFail }: PlayerProps) {
       src={src}
       aria-label={title}
       controls
-      autoPlay
+      autoPlay={!minimized && !document.hidden}
       playsInline
       onPlay={(e) => {
+        if (out.current || document.hidden) return e.currentTarget.pause(); // it was made while nobody was looking
         for (const v of document.querySelectorAll('video')) if (v !== e.currentTarget) v.pause();
       }}
       onError={() => failed.current()}

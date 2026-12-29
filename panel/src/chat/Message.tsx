@@ -64,7 +64,7 @@ function Part({ m, part, last, fresh, planning, current, onSay, onAct }: Message
     case 'work':
       return <WorkSteps {...part.view} />;
     case 'result':
-      return part.view ? <Result part={part} view={part.view} enter={fresh} quiet={planning || !isOpen(part, current)} onRender={() => onAct(m.id, 'render')} /> : <p className="ca-chat__gone">This edit’s files are gone.</p>;
+      return part.view ? <Result part={part} view={part.view} enter={fresh} quiet={planning || !isOpen(part, current)} onRender={() => onAct(m.id, 'render', { job: part.job, deliverable: part.deliverable, version: part.version })} /> : <p className="ca-chat__gone">This edit’s files are gone.</p>;
     case 'plan':
       return <Plan part={part} enter={fresh} onAct={(a) => onAct(m.id, a)} />;
     case 'range':
