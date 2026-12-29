@@ -524,3 +524,38 @@ def test_an_open_plan_stays_with_its_own_edit(edit: Edit) -> None:
     edit.send("bigger captions", edit.t, ranges=[part])
     assert edit.plan()["job"] == "another"
     assert [o["label"] for o in edit.plan()["ops"]] == ["Bigger captions"]
+
+
+def test_one_line_of_a_plan_can_be_left_out(edit: Edit) -> None:
+    edit.send("bigger captions, no zoom at 0:15, and turn me down a touch", edit.t)
+    p, m = edit.plan(), edit.message_of("plan")
+    assert [o["ask"] for o in p["ops"]] == [0, 1, 2]
+    assert [o.get("said") for o in p["ops"]] == [None, None, "turn me down a touch"]  # only what was a guess
+    out = {"ask": 2, "plan_id": p["plan_id"]}
+    edit.call("chat.act", message=m, action="leave_out", args=out)
+    after = edit.plan()
+    assert [o["label"] for o in after["ops"]] == ["Bigger captions", "Remove the zoom"]
+    assert edit.message_of("plan") == m and len(edit.parts(edit.t, "plan")) == 1 and after["status"] == "open"
+    assert edit.new() == ["Here are two changes."]
+    edit.call("chat.act", message=m, action="leave_out", args={**out, "ask": 0})  # pressed on the card as it was
+    assert len(edit.plan()["ops"]) == 2
+    edit.press("apply")
+    edit.work()
+    assert edit.new()[-1] == "Done: bigger captions and remove the zoom."
+
+
+def test_leaving_out_the_last_line_drops_the_plan_and_learned_words(edit: Edit) -> None:
+    edit.send(UNCLEAR, edit.t)
+    pressed(edit, "Bigger captions")
+    p = edit.plan()
+    assert p["ops"][0]["said"] == UNCLEAR and edit.svc.store.wording()
+    edit.call("chat.act", message=edit.message_of("plan"), action="leave_out", args={"ask": 0, "plan_id": p["plan_id"]})
+    assert edit.plan()["status"] == "discarded" and not edit.svc.store.wording()
+
+
+def test_leaving_out_a_line_keeps_what_was_not_read(edit: Edit) -> None:
+    edit.send(f"no zoom at 0:15, bigger captions, and {UNCLEAR}", edit.t)
+    p = edit.plan()
+    edit.call("chat.act", message=edit.message_of("plan"), action="leave_out", args={"ask": 0, "plan_id": p["plan_id"]})
+    assert UNCLEAR in edit.new()[-1] and offered(edit)
+    assert [o["label"] for o in edit.plan()["ops"]] == ["Bigger captions"]

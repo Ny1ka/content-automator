@@ -52,6 +52,7 @@ ACTIONS: dict[str, Action] = {
     "discard": changes.discard_plan,
     "undo": changes.undo_plan,
     "meant": changes.meant,
+    "leave_out": changes.leave_out,
     "render": opening.render,
     "save_timeline": opening.save_timeline,
     "reveal": opening.reveal,

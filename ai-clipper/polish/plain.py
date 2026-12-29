@@ -20,7 +20,7 @@ _ONE = {"zoom": "zoom", "sfx": "sound", "media": "picture", "music": "music", "c
         "effect": "color effect"}  # fmt: skip
 _MANY = {"zoom": "zooms", "sfx": "sounds", "media": "pictures", "effect": "color effects"}
 
-Change = dict[str, str]  # {kind, label, detail}
+Change = dict[str, str]  # {kind, label, detail}, and `part`: which of several asks it answers
 
 
 def clock(ctx: RangeContext, frame: int) -> str:

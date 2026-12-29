@@ -86,7 +86,7 @@ def plan_parts(
         source=source,
         say=f"{len(done)} parts. Check the plan, then apply.",
         steps=steps,
-        changes=[c for i in range(len(parts)) for c in changes.get(i, [])],
+        changes=[{**c, "part": str(i)} for i in range(len(parts)) for c in changes.get(i, [])],
         skipped=said,
     )
 
