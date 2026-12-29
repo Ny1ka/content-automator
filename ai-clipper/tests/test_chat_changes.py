@@ -229,12 +229,13 @@ def test_notes_from_the_timeline(edit: Edit) -> None:
 
 
 def test_a_change_that_fails_can_be_applied_again(edit: Edit) -> None:
-    """The render failed after the version was saved: trying again finishes it instead of making another one."""
+    """The render failed: nothing was changed, and trying again makes one version."""
     edit.fail_render = True
     edit.send("bigger captions", edit.t)
     edit.press("apply")
     edit.work()
     assert "out of disk space" in edit.new()[-1]
+    assert edit.current()["version"] == 1 and edit.plan()["status"] == "open"
     edit.fail_render = False
     failed = edit.call("chat.get", id=edit.t)["messages"][-1]["id"]
     edit.press("retry", failed)
@@ -308,3 +309,120 @@ def test_what_happened_to_hand_edits_is_said() -> None:
     fresh = changed({"warning": "x", "timeline": "short_v2", "resolve": {}}, ops)
     assert "I kept what you changed by hand" in kept and "Yours is still there" in fresh
     assert "as you left it" in changed({"resolve_error": "x", "clash": True}, ops)
+
+
+# ------------------------------------------------------------------ found by the review of milestone 3
+
+
+def test_undo_during_the_render_changes_nothing(edit: Edit, monkeypatch: pytest.MonkeyPatch) -> None:
+    module = importlib.import_module("compile.ffmpeg")
+    render = module.compile_ffmpeg
+
+    def stopped(*a: Any, **k: Any) -> Any:
+        edit.send("undo that", edit.t)
+        return render(*a, **k)
+
+    monkeypatch.setattr(module, "compile_ffmpeg", stopped)
+    edit.send("bigger captions", edit.t)
+    edit.press("apply")
+    edit.work()
+    assert edit.new()[-1] == "Stopped. Nothing was changed."
+    c = edit.current()
+    assert edit.svc.facts.store.versions(c["job"], c["deliverable"]) == [1] and edit.plan()["status"] == "open"
+
+
+def test_a_stop_after_the_version_was_saved_takes_it_back(edit: Edit, monkeypatch: pytest.MonkeyPatch) -> None:
+    """In Resolve the version is saved before the timeline is patched."""
+    api = importlib.import_module("engine.polish_api")
+
+    def in_resolve(svc: Any, pending: Any, work: Path) -> dict[str, Any]:
+        del work
+        new = svc.save(pending)[1]
+        edit.send("undo that", edit.t)
+        return {"version": new.version, "timeline": new.timeline.name}
+
+    def not_there(*_a: object) -> None:
+        return None
+
+    monkeypatch.setattr(importlib.import_module("resolve_api.connect"), "running", lambda: True)
+    monkeypatch.setattr(api, "apply_in_resolve", in_resolve)
+    monkeypatch.setattr(api, "finish_in_resolve", not_there)
+    edit.send("bigger captions", edit.t)
+    edit.press("apply")
+    edit.work()
+    c = edit.current()
+    assert edit.svc.facts.store.current(c["job"], c["deliverable"]) == 1 and edit.plan()["status"] == "undone"
+
+
+def test_a_change_made_elsewhere_while_it_waited_is_not_left_out(edit: Edit) -> None:
+    edit.send("bigger captions", edit.t)
+    c = edit.current()
+    other = edit.call("polish.request", job=c["job"], deliverable=c["deliverable"],
+                      parts=[{"in_s": 14, "out_s": 17, "text": "no zoom"}], ai=False)  # fmt: skip
+    edit.press("apply")
+    engine = importlib.import_module("engine.polish")
+    service = engine.PolishService(edit.svc.facts.store.root)
+    service.save(service.take(other["plan_id"]))
+    edit.work()
+    assert "changed while that was waiting" in edit.new()[-1]
+    store = edit.svc.facts.store
+    assert store.versions(c["job"], c["deliverable"]) == [1, 2] and store.current(c["job"], c["deliverable"]) == 2
+    assert edit.plan()["status"] == "expired"
+
+
+@pytest.mark.parametrize("text", ["no zoom at 40 seconds", "no zoom at 0:40", "no zoom after 40 sec"])
+def test_a_time_past_the_end_changes_nothing(edit: Edit, text: str) -> None:
+    edit.send(text, edit.t)
+    assert "0:20" in edit.new()[-1] and not edit.parts(edit.t, "plan")
+    edit.send("", edit.t, ranges=[{"in_s": 0, "out_s": 5, "note": text}])
+    assert not edit.parts(edit.t, "plan")
+
+
+def test_a_time_it_cannot_place_is_not_the_whole_edit(edit: Edit) -> None:
+    edit.send("no zoom after half a minute", edit.t)
+    assert not edit.parts(edit.t, "plan")
+
+
+def test_an_answer_after_the_version_changed_is_not_used(edit: Edit) -> None:
+    edit.send("bigger captions", edit.t)
+    edit.press("apply")
+    edit.work()
+    edit.send("make it bigger", edit.t, ranges=[{"in_s": 0, "out_s": 5}])
+    plans = len(edit.parts(edit.t, "plan"))
+    edit.call("chat.use_version", thread=edit.t, version=1)
+    edit.send("captions", edit.t)
+    assert len(edit.parts(edit.t, "plan")) == plans
+
+
+def test_revising_one_change_keeps_the_others(edit: Edit) -> None:
+    edit.send("bigger captions and quieter music", edit.t)
+    before = [o["kind"] for o in edit.plan()["ops"]]
+    edit.send("actually smaller captions", edit.t)
+    assert sorted(o["kind"] for o in edit.plan()["ops"]) == sorted(before) == ["caption", "music"]
+    assert "Smaller captions" in [o["label"] for o in edit.plan()["ops"]]
+
+
+def test_a_plan_left_applying_can_be_applied_after_a_restart(edit: Edit) -> None:
+    edit.send("bigger captions", edit.t)
+    edit.svc.store.update_part(edit.message_of("plan"), 1, applying=True)
+    edit.svc.state(edit.t, plan=None)
+    assert edit.plan()["status"] == "applying"
+    edit.boot()
+    edit.svc.resume()
+    assert edit.plan()["status"] == "open"
+    edit.send("yes", edit.t)
+    edit.work()
+    assert edit.current()["version"] == 2
+
+
+@pytest.mark.parametrize(
+    ("said", "want"),
+    [("widescreen", "long"), ("16x9", "long"), ("16:9", "long"), ("landscape", "long"), ("horizontal", "long"),
+     ("long-form", "long"), ("square", "square"), ("1x1", "square"), ("portrait", "short"), ("9x16", "short"),
+     ("vertical", "short")],
+)  # fmt: skip
+def test_every_shape_the_chat_hears_is_one_the_editor_makes(said: str, want: str) -> None:
+    from chat.route import _SHAPE_WORD  # pyright: ignore[reportPrivateUsage]
+    from engine.edit import understand
+
+    assert _SHAPE_WORD.search(said) and understand(f"now a {said} one").format == want

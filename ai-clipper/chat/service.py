@@ -468,6 +468,8 @@ class ChatService:
         job, so being stopped halfway neither loses the reply nor writes it twice."""
         for i, part in enumerate(m.parts):
             if part.get("job_id") != job["id"] or part.get("ended"):
+                if part.get("job_id") == job["id"] and part.get("stopped") and part["say"].get("plan"):
+                    self.redraw(str(part["say"]["plan"]))  # it had got further than Stop knew, and was taken back
                 continue  # not this one, or already written up (an event and a restart can both arrive here)
             t = self.store.thread(m.thread_id)
             self._tell_message(m)
@@ -528,6 +530,8 @@ class ChatService:
 
     def resume(self) -> None:
         """After a restart: pick up every job a chat was following, and close what can't be picked up."""
+        from .changes import settle_applying
+
         self._adopt_old_edits()
         for m in self.store.messages_with_part("work"):
             for part in m.parts:
@@ -539,6 +543,7 @@ class ChatService:
                     job = {"id": part["job_id"], "kind": "", "state": "failed", "error": "the job is gone"}
                 if job["state"] not in ACTIVE:
                     self._ended(job)
+        settle_applying(self)
         for found in self.store.threads(limit=100_000):
             with self._locks[found.id]:
                 t = self.store.thread(found.id)

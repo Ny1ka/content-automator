@@ -41,9 +41,12 @@ _NUMBERS = {"one": 1, "a": 1, "an": 1, "two": 2, "three": 3, "four": 4, "five": 
 _NUM = r"(\d+(?:\.\d+)?|one|two|three|four|five|a couple of|a few|an?|half an?|half a)"
 
 FORMATS: list[tuple[str, str]] = [
-    ("square", r"\b(square|1 ?: ?1|1x1|instagram post)\b"),
-    ("long", r"\b(long[- ]?form|long video|full video|youtube video|yt video|16 ?: ?9|horizontal|landscape)\b"),
-    ("short", r"\b(shorts?|tik ?toks?|reels?|vertical|9 ?: ?16|clips?)\b"),
+    ("square", r"\b(square|1 ?[:x] ?1|instagram post)\b"),
+    (
+        "long",
+        r"\b(long[- ]?form|long video|full video|youtube video|yt video|16 ?[:x] ?9|horizontal|landscape|widescreen)\b",
+    ),
+    ("short", r"\b(shorts?|tik ?toks?|reels?|vertical|portrait|9 ?[:x] ?16|clips?)\b"),
 ]
 FORMAT_PRESET = {"short": "shorts_9x16", "long": "longform_16x9", "square": "shorts_1x1"}
 FORMAT_LABEL = {"short": "Short · 9:16", "long": "Long-form · 16:9", "square": "Square · 1:1"}

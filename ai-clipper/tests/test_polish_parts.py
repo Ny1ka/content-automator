@@ -61,6 +61,16 @@ def test_a_cut_does_not_move_the_part_before_or_after_it(svc: PolishService, ir:
         assert [c["kind"] for c in out["changes"]] == (["zoom", "cut"] if flip else ["cut", "zoom"])
 
 
+def test_a_part_that_ends_inside_a_cut_ends_where_the_cut_is(svc: PolishService, ir: EditIR) -> None:
+    """Captions from after 0:06 are pulled in to 0:05 by the cut. They weren't asked about."""
+    out = ask(svc, ir, {"in_s": 0, "out_s": 5.5, "text": "bigger captions"},
+              {"in_s": 5.0, "out_s": 6.0, "text": "cut this"})  # fmt: skip
+    new = svc.take(out["plan_id"]).plan.applied.ir
+    usual = max(s for _, s in sizes(ir))
+    assert [start for start, size in sizes(new) if size > usual and start >= f(5)] == []
+    assert [start for start, size in sizes(new) if size > usual]
+
+
 def test_overlapping_parts_with_a_cut_still_make_a_valid_edit(svc: PolishService, ir: EditIR) -> None:
     out = ask(svc, ir, {"text": "bigger captions"}, {"in_s": 2.0, "out_s": 3.0, "text": "cut this"})
     assert out["kind"] == "plan"
@@ -120,7 +130,7 @@ def test_a_run_that_was_cut_short_does_not_make_a_second_version(
 
     def job(plan_id: str) -> Any:
         params = {"plan_id": plan_id, "job": ir.job, "deliverable": ir.deliverable}
-        return SimpleNamespace(job=SimpleNamespace(params=params), progress=quiet)
+        return SimpleNamespace(job=SimpleNamespace(params=params), progress=quiet, check_cancelled=quiet)
 
     monkeypatch.setattr(importlib.import_module("resolve_api.connect"), "running", lambda: False)
     first = ask(svc, ir, {"in_s": 14.5, "out_s": 17, "text": "no zoom"})["plan_id"]

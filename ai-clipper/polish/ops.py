@@ -186,6 +186,17 @@ class Applied:
     span: Span  # the range after ripple
     ripple: int  # frames the edit grew (+) or shrank (-)
     notes: list[str] = field(default_factory=lambda: list[str]())
+    # each cut (start, end, -length) and insertion (at, at, +length), in order, in the frames of the moment it was made
+    moves: list[tuple[int, int, int]] = field(default_factory=lambda: list[tuple[int, int, int]]())
+
+    def moved(self, frame: int) -> int:
+        """Where a frame of the old edit is now. One that was cut out is where the cut is."""
+        for a, b, by in self.moves:
+            if by > 0:
+                frame += by if frame > a else 0
+            else:
+                frame = frame if frame <= a else a if frame < b else frame + by
+        return frame
 
 
 # ------------------------------------------------------------------------------------------------- params
@@ -254,6 +265,7 @@ class _Run:
         self.start, self.end = span.start, span.end
         self.ripple = 0
         self.notes: list[str] = []
+        self.moves: list[tuple[int, int, int]] = []
 
     # -- lookups ----------------------------------------------------------------------------------------------
     def get(self, item_id: str) -> Item:
@@ -381,6 +393,7 @@ class _Run:
         self.items = self.sp.cut(self.items, a, b)
         self.end -= b - a
         self.ripple -= b - a
+        self.moves.append((a, b, a - b))
 
     def _op_extend(self, op: Extend) -> None:
         it = self.get(op.item)
@@ -409,6 +422,7 @@ class _Run:
                 self._replace(c, rebuild(c, record=dur, fade=rebuild(c.fade, out_frames=0)))
         self.end += op.frames
         self.ripple += op.frames
+        self.moves.append((f, f, op.frames))
         self.notes.append("the added frames have no captions: regenerate captions to fill them")
 
     def _op_add(self, op: Add) -> None:
@@ -625,7 +639,9 @@ def apply_ops(
     v = version or ir.version + 1
     out = rebuild(out, version=v, timeline=rebuild(ir.timeline, name=_versioned(ir.timeline.name, v)))
     check_scope(ir, out, span, run.ripple)
-    return Applied(ir=out, span=Span(run.start, max(run.start + 1, run.end)), ripple=run.ripple, notes=run.notes)
+    return Applied(
+        ir=out, span=Span(run.start, max(run.start + 1, run.end)), ripple=run.ripple, notes=run.notes, moves=run.moves
+    )
 
 
 def check_scope(old: EditIR, new: EditIR, span: Span, ripple: int) -> None:

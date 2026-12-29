@@ -128,7 +128,9 @@ def test_apply_job_renders_with_ffmpeg_when_resolve_is_closed(
     def progress(stage: str, frac: float, eta_s: float | None = None) -> None:
         pass
 
-    ctx = SimpleNamespace(job=SimpleNamespace(params={"plan_id": out["plan_id"]}), progress=progress)
+    ctx = SimpleNamespace(
+        job=SimpleNamespace(params={"plan_id": out["plan_id"]}), progress=progress, check_cancelled=lambda: None
+    )
     res = apply_handler(svc, settings)(ctx)  # type: ignore[arg-type]
     assert res["version"] == 2 and Path(res["video"]).exists()
     assert res["versions"][0]["current"]

@@ -22,8 +22,8 @@ S = 40.0
         ("bigger captions", [("bigger captions", None)]),
         ("bigger captions from 0:04 to 0:19, and no zoom at 0:08", [("bigger captions", (4, 19)), ("no zoom", (7, 9))]),
         ("bigger captions and no zoom at 0:08", [("bigger captions", None), ("no zoom", (7, 9))]),
-        ("at 0:08 no zoom and quieter music", [("no zoom, quieter music", (7, 9))]),
-        ("captions bigger and yellow at 0:08", [("captions bigger, captions yellow", (7, 9))]),
+        ("at 0:08 no zoom and quieter music", [("no zoom", (7, 9)), ("quieter music", (7, 9))]),
+        ("captions bigger and yellow at 0:08", [("captions bigger", (7, 9)), ("captions yellow", (7, 9))]),
         ("no zoom at 0:08 and 0:14", [("no zoom", (7, 9)), ("no zoom", (13, 15))]),
         ("at 0:08 and 0:14, no zoom", [("no zoom", (7, 9)), ("no zoom", (13, 15))]),
         ("between 0:04 and 0:10 mute the music", [("mute the music", (4, 10))]),
@@ -34,6 +34,11 @@ S = 40.0
         ("mute the music after 0:30", [("mute the music", (30, 40))]),
         ("at 0:08 no zoom, and yellow captions everywhere", [("no zoom", (7, 9)), ("yellow captions", None)]),
         ("make it black and white", [("make it bw", None)]),
+        ("no zoom from 5 to 10 seconds", [("no zoom", (5, 10))]),
+        ("no zoom ten seconds in", [("no zoom", (9, 11))]),
+        ("no zoom from 0:05 to 0:05", [("no zoom", (4, 6))]),
+        ("no zoom after half a minute", [("", None)]),
+        ("tighten the gaps between words", [("tighten the gaps between words", None)]),
     ],
 )
 def test_parts(text: str, want: list[tuple[str, Any]]) -> None:
@@ -41,8 +46,8 @@ def test_parts(text: str, want: list[tuple[str, Any]]) -> None:
 
 
 def test_the_noun_and_the_verb_carry_over() -> None:
-    assert [a.text for a in split("bigger captions, yellow", S)] == ["bigger captions, captions yellow"]
-    assert split("remove the music and the sounds", S)[0].text == "remove the music, remove the sounds"
+    assert [a.text for a in split("bigger captions, yellow", S)] == ["bigger captions", "captions yellow"]
+    assert [a.text for a in split("remove the music and the sounds", S)] == ["remove the music", "remove the sounds"]
 
 
 def test_said_twice_is_done_once() -> None:

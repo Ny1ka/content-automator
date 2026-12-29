@@ -424,7 +424,7 @@ describe('changing an edit', () => {
     expect(calls(st, 'chat.send')[0]).toMatchObject({ ranges: [{ ...edit, note: 'no zoom' }, { ...edit, note: 'louder music' }] });
   });
 
-  it('lets go of a part when the edit moves on to another version', async () => {
+  it('keeps a picked part when the edit moves on, so the change never spreads to all of it', async () => {
     const st = offline(chat());
     const { emit } = await open(st);
     await menu('Pick a part of this edit');
@@ -434,7 +434,16 @@ describe('changing an edit', () => {
     const { messages: _m, source: _s, paused: _p, ...t } = st.chats[0]!;
     st.chats[0]!.current = { job: 'e1', deliverable: 'short_01', version: 2 };
     emit({ thread: 't1', type: 'thread', summary: { ...t, current: st.chats[0]!.current } });
-    expect(screen.queryByText('Only 0:00–0:03')).toBeNull();
+    expect(screen.getByText('Only 0:00–0:03')).toBeInTheDocument();
+    await userEvent.type(await box(), 'bigger captions{Enter}');
+    expect(calls(st, 'chat.send')[0]).toMatchObject({ ranges: [{ version: 1, in_s: 0, out_s: 3 }] }); // the engine refuses it
+  });
+
+  it('uses In and Out when they are set, even with notes on the timeline', () => {
+    const got = { state: 'ok' as const, ...polishRange(), fps: 60, reviews: [{ in: 480, out: 840, note: 'bigger captions' }] };
+    expect(fromResolve({ ...got, in_out: true })).toEqual([expect.objectContaining({ in_s: got.range.in_s, out_s: got.range.out_s })]);
+    expect(fromResolve({ ...got, in_out: true })[0]).not.toHaveProperty('note');
+    expect(fromResolve({ ...got, in_out: false })[0]).toMatchObject({ in_s: 8, note: 'bigger captions' });
   });
 
   it('has no part to pick before there is an edit, and shows the ones that were sent', async () => {

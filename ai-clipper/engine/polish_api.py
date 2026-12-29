@@ -22,7 +22,7 @@ from typing import Any
 from edit_ir import EditIR, Span, seconds_to_frames
 from polish.parts import Part, replay
 
-from .polish import PolishService, Selection
+from .polish import PlanOutOfDate, PolishService, Selection
 from .settings import Settings
 from .worker import JobContext
 
@@ -115,7 +115,8 @@ def selection(svc: PolishService, p: dict[str, Any], reader: Any = read_resolve_
     for g in groups[1:] if first["source"] == "in_out" else groups:
         if g["source"] == "marker":
             reviews.append({"in": g["in"], "out": g["out"], "note": g["note"]})
-    return {"state": "ok", **sel, "reviews": reviews, "slots": got.get("slots", [])}
+    return {"state": "ok", **sel, "reviews": reviews, "slots": got.get("slots", []),
+            "in_out": first["source"] == "in_out"}  # fmt: skip
 
 
 def apply_handler(svc: PolishService, settings: Settings) -> Any:
@@ -130,6 +131,20 @@ def apply_handler(svc: PolishService, settings: Settings) -> Any:
             job, deliv = pending.sel.job, pending.sel.deliverable
         else:
             job, deliv = str(p["job"]), str(p["deliverable"])
+        if pending is not None:
+            pending.bound = bool(p.get("job"))  # from a chat: it showed the change on the version that was current
+            svc.check_base(pending)
+
+        def undo() -> None:
+            """Cancelled after it was saved: go back to the version it was made from."""
+            v = svc.made(job, deliv, plan_id)
+            if v is None or v != svc.store.current(job, deliv):
+                return
+            to = pending.sel.version if pending is not None else _base(svc, job, deliv, v)
+            if to is not None:
+                revert(svc, {"job": job, "deliverable": deliv, "version": to})
+
+        ctx.undo = undo
         renders = settings.folder("renders")
         work = renders / job / ".work" / f"{deliv}_polish"
         out: dict[str, Any] = {}
@@ -140,6 +155,8 @@ def apply_handler(svc: PolishService, settings: Settings) -> Any:
                     out = apply_in_resolve(svc, pending, work) or {}
                 elif before is not None:
                     out = finish_in_resolve(svc, job, deliv, before, work) or {}
+            except PlanOutOfDate:
+                raise
             except Exception as err:  # noqa: BLE001  # say what failed; the version is rendered below
                 log.warning("polish in Resolve failed", extra={"error": str(err)})
                 out = {"resolve_error": str(err), "clash": isinstance(err, HandEditsClash)}
@@ -148,21 +165,36 @@ def apply_handler(svc: PolishService, settings: Settings) -> Any:
             v = before or svc.made(job, deliv, plan_id)
             if v is None:
                 assert pending is not None
-                v = svc.save(pending)[1].version
-            new = svc.store.load(job, deliv, v)
+                new = svc.numbered(pending)
+            else:
+                new = svc.store.load(job, deliv, v)
             from compile.ffmpeg import compile_ffmpeg
 
             ctx.progress("polish:render", 0.4)
             video = renders / new.job / f"{new.timeline.name}.mp4"
             rr = compile_ffmpeg(new, video, work_dir=work / new.timeline.name)
+            if v is None:  # only now: stopped or failed before this, nothing was changed
+                ctx.check_cancelled()
+                assert pending is not None
+                saved = svc.save(pending, ir=new)[1]
+                if saved.version != new.version:
+                    raise PlanOutOfDate("another version was saved during the render: ask again")
+                v = saved.version
             path = svc.store.root / job / deliv / f"v{v}.ir.json"
             out |= {"version": v, "timeline": new.timeline.name, "ir": str(path), "video": str(rr.out),
                     "render_s": rr.render_s}  # fmt: skip
+        if before is not None:  # it was saved, then stopped or taken back: this is the one that's open again
+            svc.store.set_current(job, deliv, before)
         ctx.progress("polish:done", 1.0)
         out |= {"job": job, "deliverable": deliv, "versions": svc.store.history(job, deliv)}
         return out
 
     return run
+
+
+def _base(svc: PolishService, job: str, deliv: str, version: int) -> int | None:
+    base = next((h["base"] for h in svc.store.history(job, deliv) if h["version"] == version), None)
+    return int(base) if base is not None else None
 
 
 class HandEditsClash(RuntimeError):
@@ -176,7 +208,7 @@ def finish_in_resolve(svc: PolishService, job: str, deliv: str, version: int, wo
 
     raw = try_connect()
     proj = ResolveApp(raw).current_project() if raw is not None else None
-    base_v = next((h["base"] for h in svc.store.history(job, deliv) if h["version"] == version), None)
+    base_v = _base(svc, job, deliv, version)
     if proj is None or base_v is None:
         return None
     base: EditIR = svc.store.load(job, deliv, int(base_v))

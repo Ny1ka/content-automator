@@ -21,6 +21,7 @@ HELP = (
     "Once there's an edit, ask for changes the same way, like “bigger captions” or “undo that”."
 )
 STOPPED = "Stopped. Nothing was changed."
+EDIT_MOVED = "This edit is on another version than when I asked. Say it again and I'll plan it on this one."
 OUT_OF_DATE = "This plan is out of date. Ask again and I'll redo it."
 RESTARTED = "I was restarted before I could answer that. Ask me again."
 BROKE = "Something went wrong on my side, and nothing was changed. Try asking again."
@@ -259,6 +260,7 @@ def failed(error: str | None) -> str:
 
 
 _PLAIN = [
+    (r"PlanOutOfDate", "This edit changed while that was waiting, so I left it as it is. Ask for it again."),
     (r"couldn't find a moment to edit in (that|those) videos?", "I didn't find a moment that fits."),
     (r"couldn't read any of those videos", "None of those videos could be read."),
     (r"no such file|isn't there|moved or was deleted|FileNotFoundError", "A video it needs has moved or was deleted."),

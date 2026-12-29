@@ -349,7 +349,7 @@ export interface PolishRangeView {
   versions: PolishVersion[];
 }
 export type PolishSelection =
-  | ({ state: 'ok'; reviews?: PolishMarker[]; slots?: PolishSlot[] } & PolishRangeView)
+  | ({ state: 'ok'; in_out?: boolean; reviews?: PolishMarker[]; slots?: PolishSlot[] } & PolishRangeView)
   | { state: 'no_range'; job: string; deliverable: string; version: number; timeline: string; preset: string | null; versions: PolishVersion[] }
   | { state: 'not_ours'; timeline: string }
   | { state: 'offline' }

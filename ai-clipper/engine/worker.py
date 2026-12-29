@@ -35,6 +35,7 @@ class JobContext:
         self._hold = hold
         self._hold_poll_s = hold_poll_s
         self.held_s = 0.0  # how long this job has been paused, so far
+        self.undo: Callable[[], None] | None = None  # takes back what was already done, if a cancel comes that late
 
     def progress(self, stage: str, progress: float, eta_s: float | None = None) -> None:
         self._queue.progress(self.job.id, stage=stage, progress=progress, eta_s=eta_s)
@@ -121,6 +122,7 @@ class Worker:
                 context.check_cancelled()
                 return self.queue.complete(job.id, result)
             except Cancelled:
+                self._take_back(context)
                 return self.queue.finish_cancelled(job.id)
             except Exception as error:
                 LOGGER.exception("job %s failed", job.id)
@@ -128,11 +130,21 @@ class Worker:
         except InvalidTransition:
             # A cancel landed between the handler finishing and the state write: cancel wins.
             if self.queue.get(job.id).cancel_requested:
+                self._take_back(context)
                 return self.queue.finish_cancelled(job.id)
             raise
         finally:
             stop_heartbeat.set()
             heartbeat_thread.join()
+
+    @staticmethod
+    def _take_back(context: JobContext) -> None:
+        if context.undo is None:
+            return
+        try:
+            context.undo()
+        except Exception:
+            LOGGER.exception("could not take back job %s", context.job.id)
 
     def _heartbeat_loop(self, job_id: str, stop: threading.Event) -> None:
         while not stop.wait(self.heartbeat_s):

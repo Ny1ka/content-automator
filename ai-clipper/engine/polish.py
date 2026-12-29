@@ -48,6 +48,11 @@ class _Pending:
     request: str
     plan: Plan
     id: str = ""
+    bound: bool = False  # only good while the version it was made for is still the current one
+
+
+class PlanOutOfDate(RuntimeError):
+    """Another change to the same edit was made first. Saving this one would leave that one out."""
 
 
 class PolishService:
@@ -223,21 +228,31 @@ class PolishService:
         found = [c for c in self.store.changes(job, deliverable) if plan_id and c.get("plan") == plan_id]
         return int(found[-1]["version"]) if found else None
 
+    def numbered(self, pending: _Pending, ir: EditIR | None = None) -> EditIR:
+        """The plan's IR as the next free version: another version may have landed since it was planned."""
+        new = ir or pending.plan.applied.ir
+        nxt = self.store.next_version(pending.sel.job, pending.sel.deliverable)
+        if new.version == nxt:
+            return new
+        from polish.edit import rebuild
+
+        name = re.sub(r"_v\d+$", f"_v{nxt}", new.timeline.name)
+        return rebuild(new, version=nxt, timeline=rebuild(new.timeline, name=name))
+
+    def check_base(self, pending: _Pending) -> None:
+        sel = pending.sel
+        if pending.bound and self.store.current(sel.job, sel.deliverable) != sel.version:
+            raise PlanOutOfDate("the edit changed after this was planned: ask again")
+
     def save(
         self, pending: _Pending, *, ir: EditIR | None = None, base: EditIR | None = None
     ) -> tuple[EditIR, EditIR, Path]:
         """Save the plan's IR (or `ir`, the plan re-applied on a read-back version `base`) as the next
         version and make it current. Returns (base, new, path)."""
+        self.check_base(pending)
         sel, plan = pending.sel, pending.plan
         base = base or self.load(sel)
-        new = ir or plan.applied.ir
-        nxt = self.store.next_version(sel.job, sel.deliverable)
-        if new.version != nxt:  # another version landed meanwhile: renumber, never overwrite
-            from polish.edit import rebuild
-
-            new = rebuild(
-                new, version=nxt, timeline=rebuild(new.timeline, name=re.sub(r"_v\d+$", f"_v{nxt}", new.timeline.name))
-            )
+        new = self.numbered(pending, ir)
         from edit_ir import diff
 
         note = "; ".join(f"{x.verb} {x.target}" for x in plan.lines)[:120]

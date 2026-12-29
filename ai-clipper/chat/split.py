@@ -20,7 +20,8 @@ from .wording import named, plainly, without_reason
 Span = tuple[float, float]
 AROUND_S = 1.0  # "at 0:08" is the second before it and the second after (§5)
 
-_T = rf"(?:{CLOCK}|\d+ ?s(?:ec\w*)?\b)"
+_SEC = r"s(?:ec\w*)?\b"
+_T = rf"(?:{CLOCK}|(?:{NUM}) ?{_SEC})"
 _COUNT = rf"(?:{NUM}|couple(?: of)?|few)"
 _ON = r"(?:at|in|from|on|for|near|during|over|through|to|of|around|under)"
 _START = r"(?:start|beginning|intro|opening|opener)"
@@ -29,6 +30,10 @@ _END = r"(?:end(?:ing)?|outro)"
 _TIMES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (kind, re.compile(rx))
     for kind, rx in (
+        (
+            "range",
+            rf"\b(?:from|between|at|in|during) ({NUM}) ?(?:-|–|to|and|until|till|through) ?((?:{NUM}) ?{_SEC})(?! long)",
+        ),
         ("range", rf"\bbetween ({_T}) and ({_T})"),
         ("range", rf"\b(?:from |for )?({_T}) ?(?:-|–|to|until|till|through) ?({_T})"),
         ("after", rf"\b(?:after|from|past|since|starting (?:at|from)) ({_T})(?: (?:on(?:wards?)?|to the end))?"),
@@ -38,7 +43,8 @@ _TIMES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("half1", rf"\b(?:{_ON} )?the first half\b"),
         ("half2", rf"\b(?:{_ON} )?the (?:second|last|other) half\b"),
         ("at", rf"\b(?:(?:right |just )?(?:at|around|near|about|on|by) (?:the )?)?({CLOCK})(?: mark)?\b"),
-        ("at", r"\b(?:at|around|near) (?:the )?(\d+) ?s(?:ec\w*)?\b(?: mark)?"),
+        ("at", rf"\b(?:at|around|near) (?:the )?({NUM}) ?{_SEC}(?: mark)?"),
+        ("at", rf"\b(?:about )?({NUM}) ?{_SEC} in(?:to (?:it|the \w+))?\b(?! the)"),
         ("start", rf"\b(?:right )?(?:{_ON} )(?:the )?(?:very )?{_START}\b(?: of the (?:clip|video|edit|short))?"),
         ("start", r"(?:^|(?<=[,.;] ))(?:the )?(?:start of the \w+|intro|opening|opener)\b"),
         ("end", rf"\b(?:right )?(?:{_ON} )(?:the )?(?:very )?{_END}\b(?: of the (?:clip|video|edit|short))?"),
@@ -74,6 +80,11 @@ _ABOUT_THEM = re.compile(
 )
 
 
+# A time that none of the patterns above could place. Without it the change would be made to the whole edit.
+_LOST = re.compile(
+    rf"\b{CLOCK}\b|\b(?:at|after|before|from|between|until|till|past|around|near) (?:the |about )?"
+    r"(?:\d+ ?(?:s|secs?|seconds?|mins?|minutes?)|[a-z]+(?:[- ][a-z]+)? (?:secs?|seconds?|mins?|minutes?))\b"
+)
 _BW = re.compile(r"\bblack ?(?:and|&|n) ?white\b|\bb ?(?:&|and) ?w\b")
 _THERE = re.compile(r"\b(?:there|that (?:part|bit|section)|the same (?:part|bit|spot|place))$")
 _IT = re.compile(r"\b(?:it|them|em|that|those|this|these)\b")
@@ -99,19 +110,21 @@ class _Clause:
 
 
 def _time(x: str) -> float:
-    return clock_s(x) if ":" in x else float(re.sub(r"\D", "", x))
+    return clock_s(x) if ":" in x else float(number(re.sub(rf" ?{_SEC}$", "", x).strip()))
 
 
 def _span(kind: str, m: re.Match[str], end: float) -> Span | None:
     got = [g for g in m.groups() if g]
     if kind == "range":
         a, b = sorted((_time(got[0]), _time(got[1])))
+        if a == b:
+            a, b = a - AROUND_S, b + AROUND_S
     elif kind == "after":
         a, b = _time(got[0]), end
     elif kind == "before":
-        a, b = 0.0, _time(got[0])
+        a, b = 0.0, max(1.0, _time(got[0]))
     elif kind in ("first", "last"):
-        n = float(number((got[0] if got else "one").strip().replace(" of", "")))
+        n = max(1.0, float(number((got[0] if got else "one").strip().replace(" of", ""))))
         a, b = (0.0, n) if kind == "first" else (end - n, end)
     elif kind == "half1":
         a, b = 0.0, end / 2
@@ -129,18 +142,22 @@ def _span(kind: str, m: re.Match[str], end: float) -> Span | None:
 
 
 def past_end(text: str, end: float) -> float | None:
-    """A time in the message that the edit doesn't have ("at 2:10" of a 40-second edit)."""
+    """A time in the message that the edit doesn't have ("at 2:10" or "at 50 seconds" of a 40-second edit)."""
     times = [clock_s(x) for x in re.findall(rf"\b{CLOCK}\b", norm(text))]
-    return next((t for t in times if t > end + 0.5), None)
+    beyond: list[float] = []
+    _mask(norm(text), end, set(), beyond)
+    return next((t for t in times if t > end + 0.5), beyond[0] if beyond else None)
 
 
-def _mask(t: str, end: float, points: set[Span]) -> tuple[str, list[Span]]:
+def _mask(t: str, end: float, points: set[Span], beyond: list[float] | None = None) -> tuple[str, list[Span]]:
     """The times taken out, each left as ⟦n⟧, so splitting on "and" can't cut "between 0:04 and 0:19"."""
     spans: list[Span] = []
 
     def keep(kind: str, m: re.Match[str]) -> str:
         s = _span(kind, m, end)
-        if s is None:
+        if s is None:  # it's past the end of the edit
+            if beyond is not None:
+                beyond.append(min(_time(g) for g in m.groups() if g))
             return m.group(0)
         spans.append(s)
         if kind == "at":
@@ -231,6 +248,9 @@ def split(text: str, duration: float) -> list[Ask]:
     out: list[Ask] = []
     noun: str | None = None
     for c in placed:
+        if _LOST.search(c.text):
+            out.append(Ask("", c.text, c.span))
+            continue
         words = plainly(c.text)
         mine = noun_of(words) or named(c.text)
         short = without_reason(c.text)
@@ -257,4 +277,13 @@ def split(text: str, duration: float) -> list[Ask]:
         else:  # words the grammar can't read stand alone, so they don't spoil the ones it can
             out.append(Ask(words, c.text, c.span, c.span in points))
         noun = mine or noun
-    return out
+    return [one for a in out for one in _apart(a)]
+
+
+def _apart(a: Ask) -> list[Ask]:
+    """One ask for each thing, if they mean the same on their own: then each can be answered, replaced or left out
+    without the others."""
+    words, said = a.text.split(", "), a.said.split(", ")
+    if len(words) < 2 or parse(a.text) != [i for w in words for i in parse(w) or []]:
+        return [a]
+    return [Ask(w, s, a.span, a.point) for w, s in zip(words, said if len(said) == len(words) else words, strict=True)]

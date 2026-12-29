@@ -87,15 +87,14 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
     setVersions(undefined);
   }, [view]);
 
-  // Another version is open now: the list of them is old, and a part's times were for the one before.
+  // Another version is open now: the list of them is old, and so is the picture in the picker. Parts already picked
+  // stay with the message: the engine says they're from another version, where dropping them would change it all.
   const now = chat?.current;
   const at = now ? `${now.job}/${now.deliverable}/${now.version}` : '';
   useEffect(() => {
     setVersions(undefined);
     setPicking(false);
-    if (id && at)
-      change(id, (d) => (d.ranges?.some((r) => `${r.job}/${r.deliverable}/${r.version}` !== at && at.startsWith(`${r.job}/${r.deliverable}/`)) ? { ...d, ranges: undefined } : d));
-  }, [id, at, change]);
+  }, [id, at]);
 
   const over = useDrop((paths) => {
     const ok = paths.filter((p) => p && isFootage(p));

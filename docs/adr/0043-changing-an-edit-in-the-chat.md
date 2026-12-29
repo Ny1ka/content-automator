@@ -13,7 +13,9 @@ six notes from Resolve's markers, and its plans have to survive a restart (`docs
 1. **One message is one plan and one version,** however many parts of the edit it touches. The last part is planned
    first, so a cut in it doesn't move the ones before it. One Undo takes all of it back.
 2. **Plans are files next to the edit,** kept 30 days. Apply replays the plan's steps on the version it was made
-   for. Applying twice makes one version.
+   for, and refuses if another change got there first. Applying twice makes one version. The video is rendered before
+   the version is saved, so stopping or a failure changes nothing. Resolve needs the version first: a stop that comes
+   too late there goes back to the version before.
 3. **Everyday words are translated before the grammar** (`chat/wording.py`, `chat/split.py`). The grammar, the passes
    and the tuned constants are untouched.
 4. **What isn't understood is named, not guessed.** The reply says which part it couldn't read and plans the rest.
@@ -24,8 +26,11 @@ six notes from Resolve's markers, and its plans have to survive a restart (`docs
    part never cuts a caption in two. A part picked with handles or In and Out is used as it is.
 7. **Versions are counted from the first one the chat showed.** An edit that needed two internal versions to match
    its style is still "version 1". Going back deletes nothing.
-8. **The panel plays videos itself.** The Mac app allows one media file at a time, after the check that Play uses.
-   The page's own scope is empty, so it can't read anything else on the disk.
+8. **The panel plays videos itself.** The Mac app starts with nothing readable, and adds single media files after the
+   check that Play uses. A file stays readable until the app quits: Tauri can't take one back so that it can be
+   added again, and the page could ask for it again anyway.
+9. **A time that can't be placed stops that change.** "No zoom at 40 seconds" of a 20-second edit must never become
+   "no zoom" everywhere.
 
 ## Measured
 

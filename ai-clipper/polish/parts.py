@@ -57,17 +57,17 @@ def plan_parts(
         outs[i] = got
         if not isinstance(got, Plan):
             continue
-        now = got.applied.ir
+        was, now = now.duration, got.applied.ir
         steps += got.steps
         ops += got.ops
         changes[i] = got.changes
         notes += [n for n in got.applied.notes if n not in notes]
-        moved = got.applied.ripple
-        ripple += moved
+        ripple += got.applied.ripple
         for j, s in spans.items():
             if j not in outs:
-                end = s.end + moved if s.end >= part.span.end else s.end
-                spans[j] = Span(s.start, max(s.start + 1, min(end, now.duration)))
+                start = min(got.applied.moved(s.start), now.duration - 1)
+                end = now.duration if s.end >= was else got.applied.moved(s.end)
+                spans[j] = Span(start, max(start + 1, end))
     asks = [replace(o, part=i) for i in range(len(parts)) if isinstance(o := outs[i], Ask)]
     if asks:
         return asks[0]

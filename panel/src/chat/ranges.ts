@@ -26,13 +26,13 @@ export function rangeRows(ranges: ChatRange[]): AttachmentProps[] {
   return ranges.flatMap((r) => (r.note ? [{ name: rangeLabel(r), meta: r.note, icon: 'flag' as const }] : []));
 }
 
-/** Resolve's In and Out and the notes on its markers. Notes win: they say what to change, In and Out only where. */
+/** Resolve's In and Out, or without them the notes on its markers ("do my notes" reads those either way). */
 export function fromResolve(got: PolishSelection): ChatRange[] {
   if (got.state !== 'ok') return [];
   const edit = { job: got.job, deliverable: got.deliverable, version: got.version };
   const { fps } = got;
   const notes = (got.reviews ?? []).filter((r) => r.note.trim());
-  if (notes.length) return notes.map((r) => ({ in_s: r.in / fps, out_s: r.out / fps, note: r.note.trim(), ...edit }));
+  if (notes.length && !got.in_out) return notes.map((r) => ({ in_s: r.in / fps, out_s: r.out / fps, note: r.note.trim(), ...edit }));
   return [{ in_s: got.range.in_s, out_s: got.range.out_s, ...edit }];
 }
 

@@ -111,6 +111,9 @@ def do_change(svc: ChatService, turn: Turn) -> None:
         svc.say(turn.thread.id, answer.ONE_AT_A_TIME)
         return
     if turn.args.get("asks"):  # a question about it was just answered
+        if turn.args.get("on") != _where(cur):
+            svc.say(turn.thread.id, answer.EDIT_MOVED)
+            return
         plan(svc, turn, cur, list(turn.args["asks"]))
         return
     if turn.args.get("length"):
@@ -124,13 +127,19 @@ def do_change(svc: ChatService, turn: Turn) -> None:
         svc.say(turn.thread.id, answer.other_version(old - first + 1, int(cur["version"]) - first + 1))
         return
     duration = _length(svc, cur)
-    if (t := past_end(turn.text, duration)) is not None:
-        svc.say(turn.thread.id, answer.past_the_end(t, duration))
-        return
+    for text in (turn.text, *(str(r.get("note") or "") for r in turn.ranges)):
+        if (t := past_end(text, duration)) is not None:
+            svc.say(turn.thread.id, answer.past_the_end(t, duration))
+            return
     asks = asks_in(turn.text, turn.ranges, duration)
-    if turn.args.get("replan") and (before := open_plan(svc, turn.thread)) is not None:
+    before = open_plan(svc, turn.thread) if turn.args.get("replan") else None
+    if before is not None and _where(before[1]) == _where(cur):
         asks = [*_kept(before[1].get("asks") or [], asks), *asks]
     plan(svc, turn, cur, asks)
+
+
+def _where(x: dict[str, Any]) -> dict[str, Any]:
+    return {k: x[k] for k in ("job", "deliverable", "version")}
 
 
 def busy(svc: ChatService, t: Thread) -> bool:
@@ -169,7 +178,7 @@ def plan(svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson])
     if not readable:
         svc.say(thread, answer.didnt_get_change(unread))
         return
-    where = {k: cur[k] for k in ("job", "deliverable", "version")}
+    where = _where(cur)
     parts = [_placed(svc, cur, a) for a in readable]
     try:
         got = svc.call("polish.request", {**where, "parts": parts, "text": turn.text or "notes", "ai": False})
@@ -178,7 +187,7 @@ def plan(svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson])
         svc.say(thread, answer.didnt_get_change(unread))
         return
     if got["kind"] == "ask":
-        _ask(svc, turn, got, asks, readable)
+        _ask(svc, turn, got, asks, readable, where)
         return
     if got["kind"] == "say":
         svc.say(thread, " ".join([answer.nothing_to_do(str(got["text"])), *answer.not_understood(unread)]))
@@ -200,7 +209,14 @@ def plan(svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson])
     svc.state(thread, plan=m.id, ask=None, offered=None)
 
 
-def _ask(svc: ChatService, turn: Turn, got: dict[str, Any], asks: list[AskJson], readable: list[AskJson]) -> None:
+def _ask(
+    svc: ChatService,
+    turn: Turn,
+    got: dict[str, Any],
+    asks: list[AskJson],
+    readable: list[AskJson],
+    where: dict[str, Any],
+) -> None:
     """Its question, with each choice being the same asks with that one settled."""
     which = readable[int(got.get("part") or 0)]
     at = next(i for i, a in enumerate(asks) if a is which)
@@ -208,7 +224,7 @@ def _ask(svc: ChatService, turn: Turn, got: dict[str, Any], asks: list[AskJson],
     def settled(value: str) -> dict[str, Any]:
         before: dict[str, str] = which.get("answers") or {}
         done: AskJson = {**which, "answers": {**before, str(got["fill"]): value}}
-        return {"asks": [*asks[:at], done, *asks[at + 1 :]]}
+        return {"asks": [*asks[:at], done, *asks[at + 1 :]], "on": where}
 
     question = answer.plain_question(str(got["question"]))
     options = [
@@ -229,7 +245,7 @@ def filled(fill: dict[str, Any], text: str) -> dict[str, Any]:
     for a in fill["asks"]:
         blanks: dict[str, str] = a.get("answers") or {}
         asks.append({**a, "answers": {k: v or text for k, v in blanks.items()}} if blanks else a)
-    return {"asks": asks}
+    return {"asks": asks, "on": fill["on"]}
 
 
 # ------------------------------------------------------------------ an open plan
@@ -381,6 +397,20 @@ def over_change(svc: ChatService, t: Thread, part: Part) -> None:
     if later:
         svc.state(t.id, later=None)
         svc.answer_later(t.id, later)
+
+
+def settle_applying(svc: ChatService) -> None:
+    """After a restart: a plan marked as being applied, with no work that's applying it, can be applied again."""
+    for m in svc.store.messages_with_part("plan"):
+        i, p = _plan_in(m) or (0, {})
+        if not p.get("applying"):
+            continue
+        works = [x for w in svc.store.messages_with_part("work") if w.thread_id == m.thread_id for x in w.parts]
+        if any(x.get("say", {}).get("plan") == m.id and not x.get("ended") for x in works):
+            continue
+        svc.store.update_part(m.id, i, applying=False)
+        if not svc.store.thread(m.thread_id).state.get("plan"):
+            svc.state(m.thread_id, touch=False, plan=m.id)
 
 
 def _redraw_edits(svc: ChatService, thread_id: str) -> None:
