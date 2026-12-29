@@ -15,7 +15,7 @@ Action = Callable[["ChatService", Thread, Message, dict[str, Any]], None]
 
 
 def not_yet(svc: ChatService, turn: Turn) -> None:
-    svc.say(turn.thread.id, "I can't do that from the chat yet. You can still do it from the tabs.")
+    svc.say(turn.thread.id, "I can't do that from the chat yet. It still works in Settings, under Everything else.")
 
 
 HANDLERS: dict[str, Handler] = {

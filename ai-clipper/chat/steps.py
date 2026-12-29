@@ -76,7 +76,9 @@ def view(job: dict[str, Any], say: Say, *, paused: bool = False, running_s: floa
         verb = {"index": "Read", "chat.clips": "Looked through", "learn": "Learned", "build": "Built"}.get(
             kind, "Edited"
         )
-        took = float(job.get("updated_at") or 0) - float(job.get("created_at") or 0)
+        made: dict[str, Any] = job.get("result") or {}
+        whole = float(job.get("updated_at") or 0) - float(job.get("created_at") or 0)
+        took = float(made.get("took_s") or whole)  # the work itself, without waiting its turn or being paused
         done = [{"label": x, "status": "done"} for x in names]
         return {"steps": done, "eta": "", "paused": False, "summary": answer.took(took, verb), "over": True}
     stage = str(job.get("stage") or "")
@@ -87,7 +89,7 @@ def view(job: dict[str, Any], say: Say, *, paused: bool = False, running_s: floa
             for i, x in enumerate(names)
         ]
         return {"steps": rows, "eta": "", "paused": False, "summary": "", "over": True}
-    if state == "queued" and not paused:
+    if state == "queued" and not paused and job.get("behind", True):  # else it starts in a moment
         later = [{"label": x, "status": "pending"} for x in names]
         first = {"label": "Waiting for another edit to finish", "status": "active"}
         return {"steps": [first, *later], "eta": "", "paused": False, "summary": "", "over": False}

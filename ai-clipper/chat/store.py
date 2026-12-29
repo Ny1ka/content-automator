@@ -274,6 +274,14 @@ class ChatStore:
             )
             return [self._message(row) for row in rows]
 
+    def message_by_key(self, key: str) -> Message | None:
+        """The message the panel sent under this key, if it got here."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM messages WHERE role = 'user' AND parts ->> '$[0].key' = ? LIMIT 1", (key,)
+            ).fetchone()
+            return self._message(row) if row else None
+
     def messages_for_job(self, job_id: str) -> list[Message]:
         with self._connect() as connection:
             rows = connection.execute(

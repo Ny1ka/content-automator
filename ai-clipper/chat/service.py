@@ -30,6 +30,7 @@ MAX_TEXT = 500  # like the engine's MAX_GUIDANCE
 MAX_ADDED = 50
 PROGRESS_EVERY_S = 0.5  # how often a running job redraws its line
 ACTIVE = ("queued", "running")
+OVER = ("done", "failed", "cancelled")
 
 Call = Callable[[str, dict[str, Any]], Any]
 Publish = Callable[[dict[str, Any]], None]
@@ -84,8 +85,13 @@ class ChatService:
         self._enders: dict[str, Ender] = handlers.ENDERS
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="chat") if run is None else None
         self._run = run or self._in_pool
+        self._events = ThreadPoolExecutor(max_workers=1, thread_name_prefix="chat-events")  # so they stay in order
         self._locks: defaultdict[str, threading.RLock] = defaultdict(threading.RLock)
         self._drawn: dict[str, float] = {}  # job id -> when its line was last redrawn
+        self._draw = threading.RLock()  # what's drawn is read and sent in one go, so an old view can't come last
+        self._closing: dict[str, str] = {}  # thread -> the job whose ending is being written up
+        self._sending = threading.Lock()
+        self._born = time.time()
 
     def _in_pool(self, fn: Callable[[], None]) -> None:
         assert self._pool is not None
@@ -107,7 +113,18 @@ class ChatService:
         }
 
     def send(self, p: dict[str, Any]) -> dict[str, Any]:
-        """Store the message and answer it in the background: this returns at once."""
+        """Store the message and answer it in the background: this returns at once. `key`: the panel's own name
+        for this send. Sent again after a lost connection, it gives back the first one instead of a second edit."""
+        key = str(p.get("key") or "")[:80]
+        with self._sending:
+            m = self.store.message_by_key(key) if key else None
+            if m is None:
+                m = self._take(p, key)
+                self._tell_message(m)
+                self._run(lambda: self._answer(m.thread_id, m))
+        return {"thread": self.summary(self.store.thread(m.thread_id)), "message": self.view(m)}
+
+    def _take(self, p: dict[str, Any], key: str) -> Message:
         text = str(p.get("text") or "").strip()
         if len(text) > MAX_TEXT:
             raise ValueError(f"keep a message under {MAX_TEXT} characters")
@@ -130,10 +147,9 @@ class ChatService:
             parts.append({"type": "range", **span})
         if text:
             parts.append({"type": "text", "text": text})
-        m = self.store.add_message(t.id, "user", parts)
-        self._tell_message(m)
-        self._run(lambda: self._answer(t.id, m))
-        return {"thread": self.summary(self.store.thread(t.id)), "message": self.view(m)}
+        if key:
+            parts[0]["key"] = key
+        return self.store.add_message(t.id, "user", parts)
 
     def act(self, p: dict[str, Any]) -> dict[str, Any]:
         """A button under a message: `action` with `args`, on the message's own part."""
@@ -202,11 +218,18 @@ class ChatService:
             finally:
                 log.info("chat replied", extra={"s": round(time.monotonic() - t0, 3)})
 
-    def again(self, thread_id: str, m: Message, redo: Route, *, more: str = "") -> None:
-        """Answer an earlier message now that a question about it is settled. `more`: what they added."""
-        t = self.store.thread(thread_id)
-        turn = self._turn(t, m, redo)
-        self._handlers[redo.intent](self, replace(turn, text=f"{turn.text}, {more}" if more else turn.text))
+    def again(self, m: Message, redo: Route, reply: Turn, *, more: str = "") -> None:
+        """Answer an earlier message now that `reply` settled a question about it. `more`: what they added in
+        words. Videos added to the reply count too, over the ones from before."""
+        turn = self._turn(self.store.thread(reply.thread.id), m, redo)
+        turn = replace(
+            turn,
+            text=f"{turn.text}, {more}" if more else turn.text,
+            footage=reply.footage or turn.footage,
+            refs=reply.refs or turn.refs,
+            twitch=reply.twitch or turn.twitch,
+        )
+        self._handlers[redo.intent](self, turn)
 
     def _turn(self, t: Thread, m: Message, redo: Route | None = None) -> Turn:
         none: Part = {}
@@ -252,8 +275,10 @@ class ChatService:
     def say(self, thread_id: str, text: str, *parts: Part, **extra: Any) -> Message:
         """An editor message. `extra` goes on the text part: `suggest` (buttons that send their words),
         `actions` (buttons that do something), `options` (the choices of a question)."""
-        first: list[Part] = [{"type": "text", "text": text, **extra}] if text else []
-        m = self.store.add_message(thread_id, "editor", [*first, *parts])
+        every: list[Part] = [*([{"type": "text", "text": text, **extra}] if text else []), *parts]
+        if ends := self._closing.get(thread_id):  # so a restart can tell that this ending has been written up
+            every[0] = {**every[0], "ends": ends}
+        m = self.store.add_message(thread_id, "editor", every)
         self._tell_message(m)
         return m
 
@@ -279,39 +304,68 @@ class ChatService:
             self._tell_thread(self.state(thread_id, waiting=waiting))
             return True
         try:
-            job = self.call(method, params)
+            job, outside = self._submit(method, params)
         except (ValueError, KeyError, OSError) as err:
             log.info("chat job refused", extra={"method": method, "error": type(err).__name__})
             self.say(thread_id, answer.refused(str(err)))
             return False
-        self.state(thread_id, job=job["id"])
-        self.say(thread_id, text, {**part, "job_id": job["id"]})
-        self._tell_thread(self.store.thread(thread_id))
+        self.say(thread_id, text, {**part, "job_id": job["id"], "outside": outside})
+        self._tell_thread(self.state(thread_id, job=job["id"]))
+        self._caught_up(thread_id, job["id"])
         return True
 
-    def halt(self, thread_id: str) -> int:
-        """Cancel this chat's running and waiting jobs. How many there were."""
+    def _submit(self, method: str, params: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        """The job, and whether it was already there without a chat (started from Jobs): that one isn't ours to
+        stop."""
+        asked_at = time.time()
+        job = self.call(method, params)
+        return job, job["created_at"] < asked_at and not self.store.messages_for_job(str(job["id"]))
+
+    def _caught_up(self, thread_id: str, job_id: str) -> None:
+        """A job can end before a message points at it, and then its event found nobody."""
+        try:
+            job = self.call("jobs.get", {"id": job_id})
+        except KeyError:
+            return
+        if job["state"] in OVER:
+            self._ended(job, only=thread_id)
+
+    def go_on(self, thread_id: str) -> None:
+        """Start what's waiting, if nothing else is being made."""
+        self._next(thread_id)
+
+    def halt(self, thread_id: str, *, waiting_too: bool = True) -> int:
+        """Cancel this chat's running job, and the waiting ones. How many there were. A job that another chat is
+        also waiting for goes on for that one, one started from Jobs just goes on, and one that finished a moment
+        ago is written up instead."""
         t = self.store.thread(thread_id)
         n = 0
-        waiting: list[str] = t.state.get("waiting") or []
+        waiting: list[str] = (t.state.get("waiting") or []) if waiting_too else []
         for mid in waiting:
             for m, i, _part in self._works(mid):
                 self.store.update_part(m.id, i, waiting=False, stopped=True, ended=True)
                 self._tell_message(self.store.message(m.id))
             n += 1
-        job = t.state.get("job")
+        t = self.state(thread_id, waiting=None) if waiting_too else t
+        job = str(t.state.get("job") or "")
         if job:
-            try:
-                self.call("jobs.cancel", {"id": job})
-                n += 1
-            except (ValueError, KeyError):  # it ended just now
-                pass
-            for m in self.store.messages_for_job(str(job)):
-                for i, part in enumerate(m.parts):
-                    if part.get("job_id") == job:
-                        self.store.update_part(m.id, i, ended=True, stopped=True)
-                self._tell_message(self.store.message(m.id))
-        self._tell_thread(self.state(thread_id, job=None, waiting=None))
+            every = [(m, i, x) for m in self.store.messages_for_job(job)
+                     for i, x in enumerate(m.parts) if x.get("job_id") == job]  # fmt: skip
+            follow = [(m, i) for m, i, x in every if not x.get("ended")]
+            if all(m.thread_id == thread_id for m, _ in follow) and not any(x.get("outside") for _, _, x in every):
+                try:
+                    got = self.call("jobs.cancel", {"id": job})
+                except (ValueError, KeyError):
+                    got = {"state": "cancelled"}
+                if got["state"] in ("done", "failed"):
+                    self._ended(got, only=thread_id)
+                    return n
+            n += 1
+            for m, i in follow:
+                if m.thread_id == thread_id:
+                    self.store.update_part(m.id, i, ended=True, stopped=True)
+                    self._tell_message(self.store.message(m.id))
+        self._tell_thread(self.state(thread_id, job=None))
         return n
 
     def _works(self, message_id: str) -> list[tuple[Message, int, Part]]:
@@ -323,6 +377,20 @@ class ChatService:
 
     # ------------------------------------------------------------- jobs
 
+    def hear(self, ev: dict[str, Any]) -> None:
+        """`on_job_event` without making the engine wait: a chat that's busy thinking must not hold up everyone
+        else's events. An ending waits for its chat to be free, so it doesn't stand in line with the rest."""
+        if ev["type"] in OVER:
+            self._run(lambda: self._heard(ev))
+        else:
+            self._events.submit(self._heard, ev)
+
+    def _heard(self, ev: dict[str, Any]) -> None:
+        try:
+            self.on_job_event(ev)
+        except Exception:  # noqa: BLE001 - nobody is waiting for this, so it has to be in the log
+            log.exception("chat job event failed", extra={"job": ev.get("job_id"), "type": ev.get("type")})
+
     def on_job_event(self, ev: dict[str, Any]) -> None:
         """Every job event of the engine. Ours are the jobs a message points at."""
         job_id, kind = str(ev["job_id"]), str(ev["type"])
@@ -331,17 +399,22 @@ class ChatService:
             if kind == "progress" and now - self._drawn.get(job_id, 0.0) < PROGRESS_EVERY_S:
                 return
             self._drawn[job_id] = now
-            for m in self.store.messages_for_job(job_id):
-                for i, part in enumerate(m.parts):
-                    if part.get("job_id") == job_id and not part.get("ended"):
-                        self._publish({"thread": m.thread_id, "type": "work", "message": m.id, "index": i,
-                                       "view": self._work(part)})  # fmt: skip
+            with self._draw:
+                for m in self.store.messages_for_job(job_id):
+                    for i, part in enumerate(m.parts):
+                        if part.get("job_id") == job_id and not part.get("ended"):
+                            self._publish({"thread": m.thread_id, "type": "work", "message": m.id, "index": i,
+                                           "view": self._work(part)})  # fmt: skip
         elif kind in ("done", "failed", "cancelled"):
             self._drawn.pop(job_id, None)
             self._ended(self.call("jobs.get", {"id": job_id}))
 
-    def _ended(self, job: dict[str, Any]) -> None:
+    def _ended(self, job: dict[str, Any], *, only: str | None = None) -> None:
+        """`only`: the chat whose lock is held. Another chat with the same job hears about it from the job's own
+        event: taking its lock from here could leave two chats waiting for each other."""
         for m in self.store.messages_for_job(str(job["id"])):
+            if only is not None and m.thread_id != only:
+                continue
             with self._locks[m.thread_id]:
                 try:
                     self._end_one(job, self.store.message(m.id))
@@ -349,23 +422,29 @@ class ChatService:
                     continue
 
     def _end_one(self, job: dict[str, Any], m: Message) -> None:
+        """Write up how a job ended. The reply is stored before the job is marked as dealt with, and names the
+        job, so being stopped halfway neither loses the reply nor writes it twice."""
         for i, part in enumerate(m.parts):
             if part.get("job_id") != job["id"] or part.get("ended"):
                 continue  # not this one, or already written up (an event and a restart can both arrive here)
-            self.store.update_part(m.id, i, ended=True)
             t = self.store.thread(m.thread_id)
-            if t.state.get("job") == job["id"]:
-                t = self.state(t.id, job=None)
-            self._tell_message(self.store.message(m.id))
-            try:
-                if job["state"] == "done" and job["kind"] in self._enders:
-                    self._enders[job["kind"]](self, t, m, part, job)
-                elif job["state"] == "failed":
-                    log.info("chat job failed", extra={"job": job["id"], "kind": job["kind"]})
-                    self.say(t.id, answer.failed(job.get("error")), actions=[{"id": "retry", "label": "Try again"}])
-            except Exception:  # noqa: BLE001
-                log.exception("chat job write-up failed", extra={"job": job["id"]})
-                self.say(t.id, answer.BROKE)
+            self._tell_message(m)
+            if not any(x.get("ends") == job["id"] for later in self.store.messages(t.id) for x in later.parts):
+                self._closing[t.id] = str(job["id"])
+                try:
+                    if job["state"] == "done" and job["kind"] in self._enders:
+                        self._enders[job["kind"]](self, t, m, part, job)
+                    elif job["state"] == "failed":
+                        log.info("chat job failed", extra={"job": job["id"], "kind": job["kind"]})
+                        self.say(t.id, answer.failed(job.get("error")), actions=[{"id": "retry", "label": "Try again"}])
+                except Exception:  # noqa: BLE001
+                    log.exception("chat job write-up failed", extra={"job": job["id"]})
+                    self.say(t.id, answer.BROKE)
+                finally:
+                    self._closing.pop(t.id, None)
+            self.store.update_part(m.id, i, ended=True)
+            if self.store.thread(t.id).state.get("job") == job["id"]:
+                self.state(t.id, job=None)
             self._next(t.id)
 
     def _next(self, thread_id: str) -> None:
@@ -376,20 +455,30 @@ class ChatService:
             self._tell_thread(t)
             return
         mid = waiting.pop(0)
-        self.state(thread_id, waiting=waiting)
-        for m, i, part in self._works(mid):
+        works = [w for w in self._works(mid) if not w[2].get("ended")]
+        if not works:
+            self.state(thread_id, waiting=waiting)
+            self._next(thread_id)
+            return
+        for m, i, part in works:
             try:
-                job = self.call(str(part["method"]), dict(part["params"]))
+                if part.get("job_id"):  # started, and then the engine was stopped before it left the line
+                    job, outside = self.call("jobs.get", {"id": part["job_id"]}), bool(part.get("outside"))
+                else:
+                    job, outside = self._submit(str(part["method"]), dict(part["params"]))
             except (ValueError, KeyError, OSError) as err:
+                self.state(thread_id, waiting=waiting)
                 self.store.update_part(m.id, i, waiting=False, stopped=True, ended=True)
                 self._tell_message(self.store.message(m.id))
                 self.say(thread_id, answer.refused(str(err)))
                 self._next(thread_id)
                 return
-            self.state(thread_id, job=job["id"])
-            self.store.update_part(m.id, i, waiting=False, job_id=job["id"])
+            # it stays in line until its job is linked: asking for the same job again gives the same job
+            self.store.update_part(m.id, i, waiting=False, job_id=job["id"], outside=outside)
+            self.state(thread_id, job=job["id"], waiting=waiting)
             self._tell_message(self.store.message(m.id))
-        self._tell_thread(self.store.thread(thread_id))
+            self._tell_thread(self.store.thread(thread_id))
+            self._caught_up(thread_id, job["id"])
 
     # ------------------------------------------------------------- starting up
 
@@ -411,12 +500,18 @@ class ChatService:
                     job = {"id": part["job_id"], "kind": "", "state": "failed", "error": "the job is gone"}
                 if job["state"] not in ACTIVE:
                     self._ended(job)
-        for t in self.store.threads(limit=100_000):
-            if t.state.get("waiting") and not t.state.get("job"):
-                self._next(t.id)
-            last = self.store.messages(t.id, limit=1)
-            if last and last[0].role == "user":
-                self.say(t.id, answer.RESTARTED)
+        for found in self.store.threads(limit=100_000):
+            with self._locks[found.id]:
+                t = self.store.thread(found.id)
+                job = t.state.get("job")
+                if job and not any(x.get("job_id") == job and not x.get("ended")
+                                   for m in self.store.messages_for_job(str(job)) for x in m.parts):  # fmt: skip
+                    t = self.state(t.id, touch=False, job=None)
+                if t.state.get("waiting") and not t.state.get("job"):
+                    self._next(t.id)
+                last = self.store.messages(t.id, limit=1)
+                if last and last[0].role == "user" and last[0].created_at < self._born:
+                    self.say(t.id, answer.RESTARTED)
 
     def _adopt_old_edits(self) -> None:
         """The first time the chat runs: a chat for each edit made before there were chats."""
@@ -508,13 +603,16 @@ class ChatService:
             except KeyError:
                 job["state"] = "failed"
             paused = job["state"] in ACTIVE and self.paused()
+            if job["state"] == "queued" and not paused:
+                job["behind"] = bool(self.call("jobs.list", {"states": ["running"], "limit": 1}))
         ran = time.time() - float(job["created_at"]) if job.get("created_at") else None
         return steps.view(job, dict(p.get("say") or {}), paused=paused, running_s=ran)
 
     # ------------------------------------------------------------- events
 
     def _tell_message(self, m: Message) -> None:
-        self._publish({"thread": m.thread_id, "type": "message", "message": self.view(m)})
+        with self._draw:
+            self._publish({"thread": m.thread_id, "type": "message", "message": self.view(m)})
 
     def _tell_thread(self, t: Thread) -> None:
         self._publish({"thread": t.id, "type": "thread", "summary": self.summary(t)})

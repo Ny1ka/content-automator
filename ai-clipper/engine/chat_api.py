@@ -35,7 +35,7 @@ def register_chat(
         paused=policy.paused,
         run=run,
     )
-    daemon.listeners.append(svc.on_job_event)
+    daemon.listeners.append(svc.hear)
     daemon.on_start.append(svc.resume)
     for name in ("list", "get", "send", "act", "stop", "rename", "delete"):
         daemon.add_method(f"chat.{name}", getattr(svc, name))

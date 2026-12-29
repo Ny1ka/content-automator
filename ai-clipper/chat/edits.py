@@ -14,7 +14,7 @@ from engine.settings import NO_STYLE
 from . import answer
 from .answer import Style
 from .facts import Video, source_label
-from .refer import choose, for_edit, moment, named_style, when, yes_no
+from .refer import choose, for_edit, moment, named_style, stream_day, when, yes_no
 from .route import Route
 from .store import Message, Part, Thread
 
@@ -102,8 +102,8 @@ def pick_footage(svc: ChatService, turn: Turn) -> Footage | None:
             svc.ask(
                 turn,
                 f"I don't see a stream from {w.label} in your recordings. The newest one is {newest.name}. Use that?",
-                [{"label": "Use the newest one", "intent": turn.route.intent, "args": use_it},
-                 {"label": "No, leave it", "intent": "discard"}],
+                [{"label": "Use the newest one", "intent": turn.route.intent, "args": use_it, "yes": True},
+                 {"label": "No, leave it", "intent": "discard", "yes": False}],
             )  # fmt: skip
             return None
     usual = usual_footage(svc, turn.thread)
@@ -178,9 +178,19 @@ def do_edit(svc: ChatService, turn: Turn) -> None:
     before = turn.thread.state
     wants = for_edit(turn.text)
     if turn.args.get("correction") and before.get("job"):
-        svc.halt(turn.thread.id)
-        wants = merge(str(before.get("asked") or ""), wants)
-        turn = replace(turn, thread=svc.store.thread(turn.thread.id))
+        # what's being made right now, not a request that's waiting behind it: that one stays in line
+        doing: dict[str, Any] = {}
+        for m in svc.store.messages_for_job(str(before["job"])):
+            if m.thread_id == turn.thread.id:
+                doing = next((dict(x["params"]) for x in m.parts if x.get("job_id") == before["job"]), doing)
+        svc.halt(turn.thread.id, waiting_too=False)
+        wants = merge(str(doing.get("guidance") or before.get("asked") or ""), wants)
+        used: list[str] = list(doing.get("footage") or turn.thread.footage)
+        turn = replace(turn, thread=svc.store.update_thread(turn.thread.id, footage=used))
+        turn = replace(turn, thread=svc.state(turn.thread.id, source=None))
+        start_edit(svc, turn, wants)
+        svc.go_on(turn.thread.id)  # if that ended in a question, what was waiting needn't
+        return
     start_edit(svc, turn, wants)
 
 
@@ -281,19 +291,31 @@ def _version(d: dict[str, Any]) -> int:
     return int(m.group(1)) if m else 1
 
 
+def _with_day(svc: ChatService, alt: dict[str, Any], used: str | None) -> dict[str, Any]:
+    """A moment in another stream than the one used says which: "0:00" alone could be in any of them."""
+    path = alt.get("footage")
+    if not path or path == used:
+        return alt
+    try:
+        day = stream_day(svc.facts.video(str(path)).when.start)
+    except OSError:  # moved or deleted since
+        return alt
+    return {**alt, "day": f"{day:%b} {day.day}"}
+
+
 def end_edit(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str, Any]) -> None:
     del m
     result: dict[str, Any] = job.get("result") or {}
     parts, current = finished_parts(result)
     found: list[dict[str, Any]] = result.get("alternatives") or []
-    others = found[:SAVED_LISTED]
+    others = [_with_day(svc, a, (current or {}).get("footage")) for a in found[:SAVED_LISTED]]
     svc.store.update_thread(t.id, current=current, **({"style": result["style"]} if part["params"].get("refs") else {}))
     svc.state(t.id, listed=others, offered=None, ask=None, clips=None)
     if current and current.get("title"):
         svc.store.set_title(t.id, str(current["title"]), by_user=False)
     tail: list[Part] = []
     if others:
-        suggest = [f"Use {answer.clock(float(a['start']))} instead" for a in others]
+        suggest = [answer.use_instead(a) for a in others]
         tail.append({"type": "text", "text": answer.other_moments(others), "suggest": suggest})
     if part["params"].get("refs") and result.get("style_name"):
         tail.append({"type": "text", "text": answer.saved_style(result["style_name"]),
@@ -340,7 +362,7 @@ def end_index(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str
 
 
 def do_stop(svc: ChatService, turn: Turn) -> None:
-    if not svc.halt(turn.thread.id):
+    if not svc.halt(turn.thread.id) and not turn.thread.state.get("job"):  # else it finished just now, and says so
         svc.say(turn.thread.id, answer.NOTHING_RUNNING)
 
 
@@ -382,20 +404,22 @@ def _answer_ask(svc: ChatService, turn: Turn, ask: dict[str, Any]) -> None:
     except KeyError:
         first = turn.message
     i = turn.args.get("option")
+    if i is None and (yes := yes_no(turn.text)) is not None and len(turn.text.split()) <= 4:
+        i = next((k for k, o in enumerate(options) if o.get("yes") == yes), None)
     if isinstance(i, int) and i < len(options):
         chosen = options[i]
         redo = Route(chosen["intent"], "answer", True, dict(chosen.get("args") or {}))
         if redo.intent == "discard":
             svc.say(turn.thread.id, "Okay, I'll leave it.")
             return
-        svc.again(turn.thread.id, first, redo)
+        svc.again(first, redo, turn)
         return
     if yes_no(turn.text) is False:
         svc.say(turn.thread.id, "Okay, I'll leave it.")
         return
     # none of the choices: it says more about the same request
     base = options[0]["intent"] if options else "edit"
-    svc.again(turn.thread.id, first, Route(base, "answer", True), more=turn.text)
+    svc.again(first, Route(base, "answer", True), turn, more=turn.text)
 
 
 def _answer_offer(svc: ChatService, turn: Turn, listed: list[dict[str, Any]]) -> None:
@@ -409,7 +433,7 @@ def _answer_offer(svc: ChatService, turn: Turn, listed: list[dict[str, Any]]) ->
         return
     if not at or not listed:
         svc.ask(turn, "Which one?", [
-            {"label": f"{answer.clock(float(x['start']))}  {answer.shorten(str(x.get('label') or ''), 32)}".strip(),
+            {"label": answer.moment_label(x),
              "intent": "edit", "args": {"window": x}} for x in listed[:4]
         ])  # fmt: skip
         return
@@ -435,6 +459,9 @@ def do_pick_other(svc: ChatService, turn: Turn) -> None:
             turn.thread.id, "I didn't find another moment that fits. Tell me which part you want and I'll look for it."
         )
         return
+    if (w := when(turn.text, svc.now())) is not None and w.day is not None:  # "use 0:00 from Dec 26 instead"
+        that_day = f"{w.day:%b} {w.day.day}"
+        listed = [x for x in listed if x.get("day") == that_day] or listed
     t = moment(turn.text)
     chosen: dict[str, Any] | None = None
     if t is not None:
@@ -450,7 +477,7 @@ def do_pick_other(svc: ChatService, turn: Turn) -> None:
         chosen = listed[0]
     if chosen is None:
         svc.ask(turn, "Which moment?", [
-            {"label": f"{answer.clock(float(x['start']))}  {answer.shorten(str(x.get('label') or ''), 32)}".strip(),
+            {"label": answer.moment_label(x),
              "intent": "edit", "args": {"window": x}} for x in listed[:3]
         ])  # fmt: skip
         return

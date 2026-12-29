@@ -231,12 +231,24 @@ def unreadable(result: dict[str, Any]) -> list[str]:
 
 
 def other_moments(alts: Sequence[dict[str, Any]]) -> str:
-    """The moments it didn't use, offered in words."""
+    """The moments it didn't use, offered in words. `day` is set on one that's in another stream."""
     if not alts:
         return ""
+    at = [clock(float(a["start"])) + (f" in the {a['day']} stream" if a.get("day") else "") for a in alts]
     if len(alts) == 1:
-        return f"Not the right one? There's also one at {clock(float(alts[0]['start']))}."
-    return f"Not the right one? There are also moments at {join([clock(float(a['start'])) for a in alts])}."
+        return f"Not the right one? There's also one at {at[0]}."
+    return f"Not the right one? There are also moments at {join(at)}."
+
+
+def use_instead(alt: dict[str, Any]) -> str:
+    """The button for one of them. Its words are sent as a message, so they have to be enough to find it."""
+    return f"Use {clock(float(alt['start']))}{' from ' + alt['day'] if alt.get('day') else ''} instead"
+
+
+def moment_label(alt: dict[str, Any]) -> str:
+    """One of the choices of "Which moment?"."""
+    day = f"{alt['day']}, " if alt.get("day") else ""
+    return f"{day}{clock(float(alt['start']))}  {shorten(str(alt.get('label') or ''), 32)}".strip()
 
 
 def failed(error: str | None) -> str:

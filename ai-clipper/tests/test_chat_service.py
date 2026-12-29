@@ -326,6 +326,21 @@ def test_use_another_moment(chat: Chat) -> None:
     assert chat.jobs()[1].params["window"] == [2892.0, 2950.0]
 
 
+def test_another_moment_in_another_stream_says_which(chat: Chat) -> None:
+    here, there = chat.vod("2026-12-20 20-00-00.mp4"), chat.vod("2026-12-18 20-00-00.mp4")
+    alts = [{"start": 111.0, "end": 150.0, "footage": str(here)}, {"start": 113.0, "end": 160.0, "footage": str(there)}]
+    chat.result = lambda ctx: {**chat.finished(ctx), "alternatives": alts, "took_s": 213.0}
+    t = chat.send("make a short of my last 2 streams")
+    chat.work()
+    last = chat.parts(t)[-1]
+    assert last["text"] == "Not the right one? There are also moments at 1:51 and 1:53 in the Dec 18 stream."
+    assert last["suggest"] == ["Use 1:51 instead", "Use 1:53 from Dec 18 instead"]
+    assert chat.parts(t, "work")[0]["view"]["summary"] == "Edited in 4 min"  # not since it was asked for
+    chat.send(last["suggest"][1], t)
+    p = chat.jobs()[1].params
+    assert (p["window"], p["footage"]) == ([113.0, 160.0], [str(there)])
+
+
 def test_a_restart_mid_edit_picks_the_job_up(chat: Chat) -> None:
     chat.vod("a.mp4")
     t = chat.send(ASK)
@@ -352,6 +367,7 @@ def test_a_job_that_ended_while_nothing_listened_is_written_up_once(chat: Chat) 
 def test_a_message_the_restart_cut_off_gets_an_answer(chat: Chat) -> None:
     th = chat.svc.store.create_thread("x")
     chat.svc.store.add_message(th.id, "user", [{"type": "text", "text": "hello"}])
+    chat.boot()
     chat.svc.resume()
     assert chat.says(th.id) == ["I was restarted before I could answer that. Ask me again."]
 
@@ -414,3 +430,177 @@ def test_limits_and_private_text(chat: Chat, caplog: pytest.LogCaptureFixture) -
     with caplog.at_level("DEBUG"):
         chat.send("a short of my xylophone solo")
     assert "xylophone" not in " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
+
+
+# ------------------------------------------------------------------ races, and being stopped halfway
+
+
+def test_stop_in_one_chat_leaves_the_edit_another_chat_waits_for(chat: Chat) -> None:
+    chat.vod("a.mp4")
+    a, b = chat.send(ASK), chat.send(ASK)
+    assert len(chat.jobs()) == 1
+    assert chat.call("chat.stop", thread=a) == {"stopped": 1}
+    assert chat.call("chat.get", id=a)["working"] is False
+    chat.work()
+    assert not chat.parts(a, "result") and len(chat.parts(b, "result")) == 1
+
+
+def test_stop_leaves_a_job_that_was_started_from_jobs(chat: Chat) -> None:
+    chat.vod("a.mp4")
+    t = chat.send(ASK)
+    params = chat.jobs()[0].params
+    chat.call("chat.stop", thread=t)
+    theirs = chat.call("edit.start", **params)["id"]
+    chat.send(ASK, t)
+    chat.call("chat.stop", thread=t)
+    assert chat.engine.queue.get(theirs).state == "queued"
+
+
+def test_a_job_that_ends_before_its_message_exists_is_written_up(chat: Chat) -> None:
+    chat.vod("a.mp4")
+    real = chat.daemon.methods["edit.start"]
+
+    def fast(p: dict[str, Any]) -> Any:
+        job = real(p)
+        chat.work()  # done, and its event delivered, before the chat knows the job's id
+        return job
+
+    chat.daemon.methods["edit.start"] = fast
+    t = chat.send(ASK)
+    assert len(chat.parts(t, "result")) == 1 and chat.call("chat.get", id=t)["working"] is False
+
+
+def test_stop_after_the_edit_finished_still_shows_it(chat: Chat) -> None:
+    chat.vod("a.mp4")
+    t = chat.send(ASK)
+    chat.engine.worker(name="t").run_once()  # finished; its event is on the way
+    chat.send("stop", t)
+    chat.deliver()
+    assert len(chat.parts(t, "result")) == 1
+    assert "Nothing is running right now." not in chat.says(t)
+
+
+def test_a_correction_keeps_its_own_footage_and_what_is_waiting(chat: Chat) -> None:
+    a, b = chat.vod("2026-12-20 20-00-00.mp4"), chat.vod("2026-12-18 20-00-00.mp4")
+    t = chat.send(ASK, footage=[str(a)])
+    chat.send("also make a 30 second short of the raid", t, footage=[str(b)])
+    chat.send("no, the part where I beat the bot", t)
+    first, second = chat.jobs()
+    assert first.state == "cancelled" and second.params["footage"] == [str(a.resolve())]
+    assert second.params["guidance"] == "a short, 60 seconds, where i beat the bot, captions bigger"
+    chat.work()
+    assert [j.params["footage"] for j in chat.jobs()[1:]] == [[str(a.resolve())], [str(b.resolve())]]
+    assert len(chat.parts(t, "result")) == 2
+
+
+def test_a_video_added_to_the_answer_is_the_one_used(chat: Chat) -> None:
+    chat.vod("2026-12-18 20-00-00.mp4")
+    mine = chat.tmp / "mine.mp4"
+    mine.write_bytes(b"mine")
+    t = chat.send("a short of my best moment from last night")
+    chat.send("the raid", t, footage=[str(mine)])
+    assert chat.jobs()[0].params["footage"] == [str(mine.resolve())]
+
+
+@pytest.mark.parametrize(("reply", "jobs"), [("yes", 1), ("yes please", 1), ("no", 0)])
+def test_yes_and_no_answer_use_that(chat: Chat, reply: str, jobs: int) -> None:
+    chat.vod("2026-12-18 20-00-00.mp4")
+    t = chat.send("a short of my best moment from last night")
+    chat.send(reply, t)
+    assert len(chat.jobs()) == jobs
+    assert len(chat.parts(t)) == 2  # it didn't ask again
+
+
+class Killed(BaseException):
+    """The engine being force-quit: nothing in the service catches it."""
+
+
+@pytest.mark.parametrize("nth", range(1, 12))
+def test_being_killed_at_any_write_loses_and_repeats_nothing(
+    chat: Chat, monkeypatch: pytest.MonkeyPatch, nth: int
+) -> None:
+    """One edit ends while another waits, and the engine dies at the nth write to the chat's store."""
+    chat.vod("a.mp4")
+    t = chat.send(ASK)
+    chat.send("also make a short of the raid", t)
+    chat.engine.worker(name="t").run_once()
+    left = [nth]
+
+    def dying(real: Callable[..., Any]) -> Callable[..., Any]:
+        def write(*a: Any, **k: Any) -> Any:
+            left[0] -= 1
+            if left[0] == 0:
+                raise Killed
+            return real(*a, **k)
+
+        return write
+
+    for name in ("add_message", "update_part", "update_thread"):
+        monkeypatch.setattr(chat.svc.store, name, dying(getattr(chat.svc.store, name)))
+    try:
+        chat.deliver()
+    except Killed:
+        pass
+    chat.boot()
+    chat.svc.resume()
+    chat.work()
+    assert len(chat.parts(t, "result")) == 2 and len(chat.jobs()) == 2
+    assert chat.call("chat.get", id=t)["working"] is False
+
+
+def test_the_same_send_twice_is_one_message(chat: Chat) -> None:
+    chat.vod("a.mp4")
+    t = chat.send(ASK, key="k1")
+    assert chat.send(ASK, key="k1") == t
+    chat.boot()  # also when the connection was lost because the engine restarted
+    assert chat.send(ASK, key="k1") == t
+    assert len(chat.call("chat.list")["threads"]) == 1 and len(chat.parts(t, role="user")) == 1
+    assert chat.send(ASK, key="k2") != t
+
+
+def test_a_message_sent_while_starting_up_gets_one_answer(chat: Chat) -> None:
+    later: list[Callable[[], None]] = []
+    chat.svc._run = later.append  # pyright: ignore[reportPrivateUsage]
+    t = chat.send("what can you do?")
+    chat.svc.resume()
+    assert chat.says(t) == []
+    later.pop()()
+    assert len(chat.says(t)) == 1
+
+
+def test_nothing_else_running_does_not_say_waiting(chat: Chat) -> None:
+    chat.vod("a.mp4")
+    t = chat.send(ASK)
+    assert chat.parts(t, "work")[0]["view"]["steps"][0]["label"] == "Reading your last stream"
+    seen: list[str] = []
+
+    def busy(ctx: JobContext) -> dict[str, Any]:
+        u = chat.send("a short of the raid")
+        seen.append(chat.parts(u, "work")[0]["view"]["steps"][0]["label"])
+        return chat.finished(ctx)
+
+    chat.result = busy
+    chat.engine.worker(name="t").run_once()
+    assert seen == ["Waiting for another edit to finish"]
+
+
+def test_a_busy_chat_does_not_hold_up_the_engine(chat: Chat) -> None:
+    import threading
+
+    chat.vod("a.mp4")
+    t = chat.send(ASK)
+    chat.engine.worker(name="t").run_once()
+    runs: list[threading.Thread] = []
+
+    def in_thread(fn: Callable[[], None]) -> None:
+        runs.append(threading.Thread(target=fn))
+        runs[-1].start()
+
+    chat.svc._run = in_thread  # pyright: ignore[reportPrivateUsage]
+    with chat.svc._locks[t]:  # pyright: ignore[reportPrivateUsage]
+        for ev in chat.engine.queue.events(after=chat.seq):
+            chat.svc.hear(ev)  # returns although the chat is taken
+        assert not chat.parts(t, "result")
+    for r in runs:
+        r.join(5)
+    assert len(chat.parts(t, "result")) == 1
