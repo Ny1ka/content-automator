@@ -1,0 +1,274 @@
+- id: h-001
+  text: "the Kitchen style should stop cutting away to pictuers gifs and b roll altogether"
+  do: change
+  style: Kitchen
+  changes: ["no pictures"]
+- id: h-002
+  text: "what is Vertical short suposed to do to the edit"
+  do: describe
+  style: Vertical short
+- id: h-003
+  text: "two things for my defualt edits kill the zooms and turn the background music down a notch"
+  do: change
+  style: usual
+  changes: ["no zooms", "quieter music"]
+- id: h-004
+  text: "Funny short needs a better title can you call it Bits in a Hurry"
+  do: rename
+  style: Funny short
+  name: "Bits in a Hurry"
+- id: h-005
+  text: "the captinos in Ranked recap belong near the bottom and i want them all lowercase going forward"
+  do: change
+  style: Ranked recap
+  changes: ["lower captions", "lowercase captions"]
+- id: h-006
+  text: "when i start a fresh edit i want it to start without a style picked"
+  do: usual
+  style: none
+- id: h-007
+  text: "you know that jumpy feeling the zooms in my usual style have can you make them glide from here on"
+  do: change
+  style: usual
+  changes: ["smooth zooms"]
+- id: h-008
+  text: "tryna remember what my editing stlyes are can you pull up the whole list"
+  do: list
+- id: h-009
+  text: "can the camera punch in more often on evry edit"
+  do: change
+  style: usual
+  changes: ["more zooms"]
+- id: h-010
+  text: "done with Kitchen for good delte that style please"
+  do: delete
+  style: Kitchen
+- id: h-011
+  text: "on Funny short the captions should be yellow and those little sound effects need to sit way lower in the mix"
+  do: change
+  style: Funny short
+  changes: ["yellow captions", "quieter sounds"]
+- id: h-012
+  text: "could you duplciate Long-form so i have a spare to mess with"
+  do: copy
+  style: Long-form
+- id: h-013
+  text: "i talk fast enough already let the silences hang a bit longer in all my edits"
+  do: change
+  style: usual
+  changes: ["longer pauses"]
+- id: h-014
+  text: "i moved to square uploads so pick Square short automatically whenever i start a new edit"
+  do: usual
+  style: Square short
+- id: h-015
+  text: "Kitchen looks kinda washed out as a style can we make the colros more saturated"
+  do: change
+  style: Kitchen
+  changes: ["more color"]
+- id: h-016
+  text: "there goes my ranked era take Ranked recap out of my saved styles"
+  do: delete
+  style: Ranked recap
+- id: h-017
+  text: "the zooms on my usual style get way too closse to my face dial back how far they go"
+  do: change
+  style: usual
+  changes: ["less zoom"]
+- id: h-018
+  text: "new season is here i want each new project to come up with Ranked recap already selected"
+  do: usual
+  style: Ranked recap
+- id: h-019
+  text: "Funny short could use a lot more meme cutaways baked into the style"
+  do: change
+  style: Funny short
+  changes: ["more pictures"]
+- id: h-020
+  text: "make white subtitles a standard part of Kitchen please its missing captions right now"
+  do: change
+  style: Kitchen
+  changes: ["add captions", "white captions"]
+- id: h-021
+  text: "the new name for Kitchen is late night snacks"
+  do: rename
+  style: Kitchen
+  name: "late night snacks"
+- id: h-022
+  text: "all future vids can the sound effcts come in louder i can barely hear the hits"
+  do: change
+  style: usual
+  changes: ["louder sounds"]
+- id: h-023
+  text: "remind me how Funny short cuts stuff together"
+  do: describe
+  style: Funny short
+- id: h-024
+  text: "the camera moves in Ranked recap should snap into their zooms real quick as part of the style"
+  do: change
+  style: Ranked recap
+  changes: ["snappy zooms"]
+- id: h-025
+  text: "default subtitle look for me should be smaler letters in green"
+  do: change
+  style: usual
+  changes: ["smaller captions", "green captions"]
+- id: h-026
+  text: "whenever i leave the style choice blank use Vertical short"
+  do: usual
+  style: Vertical short
+- id: h-027
+  text: "my usual style is doing a punch in every other second can we space those out more"
+  do: change
+  style: usual
+  changes: ["fewer zooms"]
+- id: h-028
+  text: "give me a second Kitchen style with the same settings so i can experiment on the copy"
+  do: copy
+  style: Kitchen
+- id: h-029
+  text: "the bacground music keeps getting in the way of my mic on Kitchen so can you save that style with music off"
+  do: change
+  style: Kitchen
+  changes: ["no music"]
+- id: h-030
+  text: "my webcam sits near the bottom so by default can the caption line go up a bit"
+  do: change
+  style: usual
+  changes: ["higher captions"]
+- id: h-031
+  text: "show me every entry in the style picker"
+  do: list
+- id: h-032
+  text: "Ranked recap needs sound effects built in like little hits on the score changes"
+  do: change
+  style: Ranked recap
+  changes: ["add sounds"]
+- id: h-033
+  text: "pls renmae my Ranked recap preset to End of Queue"
+  do: rename
+  style: Ranked recap
+  name: "End of Queue"
+- id: h-034
+  text: "from here on pull the saturation down a touch on everything i upload"
+  do: change
+  style: usual
+  changes: ["less color"]
+- id: h-035
+  text: "i want Funny short to start doing punch in zooms as a regular part of the style"
+  do: change
+  style: Funny short
+  changes: ["add zooms"]
+- id: h-036
+  text: "set it up so my usual style comes out without any subtitles"
+  do: change
+  style: usual
+  changes: ["no captions"]
+- id: h-037
+  text: "im basically a cooking channel now just start every new edit in Kitchen"
+  do: usual
+  style: Kitchen
+- id: h-038
+  text: "for the Ranked recap style think bigger red captions and write them in all caps"
+  do: change
+  style: Ranked recap
+  changes: ["bigger captions", "red captions", "uppercase captions"]
+- id: h-039
+  text: "Ranked recap is collecting dust go ahead and wipe that preset from my library"
+  do: delete
+  style: Ranked recap
+- id: h-040
+  text: "way too much dead air between sentences on my normal style tighten up those puases"
+  do: change
+  style: usual
+  changes: ["shorter pauses"]
+- id: h-041
+  text: "with Funny short a meme here and there is plenty can that style use fewer cutaway images"
+  do: change
+  style: Funny short
+  changes: ["fewer pictures"]
+- id: h-042
+  text: "walk me through what an edit in Long-form usually looks like"
+  do: describe
+  style: Long-form
+- id: h-043
+  text: "raise the music volum in the Kitchen style its basically inaudible under my talking"
+  do: change
+  style: Kitchen
+  changes: ["louder music"]
+- id: h-044
+  text: "i keep having to pick Ranked recap when i reopen the app remember it as my default"
+  do: usual
+  style: Ranked recap
+- id: h-045
+  text: "going forward can Ranked recap skip the sound effects entirely"
+  do: change
+  style: Ranked recap
+  changes: ["no sounds"]
+- id: h-046
+  text: "Kitchen is listed under an old name in my presets it should be Wok Cam now"
+  do: rename
+  style: Kitchen
+  name: "Wok Cam"
+- id: h-047
+  text: "i retired the cooking stream can you permantly remove Kitchen from my style library"
+  do: delete
+  style: Kitchen
+- id: h-048
+  text: "can we start using reaction gifs as part of my usual edit style"
+  do: change
+  style: usual
+  changes: ["add pictures"]
+- id: h-049
+  text: "make another preset with the exact same settings as Square short"
+  do: copy
+  style: Square short
+- id: h-050
+  text: "if Kitchen zooms on the food i want it to get closer than it does now save that behavior"
+  do: change
+  style: Kitchen
+  changes: ["more zoom"]
+- id: h-051
+  text: "ive moved to longer uploads so Long-form should be the style the app starts me with from now on"
+  do: usual
+  style: Long-form
+- id: h-052
+  text: "my default edits feel empty between lines can you have them include background msuic"
+  do: change
+  style: usual
+  changes: ["add music"]
+- id: h-053
+  text: "what presets can i pick from for edits rn"
+  do: list
+- id: h-054
+  text: "what kind of editing does Ranked recap use"
+  do: describe
+  style: Ranked recap
+- id: h-055
+  text: "from now on i want Ranked recap to punch in more frequently and keep those punch ins smooth"
+  do: change
+  style: Ranked recap
+  changes: ["more zooms", "smooth zooms"]
+- id: h-056
+  text: "please take Funny short out of my style library permanently"
+  do: delete
+  style: Funny short
+- id: h-057
+  text: "for Funny short put the whte subtitles higher up going forward"
+  do: change
+  style: Funny short
+  changes: ["white captions", "higher captions"]
+- id: h-058
+  text: "leave the style slot empty by default for my next edits"
+  do: usual
+  style: none
+- id: h-059
+  text: "Ranked recap still has the old title put queue diary on it instead"
+  do: rename
+  style: Ranked recap
+  name: "queue diary"
+- id: h-060
+  text: "can we lose the zooms and make the color way less intense as my defalt look"
+  do: change
+  style: usual
+  changes: ["no zooms", "less color"]

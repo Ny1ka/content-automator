@@ -37,6 +37,17 @@ def norm(text: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
+def one_slip(a: str, b: str) -> bool:
+    """One letter missing, extra or wrong, or two swapped."""
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        d = [i for i in range(len(a)) if a[i] != b[i]]
+        return len(d) == 1 or (len(d) == 2 and d[1] == d[0] + 1 and a[d[0]] == b[d[1]] and a[d[1]] == b[d[0]])
+    s, long = sorted((a, b), key=len)
+    return any(long[:i] + long[i + 1 :] == s for i in range(len(long)))
+
+
 def number(word: str) -> int:
     if m := re.fullmatch(r"(twenty|thirty|forty|fifty)[- ](\w+)", word):
         return _UNITS[m.group(1)] + _UNITS[m.group(2)]

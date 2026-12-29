@@ -5,17 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from . import changes, clips, edits, opening, stream
+from . import changes, clips, edits, opening, stream, styles
 from .store import Message, Thread
 
 if TYPE_CHECKING:
-    from .service import ChatService, Closer, Ender, Handler, Turn
+    from .service import ChatService, Closer, Ender, Handler
 
 Action = Callable[["ChatService", Thread, Message, dict[str, Any]], None]
-
-
-def not_yet(svc: ChatService, turn: Turn) -> None:
-    svc.say(turn.thread.id, "I can't do that from the chat yet. It still works in Settings, under Everything else.")
 
 
 HANDLERS: dict[str, Handler] = {
@@ -37,13 +33,14 @@ HANDLERS: dict[str, Handler] = {
     "clips": clips.do_clips,
     "build": clips.do_build,
     "ask_stream": stream.do_ask_stream,
-    "style": not_yet,
+    "style": styles.do_style,
 }
 ENDERS: dict[str, Ender] = {
     "edit": edits.end_edit,
     "index": edits.end_index,
     "chat.clips": clips.end_clips,
     "polish.apply": changes.end_change,
+    "learn": styles.end_learn,
     "edit.resolve": opening.end_resolve,
     "edit.render": opening.end_render,
     "export.timeline": opening.end_export,
@@ -55,6 +52,8 @@ ACTIONS: dict[str, Action] = {
     "build": clips.build_picked,
     "more": clips.more,
     "rename_style": edits.rename_style,
+    "undo_style": styles.undo_style,
+    "usual_style": styles.usual_button,
     "apply": changes.apply_plan,
     "discard": changes.discard_plan,
     "undo": changes.undo_plan,

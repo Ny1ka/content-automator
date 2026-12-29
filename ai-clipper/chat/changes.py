@@ -21,6 +21,7 @@ from .refer import NUM, norm, number
 from .route import Route
 from .split import Ask, own_words, past_end, split
 from .store import Message, Part, Thread
+from .styles import suggest
 
 if TYPE_CHECKING:
     from .service import ChatService, Turn
@@ -348,6 +349,9 @@ def filled(fill: dict[str, Any], text: str) -> dict[str, Any]:
     """The asks with the open question's answer in it."""
     asks: list[AskJson] = []
     for a in fill["asks"]:
+        if a.get("slot"):
+            asks.append({**a, "text": f"fill this slot with {text}", "said": text, "slot": None})
+            continue
         blanks: dict[str, str] = a.get("answers") or {}
         asks.append({**a, "answers": {k: v or text for k, v in blanks.items()}} if blanks else a)
     return {"asks": asks, "on": fill["on"]}
@@ -495,6 +499,7 @@ def end_change(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[st
         pass
     svc.say(t.id, answer.changed(result, ops), {"type": "result", **cur})
     _redraw_edits(svc, t.id)
+    suggest(svc, svc.store.thread(t.id), cur)
 
 
 def over_change(svc: ChatService, t: Thread, part: Part) -> None:

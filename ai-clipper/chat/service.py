@@ -225,6 +225,8 @@ class ChatService:
                     "chat message",
                     extra={"intent": turn.route.intent, "source": turn.route.source, "sure": turn.route.sure},
                 )
+                if turn.route.intent != "answer" and _aside(turn.thread):
+                    turn = replace(turn, thread=self.state(thread_id, ask=None))
                 if not turn.route.sure:
                     self._ask_which(turn)
                 else:
@@ -283,6 +285,7 @@ class ChatService:
 
     def context(self, t: Thread, turn: Turn | None = None) -> Context:
         from .changes import busy, open_plan
+        from .styles import last_change
 
         s = t.state
         ask: dict[str, Any] = s.get("ask") or {}
@@ -299,6 +302,9 @@ class ChatService:
             made=len(s.get("made") or []),
             listed=len(listed),
             options=[str(o["label"]) for o in options],
+            aside=_aside(t),
+            styles=[(str(r["slug"]), str(r["name"])) for r in self.call("presets.list", {})["presets"]],
+            style_changed=last_change(self, t) is not None,
             offered=bool(s.get("offered")),
             working=bool(s.get("job") or s.get("waiting")),
             changing=busy(self, t),
@@ -330,6 +336,15 @@ class ChatService:
         waiting = {"message": turn.message.id, "options": list(options), **({"fill": fill} if fill else {})}
         self.state(turn.thread.id, ask=waiting, offered=False)
         self.say(turn.thread.id, question, **({"options": [str(o["label"]) for o in options]} if options else {}))
+
+    def offer(
+        self, thread_id: str, question: str, options: Sequence[dict[str, Any]], *, fill: dict[str, Any] | None = None
+    ) -> None:
+        """A question nobody has to answer, like `ask`. It's forgotten as soon as they talk about something else."""
+        last = next(m for m in reversed(self.store.messages(thread_id)) if m.role == "user")
+        waiting = {"message": last.id, "options": list(options), "aside": True, **({"fill": fill} if fill else {})}
+        self.state(thread_id, ask=waiting)
+        self.say(thread_id, question, **({"options": [str(o["label"]) for o in options]} if options else {}))
 
     def state(self, thread_id: str, *, touch: bool = True, **changes: Any) -> Thread:
         t = self.store.thread(thread_id)
@@ -701,6 +716,11 @@ class ChatService:
 
 
 _KINDS = {"edit.start": "edit", "index.submit": "index", "clips.find": "chat.clips", "presets.learn": "learn"}
+
+
+def _aside(t: Thread) -> bool:
+    ask: dict[str, Any] = t.state.get("ask") or {}
+    return bool(ask.get("aside"))
 
 
 def _kind(method: str) -> str:

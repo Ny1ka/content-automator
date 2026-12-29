@@ -374,6 +374,19 @@ def end_edit(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str,
                      "actions": [{"id": "rename_style", "label": "Rename", "args": {"slug": result["style"],
                                   "name": result["style_name"]}}]})  # fmt: skip
     svc.say(t.id, answer.done(result), *parts, *tail)
+    if current and len(parts) == 1:
+        made: list[dict[str, Any]] = result["deliverables"]
+        ask_slot(svc, t, current, list(made[0].get("slots") or []))
+
+
+def ask_slot(svc: ChatService, t: Thread, cur: dict[str, Any], slots: list[dict[str, Any]]) -> None:
+    """A place where a picture was needed and none was good enough: their next words say what goes there."""
+    if not slots:
+        return
+    at = float(slots[0]["start_s"])
+    ask = {"text": "fill this slot", "said": "", "in_s": at, "out_s": at + 0.5, "spoken": "point", "slot": True}
+    where = {k: cur[k] for k in ("job", "deliverable", "version")}
+    svc.offer(t.id, answer.slots_left(slots), [], fill={"intent": "change", "asks": [ask], "on": where})
 
 
 # ------------------------------------------------------------------ only reading
@@ -474,6 +487,10 @@ def _answer_ask(svc: ChatService, turn: Turn, ask: dict[str, Any]) -> None:
     if fill := ask.get("fill"):
         from .changes import filled
 
+        if fill.get("key"):  # one missing word, like a style's new name
+            args = {**fill["args"], fill["key"]: turn.text}
+            svc.again(first, Route(fill["intent"], "answer", True, args), turn)
+            return
         svc.again(first, Route(fill["intent"], "answer", True, filled(fill, turn.text)), turn)
         return
     # none of the choices: it says more about the same request
@@ -571,8 +588,9 @@ def rename_style(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) 
     except (ValueError, KeyError) as err:
         svc.say(t.id, answer.not_renamed(str(err)))
         return
-    actions = [{**button, "args": {**button["args"], "name": name}}]
-    svc.store.update_part(m.id, i, text=answer.saved_style(name), actions=actions)
+    actions = [{**button, "args": {**button["args"], "name": name}}, *m.parts[i]["actions"][1:]]
+    text = str(m.parts[i]["text"]).replace(str(button["args"]["name"]), name)
+    svc.store.update_part(m.id, i, text=text, actions=actions)
     svc.redraw(m.id)
 
 

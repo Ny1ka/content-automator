@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any, Literal, get_args
 
-from .refer import ONE_OF, match_option, moment, norm, one_of, picks, yes_no
+from .refer import ONE_OF, match_option, moment, norm, one_of, one_slip, picks, yes_no
 from .wording import named
 
 Intent = Literal[
@@ -41,6 +41,9 @@ class Context:
     made: int = 0  # videos that were made together, when there are several
     listed: int = 0  # moments in the last answer, in order
     options: Sequence[str] = ()  # the editor just asked, and these were the choices
+    aside: bool = False  # nobody has to answer what it asked: other requests go first
+    styles: Sequence[tuple[str, str]] = ()  # (slug, name) of the saved styles
+    style_changed: bool = False  # the last thing the editor said was that a style is different now
     offered: bool = False  # the last answer ended with an offer ("Want a short of one of them?")
     working: bool = False
     changing: bool = False  # what's being made is a change to the open edit
@@ -85,18 +88,7 @@ def _fix(word: str) -> str:
     """One slip in the words this app turns on: "captons", "cancle". Short and real words are left alone."""
     if len(word) < 5 or word in _WORDS or _plural(word) in _WORDS or word in _REAL:
         return word
-    return next((w for w in _WORDS if w[0] == word[0] and _one_slip(word, w)), word)
-
-
-def _one_slip(a: str, b: str) -> bool:
-    """One letter missing, extra or wrong, or two swapped."""
-    if abs(len(a) - len(b)) > 1:
-        return False
-    if len(a) == len(b):
-        d = [i for i in range(len(a)) if a[i] != b[i]]
-        return len(d) == 1 or (len(d) == 2 and d[1] == d[0] + 1 and a[d[0]] == b[d[1]] and a[d[1]] == b[d[0]])
-    s, long = sorted((a, b), key=len)
-    return any(long[:i] + long[i + 1 :] == s for i in range(len(long)))
+    return next((w for w in _WORDS if w[0] == word[0] and one_slip(word, w)), word)
 
 
 def _plural(w: str) -> str:
@@ -360,6 +352,12 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
     makes_new = wants_new(t)
 
     # 1. answering what the editor just asked
+    if ctx.style_changed and n_words <= 8 and _UNDO.search(t) and not re.search(r"\b(?:edit|version|v\d)\b", t):
+        return Route("style", args={"undo": True})
+    if ctx.aside:
+        if (r := _aside(t, ctx, n_words, question)) is not None:
+            return r
+        ctx = replace(ctx, options=(), fill_open=False)
     if ctx.options:
         if (i := match_option(t, ctx.options)) is not None and n_words <= 12:
             return Route("answer", "answer", args={"option": i})
@@ -380,6 +378,8 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
         return Route("answer", "answer", args={"option": None})
     if ctx.working and (r := _while_working(t, ctx)) is not None:
         return r
+    if _about_styles(t, ctx):
+        return Route("style", args={"learn": False})
     if ctx.edit_open and not ctx.has_range and not (ctx.plan_open and _APPLY_IT.search(t)) and _says_a_change(t):
         return Route("change", args={"replan": True} if ctx.plan_open else {})
     if ctx.plan_open and (r := _on_plan(t)) is not None:
@@ -522,6 +522,44 @@ def _on_plan(t: str) -> Route | None:
     if (yes or _APPLY.search(t)) and not asks(t) and not _NEW_THING.search(t):
         return Route("apply", "answer")
     return None
+
+
+def _aside(t: str, ctx: Context, n_words: int, question: bool) -> Route | None:
+    """An answer to something nobody has to answer. Anything that reads as a request of its own isn't one."""
+    if ctx.options:
+        if (i := match_option(t, ctx.options)) is not None and n_words <= 6 and not looks_like_change(t):
+            return Route("answer", "answer", args={"option": i})
+        return None
+    if question or n_words > 10 or _STOP.search(t) or _HELP.search(t) or _UNDO.search(t) or _OPEN.search(t):
+        return None
+    if re.match(
+        rf"(?:make|remove|delete|cut|move|turn|trim|find|when|what|where|why|how|{_MAKE})\b", t
+    ) or _LASTING.search(t):
+        return None
+    if _LOOK.search(re.sub(r"\b(?:memes?|images?|pictures?|photos?|gifs?|stickers?|inserts?|overlays?)\b", "", t)):
+        return None  # "bigger captions" isn't a picture of something
+    return Route("answer", "answer", args={"option": None})
+
+
+def _about_styles(t: str, ctx: Context) -> bool:
+    """A style as a whole ("delete kitchen", "what styles do I have"), or a lasting change to what's in one."""
+    from .style_words import manages, read_changes, style_in
+
+    if ctx.refs_added or ctx.footage_added or ctx.has_range or wants_new(t) and not _LASTING.search(t):
+        return False
+    if ctx.edit_open and asks(t) and re.search(r"\b(?:this|it|you use|did you)\b", t) and not _USUAL.search(t):
+        return False  # "which style is this?" is about the edit
+    if manages(t, ctx.styles) is not None:
+        return True
+    named = style_in(t, ctx.styles)[0] is not None and re.search(r"\b(?:style|preset|look)\b", t)
+    lasts = _LASTING.search(t) or _USUAL.search(t)
+    return bool((named or lasts) and not says_a_time(t) and read_changes(t)[0])
+
+
+def says_a_time(t: str) -> bool:
+    from .split import says_when
+
+    return says_when(t, _LONGEST_EDIT_S)
 
 
 def _style(t: str, ctx: Context, question: bool) -> Route | None:

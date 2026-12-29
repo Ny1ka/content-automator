@@ -749,3 +749,186 @@ def about_edit(t: str, view: dict[str, Any], more: dict[str, Any], asked: str) -
     if where and _ASKS_PART.search(t):
         return where
     return " ".join(x for x in (f"{length[:-6]} long and {shape(view['width'], view['height'])}.", where, style) if x)
+
+
+# ------------------------------------------------------------------ styles
+
+WHICH_VIDEOS = "Add a video or two whose style you like, or paste a link, and I'll learn from them."
+WONT_ASK_AGAIN = "Okay, I'll leave it and won't ask about that again."
+STYLE_GONE = "That style isn't there any more."
+STYLE_MOVED_ON = "That's been changed again since, so I left it as it is."
+PUT_BACK = "Okay, it's back to how it was."
+NOTHING_TO_UNDO = "There's nothing to undo right now."
+NO_USUAL = "You don't have a usual style. Say which one you mean, or ask which styles you have."
+
+_MAKES = {"9:16": "vertical shorts", "1:1": "square shorts", "16:9": "long-form videos", "4:5": "tall videos"}
+_INCLUDES = {
+    "captions": "captions", "zooms": "zooms", "sounds": "sound effects", "pictures": "pictures", "music": "music",
+}  # fmt: skip
+
+
+def before_learning(n: int, into: str | None) -> str:
+    what = those_videos(n)
+    return f"I'll learn from {what} for your {into} style." if into else f"I'll learn the style of {what} and save it."
+
+
+def learned_style(name: str, style: dict[str, Any], *, new: bool) -> str:
+    first = saved_style(name) if new else f"{name} is up to date."
+    return f"{first} It makes {style_has(style)}."
+
+
+def not_measured(n: int) -> str:
+    return "I couldn't use one of the videos." if n == 1 else f"I couldn't use {count(n)} of the videos."
+
+
+def style_has(style: dict[str, Any]) -> str:
+    """ "vertical shorts with yellow captions in capitals, smooth zooms and music, and no pictures"."""
+    from polish.grammar import COLORS
+
+    def part(name: str) -> dict[str, Any]:
+        return style.get(name) or {}
+
+    caps, zoom = part("captions"), part("zoom")
+    has: list[str] = []
+    no: list[str] = []
+    if caps.get("enabled", True):
+        color = next((c for c, h in COLORS.items() if h == str(caps.get("fill", "#FFFFFF")).upper()), "")
+        has.append(f"{color} captions".strip() + (" in capitals" if caps.get("uppercase", True) else ""))
+    else:
+        no.append("captions")
+    if zoom.get("enabled", True):
+        often = float(zoom.get("max_per_min", 6.0))
+        rate = f"up to {count(round(often))} a minute" if often >= 2 else "now and then"  # noqa: PLR2004
+        has.append(f"{'snappy' if zoom.get('style') == 'punch' else 'smooth'} zooms, {rate}")
+    else:
+        no.append("zooms")
+    for name, words, on in (("sfx", "sound effects", True), ("inserts", "pictures", False), ("music", "music", False)):
+        (has if part(name).get("enabled", on) else no).append(words)
+    makes_ = _MAKES.get(str(part("format").get("aspect")), "videos")
+    ends = f", and no {join(no, 'or')}" if no else ""
+    return f"{makes_} with {join(has)}{ends}" if has else f"{makes_} with no {join(no, 'or')}"
+
+
+def style_is(name: str, style: dict[str, Any], *, refs: int, builtin: bool, usual: bool) -> str:
+    out = f"{name} makes {style_has(style)}."
+    if builtin:
+        out += " It's built in."
+    elif refs:
+        out += f" It was learned from {count(refs)} {'video' if refs == 1 else 'videos'}."
+    return f"{out} It's your usual style." if usual else out
+
+
+def styles_are(mine: Sequence[str], builtin: Sequence[str], usual: str | None) -> str:
+    named = [f"{n} (your usual one)" if n == usual else n for n in mine]
+    first = f"You have {count(len(mine))} of your own: {join(named)}. " if mine else "You haven't saved a style yet. "
+    if usual in builtin:
+        rest = f"{join(builtin)} are built in, and {usual} is your usual one."
+    else:
+        rest = f"{join(builtin)} are built in."
+    return first + rest + ("" if usual else " None of them is your usual one.")
+
+
+def style_changed(name: str, said: str, *, usual: bool) -> str:
+    return f"{name} has {said} now." + (" That's your usual style, so new edits get it." if usual else "")
+
+
+def own_copy(name: str, said: str, of: str | None, aspect: str, *, usual: bool) -> str:
+    if of is None:
+        return (f"I saved a style for that, called {name}, with {said}. "
+                f"It makes {_MAKES.get(aspect, 'videos')}, and it's your usual style now.")  # fmt: skip
+    ends = " It's your usual style now." if usual else ""
+    return f"{of} is built in, so I made your own copy, called {name}, with {said}.{ends}"
+
+
+def style_already(name: str, has: Sequence[str], unread: Sequence[str]) -> str:
+    first = f"{name} already has {join(has)}, or can't go further." if has else ""
+    return f"{first} {style_leftovers([], unread)}".strip()
+
+
+def style_leftovers(already: Sequence[str], unread: Sequence[str]) -> str:
+    out: list[str] = []
+    if already:
+        out.append(f"It already had {join(already)}.")
+    if unread:
+        out.append(f"I didn't get {quoted(unread)}.")
+    return " ".join(out)
+
+
+def didnt_get_style_change(unread: Sequence[str]) -> str:
+    got = f"I didn't get {quoted(unread)}. " if unread else "I'm not sure what to change in it. "
+    return got + "In a style I can change captions, zooms, sound effects, pictures, music, pauses and color."
+
+
+def edits_include(now: dict[str, str]) -> str:
+    on = [_INCLUDES[k] for k, v in now.items() if v == "on"]
+    off = [_INCLUDES[k] for k, v in now.items() if v == "off"]
+    has = f"have {join(on)}" if on else ""
+    lacks = f"won't have {join(off, 'or')} unless you ask for them" if off else ""
+    if has and lacks:
+        return f"New edits will {has}, and {lacks}."
+    return f"New edits will {has}." if has else f"New edits {lacks}."
+
+
+def include_already(now: dict[str, str]) -> str:
+    return "They already do." if set(now.values()) == {"on"} else "That's how it already is for new edits."
+
+
+def copy_removed(name: str) -> str:
+    return f"Okay, {name} is gone and everything is back to how it was."
+
+
+def usual_now(name: str | None) -> str:
+    return f"{name} is your usual style now." if name else "Okay, new edits won't use a style unless you ask for one."
+
+
+def usual_again(name: str | None) -> str:
+    return f"{name} is your usual style again." if name else "Okay, you have no usual style again."
+
+
+def usual_already(name: str | None) -> str:
+    return f"{name} is already your usual style." if name else "You don't have a usual style, so that's how it is now."
+
+
+def built_in(name: str, what: str) -> str:
+    return f"{name} is built in, so it can't be {what}. Say “copy {name}” to make one of your own from it."
+
+
+def delete_style(name: str) -> str:
+    return f"Delete {name}? Edits you've already made with it stay as they are."
+
+
+def style_deleted(name: str, *, usual: bool) -> str:
+    return f"I deleted {name}." + (" It was your usual style, so new edits won't use one." if usual else "")
+
+
+def made_often(which: str) -> tuple[str, str]:
+    """(what they did again and again, what the style would have) for a suggestion's id."""
+    from polish.grammar import COLORS
+
+    if which.startswith("captions.fill."):
+        name = next((c for c, h in COLORS.items() if h == which.rpartition(".")[2].upper()), None)
+        return (f"made captions {name}", f"{name} captions") if name else ("changed the caption color", "that color")
+    return {
+        "zoom.down": ("made zooms smaller", "gentler zooms"),
+        "zoom.up": ("made zooms stronger", "zooms that go in closer"),
+        "captions.bigger": ("made captions bigger", "bigger captions"),
+        "captions.smaller": ("made captions smaller", "smaller captions"),
+        "music.down": ("turned the music down", "quieter music"),
+    }.get(which, ("made the same change", "that change"))
+
+
+def offer_style(did: str, times: int, name: str | None) -> str:
+    return f"You've {did} {count(times)} times. Want that " + (f"in {name}?" if name else "every time?")
+
+
+# ------------------------------------------------------------------ places left empty
+
+
+def slots_left(slots: Sequence[dict[str, Any]]) -> str:
+    """ "I left one spot empty at 0:34. What should go there?" """
+    at = clock(float(slots[0]["start_s"]))
+    about = str(slots[0].get("query") or "").strip()
+    hint = f" I looked for {shorten(about, 40)} and found nothing good." if about else ""
+    if len(slots) == 1:
+        return f"I left one spot empty at {at}.{hint} What should go there?"
+    return f"I left {count(len(slots))} spots empty. The first is at {at}.{hint} What should go there?"

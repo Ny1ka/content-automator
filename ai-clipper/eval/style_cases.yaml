@@ -1,0 +1,274 @@
+- id: s-001
+  text: "bump up the captin size on my usual style"
+  do: change
+  style: usual
+  changes: ["bigger captions"]
+- id: s-002
+  text: "save red captions and zero sound effects on Kitchen"
+  do: change
+  style: Kitchen
+  changes: ["red captions", "no sounds"]
+- id: s-003
+  text: "add zoms to Ranked recap and have them go in real close"
+  do: change
+  style: Ranked recap
+  changes: ["add zooms", "more zoom"]
+- id: s-004
+  text: "fewer meme inserts and louder sfx by deafult pls"
+  do: change
+  style: usual
+  changes: ["fewer pictures", "louder sounds"]
+- id: s-005
+  text: "make Funny short use smaller captions going forward"
+  do: change
+  style: Funny short
+  changes: ["smaller captions"]
+- id: s-006
+  text: "always do captions in white and lowecase and move em up a bit since my chat overlay lives right under where the text normally goes"
+  do: change
+  style: usual
+  changes: ["white captions", "lowercase captions", "higher captions"]
+- id: s-007
+  text: "shoorter pauses between lines in the Kitchen preset"
+  do: change
+  style: Kitchen
+  changes: ["shorter pauses"]
+- id: s-008
+  text: "set Ranked recap to never insert images or gifs or b roll"
+  do: change
+  style: Ranked recap
+  changes: ["no pictures"]
+- id: s-009
+  text: "alwys leave the music off"
+  do: change
+  style: usual
+  changes: ["no music"]
+- id: s-010
+  text: "captions a lil further down the screen by default"
+  do: change
+  style: usual
+  changes: ["lower captions"]
+- id: s-011
+  text: "save longer pauses and a less saturated look for Funny short"
+  do: change
+  style: Funny short
+  changes: ["longer pauses", "less color"]
+- id: s-012
+  text: "on my usual style make each zoom come in clsoer"
+  do: change
+  style: usual
+  changes: ["more zoom"]
+- id: s-013
+  text: "zoom in more oftne in future Kitchen edits"
+  do: change
+  style: Kitchen
+  changes: ["more zooms"]
+- id: s-014
+  text: "update Ranked recap so the zoom ins happen less often"
+  do: change
+  style: Ranked recap
+  changes: ["fewer zooms"]
+- id: s-015
+  text: "start putting memes in every video going forward and turn down the sound effects while youre at it"
+  do: change
+  style: usual
+  changes: ["add pictures", "quieter sounds"]
+- id: s-016
+  text: "turn on sound efects in the Funny short preset"
+  do: change
+  style: Funny short
+  changes: ["add sounds"]
+- id: s-017
+  text: "enable captions in my usual style and put them in all caps"
+  do: change
+  style: usual
+  changes: ["add captions", "uppercase captions"]
+- id: s-018
+  text: "ease up on how close the zoons get in the Kitchen preset please"
+  do: change
+  style: Kitchen
+  changes: ["less zoom"]
+- id: s-019
+  text: "drop the music level on Ranked recap as a saved setting"
+  do: change
+  style: Ranked recap
+  changes: ["quieter music"]
+- id: s-020
+  text: "make the zooms hit quicker and snappier on every video from now on"
+  do: change
+  style: usual
+  changes: ["snappy zooms"]
+- id: s-021
+  text: "kill all zoom ins on the Funny short preset"
+  do: change
+  style: Funny short
+  changes: ["no zooms"]
+- id: s-022
+  text: "more color saturaton by default plz"
+  do: change
+  style: usual
+  changes: ["more color"]
+- id: s-023
+  text: "green captions on Kitchen from now on"
+  do: change
+  style: Kitchen
+  changes: ["green captions"]
+- id: s-024
+  text: "bump the background track volume for the Ranked recap style"
+  do: change
+  style: Ranked recap
+  changes: ["louder music"]
+- id: s-025
+  text: "my usual style needs more pixtures popping up like more memes sprinkled in"
+  do: change
+  style: usual
+  changes: ["more pictures"]
+- id: s-026
+  text: "on Funny short can you save the captions in yellow and a bit lower on screen"
+  do: change
+  style: Funny short
+  changes: ["yellow captions", "lower captions"]
+- id: s-027
+  text: "from now on drop the sound effects and add background music to every edit"
+  do: change
+  style: usual
+  changes: ["no sounds", "add music"]
+- id: s-028
+  text: "update Kitchen with smoth zooms and turn captions off in that preset too"
+  do: change
+  style: Kitchen
+  changes: ["smooth zooms", "no captions"]
+- id: s-029
+  text: "can Ranked recap use fewer image inserts and smaller subtitles as part of the preset"
+  do: change
+  style: Ranked recap
+  changes: ["fewer pictures", "smaller captions"]
+- id: s-030
+  text: "startt adding zoom ins to my usual style"
+  do: change
+  style: usual
+  changes: ["add zooms"]
+- id: s-031
+  text: "no meme or image or b roll inserts and shorter pauses by default"
+  do: change
+  style: usual
+  changes: ["no pictures", "shorter pauses"]
+- id: s-032
+  text: "save Funny short with red captions and louder sound efects"
+  do: change
+  style: Funny short
+  changes: ["red captions", "louder sounds"]
+- id: s-033
+  text: "set Ranked recap as my go to style"
+  do: usual
+  style: Ranked recap
+- id: s-034
+  text: "Kitchen is the main style for me now make it my usual"
+  do: usual
+  style: Kitchen
+- id: s-035
+  text: "dissable my default editing style altogether"
+  do: usual
+  style: none
+- id: s-036
+  text: "use Long-form for all new edits by default pls"
+  do: usual
+  style: Long-form
+- id: s-037
+  text: "Vertical short is my go to now make that the default"
+  do: usual
+  style: Vertical short
+- id: s-038
+  text: "set my usual style to Funny short"
+  do: usual
+  style: Funny short
+- id: s-039
+  text: "clear my usual style i wanna pick one myself every time"
+  do: usual
+  style: none
+- id: s-040
+  text: "ues Square short as the default style"
+  do: usual
+  style: Square short
+- id: s-041
+  text: "rename Funny short to chat lost it"
+  do: rename
+  style: Funny short
+  name: "chat lost it"
+- id: s-042
+  text: "renme Kitchen to Stove Check"
+  do: rename
+  style: Kitchen
+  name: "Stove Check"
+- id: s-043
+  text: "call Ranked recap scrim dump"
+  do: rename
+  style: Ranked recap
+  name: "scrim dump"
+- id: s-044
+  text: "swap the name Funny short for GGs Only"
+  do: rename
+  style: Funny short
+  name: "GGs Only"
+- id: s-045
+  text: "change just the title on Kitchen to kitchen chaos"
+  do: rename
+  style: Kitchen
+  name: "kitchen chaos"
+- id: s-046
+  text: "deleet the saved style Ranked recap"
+  do: delete
+  style: Ranked recap
+- id: s-047
+  text: "nuke my saved Kitchen preset"
+  do: delete
+  style: Kitchen
+- id: s-048
+  text: "get rid of the Funny short style completely"
+  do: delete
+  style: Funny short
+- id: s-049
+  text: "trash Ranked recap as a preset im never using it again"
+  do: delete
+  style: Ranked recap
+- id: s-050
+  text: "remove my saved Kitchen style for good pls"
+  do: delete
+  style: Kitchen
+- id: s-051
+  text: "clone Funny short into a separate style"
+  do: copy
+  style: Funny short
+- id: s-052
+  text: "dupe Ranked recap pls"
+  do: copy
+  style: Ranked recap
+- id: s-053
+  text: "make a copie of the Vertical short style"
+  do: copy
+  style: Vertical short
+- id: s-054
+  text: "list all my styles"
+  do: list
+- id: s-055
+  text: "lemme see my editing style options in one list"
+  do: list
+- id: s-056
+  text: "which editing styles are avialable on my account"
+  do: list
+- id: s-057
+  text: "tell me what kind of edits Kitchen makes"
+  do: describe
+  style: Kitchen
+- id: s-058
+  text: "how does my usual style handle edits"
+  do: describe
+  style: usual
+- id: s-059
+  text: "what comes with the Square short style"
+  do: describe
+  style: Square short
+- id: s-060
+  text: "break down the editing setings in Vertical short for me"
+  do: describe
+  style: Vertical short

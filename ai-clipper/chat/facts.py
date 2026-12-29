@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -188,6 +188,11 @@ class Facts:
         hit = [i.record for i in ir.items if i.kind in kinds and i.record.start < b * fps and i.record.end > a * fps]
         lo = min([a, *(r.start / fps for r in hit)])
         return lo, max([b, *(r.end / fps for r in hit)])
+
+    def built_with(self, cur: Mapping[str, Any]) -> str | None:
+        """The style an edit was built from: a built-in one when no style was picked."""
+        built = [c for c in self.store.changes(str(cur["job"]), str(cur["deliverable"])) if c.get("request") == "build"]
+        return str(built[-1]["preset"]) if built and built[-1].get("preset") else None
 
     def first_of(self, cur: dict[str, Any]) -> int:
         """The version the chat first showed. Style words in the first message are changes too, made before anyone
