@@ -302,7 +302,7 @@ setup yet, so that comes up first. What needs you:
 - [ ] **Notifications:** start your first edit. macOS asks if the app may show them. Allow it, close the panel and wait.
       Clicking the notification opens that chat. There's only one for each edit.
 - [ ] **Not allowed:** say no (or turn them off in System Settings). You still get the plain one.
-- [ ] **"Export the timeline"** and import the file in Premiere, Final Cut or Avid, if you have one of them.
+- [ ] **"Export the timeline"** and import the .otio in Resolve, and the .xml in Premiere if you have it.
 
 ### Loose wording (ADR 0045)
 

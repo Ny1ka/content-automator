@@ -32,7 +32,7 @@
 - **Without Resolve (ADR 0044).** Everything in the chat works with Resolve closed.
   - **Edits play in the panel.** "Where's the file?" shows it in Finder.
   - **If Resolve closes halfway,** the edit is finished as a video instead of failing.
-  - **For another editor:** "export the timeline" saves a file to import in Premiere, Final Cut or Avid.
+  - **For another editor:** "export the timeline" saves files to import in Resolve and Premiere.
   - **A notification opens its chat** when you click it. macOS asks once if the app may show them.
 - **Plans survive a restart,** and applying one twice makes one version.
 - **A style is optional.** With "No style", your words decide. New installs start there; yours stays as it is.
