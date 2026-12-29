@@ -67,6 +67,16 @@ def _deep_merge(base: dict[str, Any], patch: dict[str, Any], prefix: str = "") -
     return changed
 
 
+def _leaves(patch: dict[str, Any], prefix: str = "") -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in patch.items():
+        if isinstance(v, dict):
+            out |= _leaves(cast(dict[str, Any], v), f"{prefix}{k}.")
+        else:
+            out[f"{prefix}{k}"] = v
+    return out
+
+
 class PresetStore:
     def __init__(self, user_dir: Path, builtin_dir: Path = BUILTIN_DIR) -> None:
         self.user_dir = user_dir.expanduser()
@@ -243,6 +253,50 @@ class PresetStore:
             where = ".".join(str(x) for x in err["loc"])
             raise PresetError(f"{where}: {err['msg']}") from None
         _write_atomic(folder / "style.json", json.dumps(data, indent=2) + "\n")
+        return self.get(slug)
+
+    def values(self, slug: str, patch: dict[str, Any]) -> dict[str, Any]:
+        """What a style has now where `patch` would change it, with where each value came from, for `put_back`."""
+        data = json.loads((self.folder(slug) / "style.json").read_text())
+        prov: dict[str, Any] = data.get("provenance") or {}
+        out: dict[str, Any] = {}
+        for path in _leaves(patch):
+            at: Any = data
+            for k in path.split("."):
+                at = cast(dict[str, Any], at).get(k) if isinstance(at, dict) else None
+            out[path] = {"value": at, "source": prov.get(path)}
+            section = path.split(".")[0]
+            if section != path and section not in data:  # the file leaves all of it to the defaults
+                out[section] = {"value": None, "source": prov.get(section)}
+        return out
+
+    def put_back(self, slug: str, was: dict[str, Any], now: dict[str, Any]) -> dict[str, Any]:
+        """Undo one `update`: the values and where they came from. `now`: what that update set. If any of it has been
+        changed since, nothing is touched."""
+        folder = self._editable(slug)
+        f = folder / "style.json"
+        data = json.loads(f.read_text())
+        prov: dict[str, Any] = dict(data.get("provenance") or {})
+        have = self.values(slug, now)
+        if any(have[k]["value"] != v for k, v in _leaves(now).items()):
+            raise PresetError("that style has changed since")
+        for path, old in sorted(was.items(), key=lambda x: -x[0].count(".")):  # what's in a part before the part
+            *into, last = path.split(".")
+            at: dict[str, Any] = data
+            for k in into:
+                at = at.setdefault(k, {})
+            if old["value"] is None:
+                if not (isinstance(at.get(last), dict) and at[last]):  # something else was set in it since
+                    at.pop(last, None)
+            else:
+                at[last] = old["value"]
+            if old["source"] is None:
+                prov.pop(path, None)
+            else:
+                prov[path] = old["source"]
+        data["provenance"] = prov
+        StylePack.model_validate(data)
+        _write_atomic(f, json.dumps(data, indent=2) + "\n")
         return self.get(slug)
 
     def delete(self, slug: str) -> dict[str, Any]:

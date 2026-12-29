@@ -268,3 +268,19 @@ def test_time_left_waits_for_a_rate_and_leaves_out_pauses(monkeypatch: pytest.Mo
     now[0] += 3600
     held[0] += 3600  # live for an hour: nothing learned about the speed
     assert eta.left("index", 0.5) == 60 + edit.Eta.BUILD_S
+
+
+@pytest.mark.parametrize(
+    ("target", "opens", "anyway", "running", "want"),
+    [
+        ("auto", True, False, True, "auto"),
+        ("auto", False, False, True, "ffmpeg"),
+        ("auto", True, True, False, "resolve"),
+        ("auto", True, False, False, "auto"),
+        ("ffmpeg", True, True, False, "ffmpeg"),
+    ],
+)
+def test_where_an_edit_is_built(target: str, opens: bool, anyway: bool, running: bool, want: str) -> None:
+    from engine.edit import where_to_build
+
+    assert where_to_build(target, {"open_edits": opens, "build_anyway": anyway}, running) == want

@@ -375,11 +375,13 @@ def register_polish(daemon: Any, engine: Any, settings: Settings, *, router: Any
         return _job(engine.queue.submit("polish.apply", params, dedupe_key=f"polish:{pid}"))
 
     def dismiss(p: dict[str, Any]) -> dict[str, Any]:
+        """`accepted`: it's in the style now, so it can be offered again after new corrections."""
         from polish.feedback import dismiss as do_dismiss
+        from polish.feedback import settle
 
         folder = feedback_dir(settings, str(p["preset"]))
         folder.mkdir(parents=True, exist_ok=True)
-        do_dismiss(folder, str(p["id"]))
+        (settle if p.get("accepted") else do_dismiss)(folder, str(p["id"]))
         return {"ok": True}
 
     methods: dict[str, Callable[[dict[str, Any]], Any]] = {

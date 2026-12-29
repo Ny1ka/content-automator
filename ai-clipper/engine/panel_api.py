@@ -888,6 +888,8 @@ def register(
         "presets.duplicate": lambda p: presets_store().duplicate(str(p["slug"]), p.get("name")),
         "presets.rename": lambda p: presets_store().rename(str(p["slug"]), str(p["name"])),
         "presets.update": lambda p: presets_store().update(str(p["slug"]), dict(p["patch"])),
+        "presets.values": lambda p: presets_store().values(str(p["slug"]), dict(p["patch"])),
+        "presets.putBack": lambda p: presets_store().put_back(str(p["slug"]), dict(p["was"]), dict(p["now"])),
         "presets.delete": lambda p: presets_store().delete(str(p["slug"])),
         "presets.addRef": lambda p: presets_store().add_ref(str(p["slug"]), str(p["value"])),
         "presets.removeRef": lambda p: presets_store().remove_ref(str(p["slug"]), str(p["id"])),

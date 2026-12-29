@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -562,6 +562,7 @@ def run_edit(
 ) -> dict[str, Any]:
     """The `edit` job. `polish`: () -> PolishService, for style changes."""
     from ai.router import Router
+    from styles.include import with_include
     from styles.learn import learn
     from styles.store import PresetStore
 
@@ -657,8 +658,14 @@ def run_edit(
         raise ValueError("couldn't find a moment to edit in " + ("those videos" if light else "that video"))
 
     # 4–6. finish indexing the videos picked, then build, style changes, render and check
-    target = str(p.get("target", "auto"))
-    resolve, render_with = plan_target(target, resolve_running())
+    running = resolve_running()
+    target = where_to_build(str(p.get("target", "auto")), settings.get()["resolve"], running)
+    resolve, render_with = plan_target(target, running)
+
+    def included(style: Any) -> Any:
+        return with_include(style, settings.get()["include"], str(p.get("guidance") or ""))
+
+    adjust = included if store.is_builtin(slug) else None  # a style of their own has these switches inside it
     deliverables: list[dict[str, Any]] = []
     a0 = span_learn + 0.5
     ready: set[int] = set() if light else set(range(len(views)))
@@ -701,12 +708,13 @@ def run_edit(
             ),
             check=True,
             media=lambda: make_finder(settings, engine.root),
+            adjust=adjust,
         )
         for r in results:
             d = _deliverable(r)
             if restyle:
                 report("restyle", base + (1 - base) * 0.65)
-                d |= restyle_and_render(polish(), r, u.style, settings, store, slug)
+                d |= restyle_and_render(polish(), r, u.style, settings, store, slug, adjust)
             if plain and d.get("style"):  # nothing was picked, so there's nothing to match or score
                 d["style"] = {k: v for k, v in d["style"].items() if k in ("measured", "issues", "warnings")}
             d["moment"] = m.to_json()
@@ -800,11 +808,22 @@ def title_for(view: Any, m: Moment) -> str:
     return m.label[:60] or "Edit"
 
 
+def where_to_build(target: str, how: Mapping[str, bool], running: bool) -> str:
+    """ "auto" means what Settings says: whether edits open in Resolve when it's running, and whether it's started for
+    them when it isn't. Anything else was asked for."""
+    if target != "auto":
+        return target
+    if running:
+        return "auto" if how["open_edits"] else "ffmpeg"
+    return "resolve" if how["build_anyway"] else "auto"
+
+
 def _deliverable(r: Any) -> dict[str, Any]:
     from .panel_api import style_summary
 
     rs: dict[str, Any] = r.summary.get("resolve") or {}
     meta: dict[str, Any] = r.summary.get("label") or {}
+    pictures: dict[str, Any] = r.summary.get("inserts") or {}
     return {
         "name": r.deliverable,
         "job": r.ir_path.parent.parent.name,
@@ -816,10 +835,14 @@ def _deliverable(r: Any) -> dict[str, Any]:
         "title": meta.get("title"),
         "window": [round(r.window[0], 2), round(r.window[1], 2)],
         "style": style_summary(r.summary.get("check")),
+        # places a picture was needed and none was found: {id, query, line, start_s}
+        "slots": pictures.get("slots") or [],
     }
 
 
-def restyle_and_render(svc: Any, r: Any, clauses: list[str], settings: Any, store: Any, slug: str) -> dict[str, Any]:
+def restyle_and_render(
+    svc: Any, r: Any, clauses: list[str], settings: Any, store: Any, slug: str, adjust: Any = None
+) -> dict[str, Any]:
     """Apply the guidance's style changes to the whole edit through polish, then render and check that
     version. A change polish can't make is reported, not fatal: the edit renders as built."""
     from compile.ffmpeg import compile_ffmpeg
@@ -844,7 +867,7 @@ def restyle_and_render(svc: Any, r: Any, clauses: list[str], settings: Any, stor
     renders: Path = settings.folder("renders")
     video = renders / ir.job / f"{ir.timeline.name}.mp4"
     compile_ffmpeg(ir, video, work_dir=renders / ir.job / ".work" / ir.timeline.name)
-    style = store.pack(slug)
+    style = adjust(store.pack(slug)) if adjust else store.pack(slug)
     check = check_output(video, ir, style, learning_for(store.folder(slug)), renders / ".checks")
     from .panel_api import style_summary
 

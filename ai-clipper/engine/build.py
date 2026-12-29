@@ -105,8 +105,10 @@ def build(
     check: bool = True,
     media: Callable[[], Any] | None = None,
     launch: bool = True,
+    adjust: Callable[[StylePack], StylePack] | None = None,
 ) -> list[BuildResult]:
-    """`launch`: start Resolve in the background if it's closed. Without it, a build whose Resolve has closed
+    """`adjust`: a last word on each style before it's used (what Settings says edits include).
+    `launch`: start Resolve in the background if it's closed. Without it, a build whose Resolve has closed
     becomes a video. `media` makes the pass-6 media finder (`engine.media_api.make_finder`), only for presets that use
     inserts. With `use_ai`, the on-device model also chooses insert lines (INSERT_PLAN)."""
     from compile.ffmpeg import compile_ffmpeg
@@ -140,6 +142,8 @@ def build(
         base, span = k / n, 1 / n
         report("plan", base)
         style, folder = load_pack(preset, styles_dir)
+        if adjust is not None:
+            style = adjust(style)
         name = f"{slugify(meta.get('label', {}).get('title', '') or f'c{candidate or rank or 0}')}_{style.slug}"
         if candidate or rank:
             name = f"c{(candidate or rank or 0):02d}_{name}"

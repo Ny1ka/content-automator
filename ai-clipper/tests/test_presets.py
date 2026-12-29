@@ -317,3 +317,27 @@ def test_default_preset_any_existing_preset(tmp_path: Path, daemon: Daemon) -> N
         assert default_preset(settings) == "mine"
         c.call("presets.delete", {"slug": "mine"})
         assert default_preset(settings) == "shorts_9x16"
+
+
+def test_put_back_restores_values_and_where_they_came_from(tmp_path: Path) -> None:
+    store = PresetStore(tmp_path)
+    slug = store.create("Funny short")["slug"]
+    store.update(slug, {"zoom": {"scale": 1.4}}, source="measured")
+    before = json.loads((tmp_path / slug / "style.json").read_text())
+    change = {"zoom": {"scale": 1.1}, "inserts": {"per_min": 3.0}}
+    was = store.values(slug, change)
+    store.update(slug, change)
+    store.put_back(slug, was, change)
+    assert json.loads((tmp_path / slug / "style.json").read_text()) == before
+
+
+def test_put_back_touches_nothing_that_changed_since(tmp_path: Path) -> None:
+    store = PresetStore(tmp_path)
+    slug = store.create("Funny short")["slug"]
+    change = {"zoom": {"scale": 1.1}}
+    was = store.values(slug, change)
+    store.update(slug, change)
+    store.update(slug, {"zoom": {"scale": 1.5}})
+    with pytest.raises(PresetError, match="changed since"):
+        store.put_back(slug, was, change)
+    assert store.pack(slug).zoom.scale == 1.5

@@ -33,6 +33,11 @@ DEFAULTS: dict[str, Any] = {
     },
     "ai": {"tier1": True, "tier2": True},
     "media_sources": {"commons": False, "pexels": False, "freesound": False},
+    # What edits have in them when they're made without a style of the user's own (styles/include.py)
+    "include": {"captions": "auto", "zooms": "auto", "sounds": "auto", "pictures": "auto", "music": "auto"},
+    # Edits open on a timeline when Resolve is running; and, if they want it, Resolve is started for them when it isn't
+    "resolve": {"open_edits": True, "build_anyway": False},
+    "appearance": "system",  # the free window. Over Resolve the panel is always dark
     "twitch": {"client_id": ""},  # the user's own Twitch app (dev.twitch.tv), public client
 }
 
@@ -40,7 +45,11 @@ PRESETS = ("shorts_9x16", "shorts_1x1")  # styles/builtin: the default preset fo
 BUILD_PRESETS = (*PRESETS, "longform_16x9")  # anything a build may use
 # default_preset may be NO_STYLE or any preset (M4.1); panel_api checks it exists, and a build falls back to
 # shorts_9x16 if the user deleted it since.
-ENUMS: dict[str, tuple[str, ...]] = {"resource_mode": RESOURCE_MODES}
+ENUMS: dict[str, tuple[str, ...]] = {
+    "resource_mode": RESOURCE_MODES,
+    "appearance": ("system", "dark", "light"),
+    **{f"include.{k}": ("auto", "on", "off") for k in ("captions", "zooms", "sounds", "pictures", "music")},
+}
 
 
 class SettingsError(ValueError):

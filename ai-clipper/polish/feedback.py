@@ -95,7 +95,7 @@ class Suggestion:
 
 def suggestions(style_dir: Path, pack: Any) -> list[Suggestion]:
     """Recurring corrections in this preset as proposed preset changes (never applied here)."""
-    log = read(style_dir)
+    log = _unsettled(read(style_dir))
     dismissed = _dismissed(style_dir)
     name = getattr(pack, "name", None) or style_dir.name
     out: list[Suggestion] = []
@@ -150,6 +150,22 @@ def suggestions(style_dir: Path, pack: Any) -> list[Suggestion]:
         add(Suggestion("music.down", f"Quieter music by default ({cur_db:g}→{cur_db + step:g} dB) for “{name}”?",
                        {"music": {"gain_db": round(cur_db + step, 1)}}, len(music_down)))  # fmt: skip
     return out
+
+
+SETTLED = "settled"
+_ABOUT = {"zoom": "zoom", "captions": "caption", "music": "music"}  # a suggestion's first word: the kind corrected
+
+
+def settle(style_dir: Path, suggestion_id: str) -> None:
+    """The user said yes: the corrections so far have been dealt with, and only new ones count from here."""
+    line = {"kind": SETTLED, "about": _ABOUT[suggestion_id.split(".")[0]], "id": suggestion_id, "ts": time.time()}
+    with (style_dir / FEEDBACK).open("a") as f:
+        f.write(json.dumps(line) + "\n")
+
+
+def _unsettled(log: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    since = {str(e["about"]): i for i, e in enumerate(log) if e.get("kind") == SETTLED}
+    return [e for i, e in enumerate(log) if e.get("kind") != SETTLED and i > since.get(str(e.get("kind")), -1)]
 
 
 def dismiss(style_dir: Path, suggestion_id: str) -> None:
