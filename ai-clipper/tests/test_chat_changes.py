@@ -188,6 +188,22 @@ def test_a_picked_part_is_the_only_thing_that_changes(edit: Edit) -> None:
     assert {start < f(5) for start, size in caps if size > min(s for _, s in caps)} == {True}
 
 
+def test_a_part_picked_in_another_version_is_refused(edit: Edit) -> None:
+    old = {**edit.current(), "in_s": 0, "out_s": 5}
+    part = {k: old[k] for k in ("job", "deliverable", "version", "in_s", "out_s")}
+    edit.send("bigger captions", edit.t, ranges=[part])
+    edit.press("apply")
+    edit.work()
+    shown = edit.parts(edit.t, "plan")
+    assert (shown[-1]["status"], shown[-1]["n"], shown[-1]["undo"]) == ("applied", 2, True)
+    assert [p["view"]["current"] for p in edit.parts(edit.t, "result")] == [False, True]
+    edit.send("no zooms", edit.t, ranges=[part])
+    assert "from version 1" in edit.new()[-1] and "on version 2 now" in edit.new()[-1]
+    assert len(edit.parts(edit.t, "plan")) == len(shown)
+    edit.press("undo")
+    assert (edit.plan()["status"], edit.plan()["undo"]) == ("undone", False)
+
+
 def test_several_parts_with_notes_make_one_plan(edit: Edit) -> None:
     ranges = [{"in_s": 0, "out_s": 5, "note": "bigger captions"}, {"in_s": 14, "out_s": 17, "note": "no zoom"}]
     edit.send("", edit.t, ranges=ranges)

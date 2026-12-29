@@ -434,6 +434,15 @@ def no_such_version(n: int, last: int) -> str:
     return f"There's no version {n}. " + ("There's only one version so far." if last == 1 else f"The newest is {last}.")
 
 
+def other_version(n: int, now: int) -> str:
+    picked = f"version {n}" if n >= 1 else "an older version"
+    back = f", or ask me to go back to version {n}" if n >= 1 else ""
+    return (
+        f"That part is from {picked} of this edit, and it's on version {now} now, so the times don't match. "
+        f"Pick it again in version {now}{back}."
+    )
+
+
 _NOTES = {
     "offline": "Resolve isn't open, so I can't see your notes. Open your project there, then ask again.",
     "no_timeline": "There's no timeline open in Resolve. Open the edit there, then ask again.",

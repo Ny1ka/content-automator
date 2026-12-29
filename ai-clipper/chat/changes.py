@@ -118,6 +118,11 @@ def do_change(svc: ChatService, turn: Turn) -> None:
 
         do_same_moment(svc, turn)
         return
+    first = svc.facts.first_of(cur)
+    old = next((r["version"] for r in turn.ranges if r.get("version") not in (None, cur["version"])), None)
+    if old is not None:
+        svc.say(turn.thread.id, answer.other_version(old - first + 1, int(cur["version"]) - first + 1))
+        return
     duration = _length(svc, cur)
     if (t := past_end(turn.text, duration)) is not None:
         svc.say(turn.thread.id, answer.past_the_end(t, duration))
@@ -181,7 +186,14 @@ def plan(svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson])
     drop_plan(svc, turn.thread)
     said = {a["text"]: a["said"] for a in readable}
     skipped = [(str(said.get(s["ask"], s["ask"])), str(s["why"])) for s in got["skipped"]]
-    part: Part = {"type": "plan", "plan_id": got["plan_id"], **where, "ops": got["changes"], "asks": readable}
+    part: Part = {
+        "type": "plan",
+        "plan_id": got["plan_id"],
+        **where,
+        "first": svc.facts.first_of(cur),
+        "ops": got["changes"],
+        "asks": readable,
+    }
     seconds = float(got["ripple"]) / svc.facts.fps(cur)
     text = answer.plan_says(len(got["changes"]), seconds, skipped, unread)
     m = svc.say(thread, text, part)
@@ -237,6 +249,18 @@ def plan_status(svc: ChatService, p: Part) -> str:
     if current != p["version"] or not svc.facts.planned(job, deliv, str(p["plan_id"])):
         return "expired"
     return "open"
+
+
+def plan_view(svc: ChatService, p: Part) -> dict[str, Any]:
+    """`n`: the version it became, as the user counts them. `undo`: it's the last change, so it can be taken back."""
+    made = svc.facts.made(str(p["job"]), str(p["deliverable"]), str(p["plan_id"]))
+    current = svc.facts.store.current(str(p["job"]), str(p["deliverable"]))
+    return {
+        **{k: p[k] for k in ("type", "plan_id", "job", "deliverable", "version", "ops")},
+        "status": plan_status(svc, p),
+        "n": made - int(p["first"]) + 1 if made is not None else None,
+        "undo": made is not None and made == current,
+    }
 
 
 def _plan_in(m: Message) -> tuple[int, Part] | None:
@@ -338,7 +362,7 @@ def end_change(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[st
     except KeyError:
         pass
     svc.say(t.id, answer.changed(result, ops), {"type": "result", **cur})
-    _redraw_plans(svc, t.id)
+    _redraw_edits(svc, t.id)
 
 
 def over_change(svc: ChatService, t: Thread, part: Part) -> None:
@@ -359,10 +383,10 @@ def over_change(svc: ChatService, t: Thread, part: Part) -> None:
         svc.answer_later(t.id, later)
 
 
-def _redraw_plans(svc: ChatService, thread_id: str) -> None:
-    """Whether a plan shows Undo depends on which version is current."""
+def _redraw_edits(svc: ChatService, thread_id: str) -> None:
+    """Whether a plan shows Undo, and which result is the open one, depend on the version that's current."""
     for m in svc.store.messages(thread_id):
-        if any(p["type"] == "plan" and not p.get("dropped") for p in m.parts):
+        if any(p["type"] == "result" or (p["type"] == "plan" and not p.get("dropped")) for p in m.parts):
             svc.redraw(m.id)
 
 
@@ -444,7 +468,7 @@ def go_to(svc: ChatService, t: Thread, where: dict[str, Any], version: int) -> N
     cur = {**(old if same else {}), "job": job, "deliverable": deliv, "version": version, "video": None}
     svc.store.update_thread(t.id, current=cur)
     svc.say(t.id, answer.back_to(version - svc.facts.first_of(cur) + 1), {"type": "result", **cur})
-    _redraw_plans(svc, t.id)
+    _redraw_edits(svc, t.id)
     svc.tell(t.id)
 
 
@@ -463,7 +487,7 @@ def do_notes(svc: ChatService, turn: Turn) -> None:
         svc.say(turn.thread.id, answer.no_notes("none"))
         return
     fps = float(got["fps"])
-    where = {"job": got["job"], "deliverable": got["deliverable"]}
+    where = {k: got[k] for k in ("job", "deliverable", "version")}
     ranges = [{"in_s": r["in"] / fps, "out_s": r["out"] / fps, "note": r["note"], **where} for r in notes]
     do_change(svc, replace(turn, text="", ranges=ranges))
 

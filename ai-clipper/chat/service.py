@@ -616,10 +616,9 @@ class ChatService:
         if kind == "result":
             return {**p, "view": self.facts.edit(p)}
         if kind == "plan":
-            from .changes import plan_status
+            from .changes import plan_view
 
-            return {**{k: v for k, v in p.items() if k not in ("asks", "applying", "dropped")},
-                    "status": plan_status(self, p)}  # fmt: skip
+            return plan_view(self, p)
         if kind == "files":
             return {
                 "type": kind,
@@ -686,14 +685,17 @@ def _strings(value: Any) -> list[str]:
 
 
 def _ranges(value: Any) -> list[dict[str, Any]]:
-    """Parts of an edit picked in the panel or in Resolve: {in_s, out_s, note?, job?, deliverable?}."""
+    """Parts of an edit picked in the panel or in Resolve: {in_s, out_s, note?, job?, deliverable?,
+    version?}. `version` is the one it was picked in: its times mean nothing in another."""
     raw: list[Any] = list(value) if isinstance(value, list) else []  # pyright: ignore[reportUnknownArgumentType]
     out: list[dict[str, Any]] = []
     for r in raw[:MAX_ADDED]:
         a, b = float(r["in_s"]), float(r["out_s"])
         if not 0 <= a < b:
             raise ValueError("that part has no length")
-        keep = {k: str(r[k]) for k in ("job", "deliverable") if r.get(k)}
+        keep: dict[str, Any] = {k: str(r[k]) for k in ("job", "deliverable") if r.get(k)}
+        if r.get("version") is not None:
+            keep["version"] = int(r["version"])
         note = str(r.get("note") or "").strip()[:MAX_TEXT]
         out.append({"in_s": round(a, 3), "out_s": round(b, 3), **keep, **({"note": note} if note else {})})
     return out
