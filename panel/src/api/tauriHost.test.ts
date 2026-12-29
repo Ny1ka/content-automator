@@ -74,6 +74,8 @@ describe('menu-bar app host', () => {
     const off = h.onShell!((s) => got.push(s));
     const free: ShellState = { mode: 'free', minimized: false, width: 380 };
     const attached: ShellState = { ...free, mode: 'attached' };
+    expect(call).not.toHaveBeenCalled(); // not before it's listening: a change in between would be missed
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('shell_state'));
     send!(attached); // Resolve opened before the first answer came back: that answer is old news
     answer(free);
     await Promise.resolve();

@@ -189,6 +189,35 @@ pub const TAB_W: f64 = 36.0;
 pub const TAB_H: f64 = 84.0;
 pub const TAB_BOTTOM: f64 = 96.0;
 
+/// The part of Resolve's window that can be seen, when it's been dragged partly off the right or the bottom:
+/// that's where the panel and the tab hang on. A window across two displays is left alone.
+pub fn on_displays(target: Rect, displays: &[Rect]) -> Rect {
+    let shared = |d: &Rect| {
+        let w = target.right().min(d.right()) - target.x.max(d.x);
+        let h = target.bottom().min(d.bottom()) - target.y.max(d.y);
+        (w.max(0.0), h.max(0.0))
+    };
+    let hit = || {
+        displays
+            .iter()
+            .filter(|d| shared(d).0 > 0.0 && shared(d).1 > 0.0)
+    };
+    let Some(right) = hit().map(|d| d.right()).reduce(f64::max) else {
+        return target;
+    };
+    let right = right.min(target.right());
+    // The display that edge is on: the panel is as tall as what shows there.
+    let bottom = hit()
+        .filter(|d| d.x < right && right <= d.right())
+        .max_by(|a, b| shared(a).1.total_cmp(&shared(b).1))
+        .map_or(target.bottom(), |d| d.bottom().min(target.bottom()));
+    Rect {
+        w: right - target.x,
+        h: bottom - target.y,
+        ..target
+    }
+}
+
 pub fn attached_frame(target: Rect, width: f64) -> Rect {
     let w = width
         .clamp(PANEL_MIN, PANEL_MAX)
@@ -383,6 +412,34 @@ mod tests {
             attached_frame(rect(0.0, 0.0, 600.0, 500.0), 500.0).w,
             PANEL_MIN
         );
+    }
+
+    #[test]
+    fn a_window_dragged_partly_off_keeps_the_panel_on_the_display() {
+        let main = rect(0.0, 0.0, 1728.0, 1117.0);
+        let right = rect(1728.0, 200.0, 1000.0, 600.0);
+        let inside = rect(100.0, 40.0, 1400.0, 900.0);
+        assert_eq!(on_displays(inside, &[main, right]), inside);
+        // only a strip of its left side still shows
+        let strip = on_displays(rect(1600.0, 40.0, 1400.0, 900.0), &[main]);
+        assert_eq!(strip, rect(1600.0, 40.0, 128.0, 900.0));
+        assert_eq!(
+            attached_frame(strip, 380.0),
+            rect(1408.0, 40.0, 320.0, 900.0)
+        );
+        assert_eq!(tab_frame(strip).x, 1692.0);
+        // off the bottom: the message box is at the panel's foot
+        assert_eq!(
+            on_displays(rect(100.0, 600.0, 1400.0, 900.0), &[main]).h,
+            517.0
+        );
+        // across two displays: the right edge is on the second one, which ends higher
+        assert_eq!(
+            on_displays(rect(1000.0, 100.0, 1400.0, 900.0), &[main, right]),
+            rect(1000.0, 100.0, 1400.0, 700.0)
+        );
+        // no display known yet
+        assert_eq!(on_displays(inside, &[]), inside);
     }
 
     #[test]

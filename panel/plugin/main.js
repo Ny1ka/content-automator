@@ -5,6 +5,7 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { waitForAnswer } = require('./handoff.js');
 
 const PLUGIN_ID = 'com.contentautomator.panel';
 const DATA_DIR = process.env.CA_DATA_DIR || path.join(os.homedir(), 'Library', 'Application Support', 'content-automator');
@@ -63,34 +64,38 @@ ipcMain.handle('ca:chooseFile', async (event, defaultPath) => {
   return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
 });
 
-// The Mac app owns the panel (ADR 0041): it sits on Resolve's edge and outlives Resolve. This plugin only
-// asks for it. `shell.json` says a version that can do that is running; an older app never writes it.
-const MAC_APP = 'com.contentautomator.menubar';
-const HANDOFF_MS = 6000;
+// Videos and folders in one dialog (macOS allows both at once).
+ipcMain.handle('ca:chooseFootage', async (event, defaultPath) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const r = await dialog.showOpenDialog(win, {
+    properties: ['openFile', 'openDirectory', 'multiSelections'],
+    defaultPath: expand(defaultPath),
+    filters: [{ name: 'Videos', extensions: VIDEO_EXT }],
+  });
+  return r.canceled ? [] : r.filePaths;
+});
 
-function macAppReady() {
-  try {
-    const { pid } = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'shell.json'), 'utf8'));
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
+// The Mac app owns the panel (ADR 0041). This plugin only asks for it.
+const MAC_APP = 'com.contentautomator.menubar';
+const SHELL = path.join(DATA_DIR, 'shell.json');
+
+function openMacApp(since) {
+  return new Promise((done) => {
+    execFile('/usr/bin/open', ['-b', MAC_APP], (err) => done(err ? false : waitForAnswer(SHELL, since)));
+  });
 }
 
-function openMacApp() {
-  return new Promise((done) => {
-    execFile('/usr/bin/open', ['-b', MAC_APP], (err) => {
-      if (err) return done(false); // not installed
-      const start = Date.now();
-      const check = () => {
-        if (macAppReady()) return done(true);
-        if (Date.now() - start > HANDOFF_MS) return done(false);
-        setTimeout(check, 200);
-      };
-      check();
-    });
-  });
+/** The Mac app turned up late: it shows the panel now, so this window goes, once nothing is half-typed in it. */
+async function giveWay(win, since) {
+  await waitForAnswer(SHELL, since, Infinity, 1000);
+  for (;;) {
+    if (win.isDestroyed()) return;
+    const typed = await win.webContents
+      .executeJavaScript("[...document.querySelectorAll('textarea, input[type=text]')].some((e) => e.value)")
+      .catch(() => false);
+    if (!typed) return win.close();
+    await new Promise((r) => setTimeout(r, 1000));
+  }
 }
 
 /** No Mac app: the panel in a window of the plugin's own, at the right edge of the screen Resolve is on. */
@@ -120,11 +125,13 @@ function createWindow() {
     if (!url.startsWith('file://')) e.preventDefault();
   });
   win.loadFile(path.join(__dirname, 'index.html'));
+  return win;
 }
 
 app.whenReady().then(async () => {
-  if (await openMacApp()) app.quit();
-  else createWindow();
+  const since = Date.now();
+  if (await openMacApp(since)) app.quit();
+  else void giveWay(createWindow(), since);
 });
 app.on('window-all-closed', () => {
   if (WorkflowIntegration) WorkflowIntegration.CleanUp();

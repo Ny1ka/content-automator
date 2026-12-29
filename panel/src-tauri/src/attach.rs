@@ -59,6 +59,7 @@ impl Panel {
             file,
             now: Now::Hidden,
             screens: native::screens(mtm),
+            displays: native::displays(mtm),
             front: None,
             dialog: false,
             scanned: None,
@@ -79,13 +80,12 @@ impl Panel {
 
     pub fn open(&self) {
         *self.wanted.lock().unwrap() = true;
-        let hidden_resolve = self.change(|s| {
+        let resolve = self.change(|s| {
             s.open();
-            s.target
-                .filter(|t| s.mode == Mode::Attached && !t.on_screen)
+            s.target.filter(|_| s.mode == Mode::Attached)
         });
-        if let Some(t) = hidden_resolve {
-            native::activate_app(t.pid); // the panel lives on Resolve's window: bring that up
+        if let Some(t) = resolve {
+            native::activate_app(t.pid); // the panel lives on Resolve's window: bring that up, covered or hidden
         }
     }
 
@@ -153,6 +153,8 @@ struct Follower {
     file: PathBuf,
     now: Now,
     screens: Vec<Rect>,
+    /// The displays whole, menu bar and Dock included: Resolve can cover all of one.
+    displays: Vec<Rect>,
     front: Option<bool>,
     /// One of Resolve's dialogs is where the panel is (seen at the last full look).
     dialog: bool,
@@ -168,8 +170,8 @@ impl Follower {
             let started = Instant::now();
             let target = self.tick(started);
             let wait = pace.next(target.map(|t| t.frame), Instant::now());
-            // Nothing to follow: a mouse moving elsewhere isn't worth looking at every window for.
-            let soonest = if target.is_some() {
+            // Nothing on screen to follow: a mouse moving elsewhere isn't worth looking at every window for.
+            let soonest = if target.is_some_and(|t| t.on_screen) {
                 SOONEST
             } else {
                 Duration::from_millis(200)
@@ -209,8 +211,8 @@ impl Follower {
                 }
                 _ => false,
             };
-            self.screens = self
-                .on_main(|_, mtm| native::screens(mtm))
+            (self.screens, self.displays) = self
+                .on_main(|_, mtm| (native::screens(mtm), native::displays(mtm)))
                 .unwrap_or_default();
         }
         if self.now == Now::Free {
@@ -219,6 +221,11 @@ impl Follower {
                 self.panel.shell.lock().unwrap().saved.free = Some((f.x, f.y, f.w, f.h));
             }
         }
+        // What the panel sits on is the part of Resolve's window that can be seen.
+        let seen_part = seen.map(|t| Target {
+            frame: follow::on_displays(t.frame, &self.displays),
+            ..t
+        });
         let alive = last.is_some_and(|t| crate::host::alive(i64::from(t.pid)));
         let screen = self.screen_of(last);
         let look = self
@@ -226,7 +233,7 @@ impl Follower {
             .shell
             .lock()
             .unwrap()
-            .see(seen, alive, screen, now);
+            .see(seen_part, alive, screen, now);
         self.carry_out(look);
         if let (Some(t), Now::Panel(_) | Now::Tab(_)) = (seen, self.now) {
             self.stack(&t, full);
@@ -282,8 +289,14 @@ impl Follower {
                 self.now = Now::Free;
             }
             Look::Panel(to) => {
+                let wanted = std::mem::take(&mut *self.panel.wanted.lock().unwrap());
                 match was {
-                    Now::Panel(at) if at == to => return,
+                    Now::Panel(at) if at == to => {
+                        if wanted {
+                            self.on_main(|w, _| native::focus(w));
+                        }
+                        return;
+                    }
                     Now::Panel(_) => self.place(to), // following: no easing, it has to keep up
                     Now::Free => {
                         let from = self.on_main(native::frame).unwrap_or(to);
@@ -306,8 +319,8 @@ impl Follower {
                 }
                 self.now = Now::Panel(to);
                 self.front = None;
-                if std::mem::take(&mut *self.panel.wanted.lock().unwrap()) {
-                    self.on_main(|w, _| w.makeKeyAndOrderFront(None));
+                if wanted {
+                    self.on_main(|w, _| native::focus(w));
                 }
             }
             Look::Tab(to) => {

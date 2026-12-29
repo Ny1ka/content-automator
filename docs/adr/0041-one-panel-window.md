@@ -33,9 +33,10 @@ Resolve, so it can't become the free one.
    back to sitting directly on Resolve's window.
 4. **Which window:** the largest normal one Resolve has. Titles aren't readable, so with two Resolve windows
    it can't know which has the timeline; it keeps the one it picked while that stays at least half the size.
-5. **The plugin only hands over.** It runs `open -b com.contentautomator.menubar`, waits for `shell.json` in
-   the data folder to name a live process, and quits. Without the Mac app, or with one too old to write that
-   file, the plugin shows the panel in a window of its own at the screen's right edge.
+5. **The plugin only hands over.** It runs `open -b com.contentautomator.menubar`, waits for the app to write
+   `shell.json` in the data folder, and quits. Only a file newer than the request counts. Without the Mac app, or
+   with one too old to write that file, the plugin shows the panel in a window of its own at the screen's right
+   edge. If the app answers late, that window closes once nothing is half-typed in it.
 6. **The glass is the system's** (`NSVisualEffectView`, sidebar, always active), cut to the corners by a mask.
    The page adds only its tint. This needs Tauri's `macos-private-api` for the clear web view, which rules out the
    Mac App Store. We ship a `.pkg`, so that costs nothing.

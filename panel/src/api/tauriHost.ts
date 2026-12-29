@@ -55,19 +55,20 @@ export function tauriHost(call: Invoke = invoke, dragDrop: DragDropListen = list
     resolveStatus: () => call('resolve_status'),
     chooseFile: (defaultPath) => call<string | null>('choose_file', { defaultPath: defaultPath ?? null }),
     chooseFolder: (defaultPath) => call<string | null>('choose_folder', { defaultPath: defaultPath ?? null }),
+    chooseFootage: (defaultPath) => call<string[]>('choose_footage', { defaultPath: defaultPath ?? null }),
     openPath: (path) => call<void>('open_path', { path }),
     openWindow: (tab) => call<void>('open_window', { tab: tab ?? null }),
     setStatus: (state: TrayState) => call<void>('set_status', { state }),
     onShell: (cb) => {
       let heard = false; // an event that beats the first answer is newer than it
-      const off = later(
-        listen<ShellState>('ca-shell', (s) => {
-          heard = true;
-          cb(s);
-        }),
-      );
-      void call<ShellState>('shell_state').then((s) => heard || cb(s));
-      return off;
+      const listening = listen<ShellState>('ca-shell', (s) => {
+        heard = true;
+        cb(s);
+      });
+      // asked only once it's listening, or a change in between would go unnoticed
+      const ask = () => void call<ShellState>('shell_state').then((s) => heard || cb(s));
+      listening.then(ask, ask);
+      return later(listening);
     },
     minimize: (on) => call<void>('minimize', { on }),
     setWidth: (width) => call<void>('set_width', { width }),

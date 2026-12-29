@@ -40,8 +40,20 @@ fn panel(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(PANEL)
 }
 
+/// Tells Resolve's plugin (panel/plugin/handoff.js) that this app shows the panel. Written again each time the
+/// panel is asked for: the plugin only believes an answer that's newer than its question.
+#[cfg(target_os = "macos")]
+fn say_ready() {
+    let dir = host::data_dir().unwrap_or_default();
+    let _ = std::fs::create_dir_all(&dir);
+    let me = json!({ "pid": std::process::id(), "version": env!("CARGO_PKG_VERSION") });
+    let _ = std::fs::write(dir.join("shell.json"), me.to_string());
+}
+
 /// Bring the panel up: over Resolve if that's open, else as its own window.
 fn open_panel(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    say_ready();
     #[cfg(target_os = "macos")]
     if let Some(p) = app.try_state::<attach::Panel>() {
         p.open();
@@ -105,12 +117,41 @@ async fn choose_folder(app: AppHandle, default_path: Option<String>) -> Option<S
         .map(|p| p.to_string_lossy().into_owned())
 }
 
+/// Videos and folders in one dialog: Tauri's own picks one kind or the other.
 #[tauri::command]
-fn open_path(app: AppHandle, path: String) -> Result<(), String> {
-    let p = host::openable(&path)?;
-    app.opener()
-        .open_path(p.to_string_lossy(), None::<&str>)
-        .map_err(|e| e.to_string())
+async fn choose_footage(app: AppHandle, default_path: Option<String>) -> Vec<String> {
+    let dir = default_path
+        .filter(|p| !p.is_empty())
+        .map(|p| host::expand(&p).to_string_lossy().into_owned());
+    #[cfg(target_os = "macos")]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let shown = app.run_on_main_thread(move || native::choose_footage(dir, host::VIDEO, tx));
+        if shown.is_err() {
+            return Vec::new();
+        }
+        tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_default())
+            .await
+            .unwrap_or_default()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, dir);
+        Vec::new()
+    }
+}
+
+#[tauri::command]
+async fn open_path(app: AppHandle, path: String) -> Result<(), String> {
+    // On a thread of its own: a network drive that stopped answering must not freeze the panel.
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = host::openable(&path)?;
+        app.opener()
+            .open_path(p.to_string_lossy(), None::<&str>)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -247,6 +288,7 @@ pub fn run() {
             resolve_status,
             choose_file,
             choose_folder,
+            choose_footage,
             open_path,
             open_window,
             shell_state,
@@ -270,10 +312,7 @@ pub fn run() {
                     &win,
                     dir.join("window.json"),
                 )?);
-                // Tells Resolve's plugin (panel/plugin/main.js) that this app shows the panel.
-                let _ = std::fs::create_dir_all(&dir);
-                let me = json!({ "pid": std::process::id(), "version": env!("CARGO_PKG_VERSION") });
-                let _ = std::fs::write(dir.join("shell.json"), me.to_string());
+                say_ready();
             }
             let handle = app.handle().clone();
             win.on_window_event(move |e| {

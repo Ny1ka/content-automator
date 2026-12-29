@@ -1,5 +1,6 @@
 //! The few AppKit calls behind the panel's two looks (ADR 0041). Everything here runs on the main thread.
 
+use std::cell::RefCell;
 use std::ptr::NonNull;
 use std::sync::mpsc::Sender;
 
@@ -10,13 +11,16 @@ use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua,
     NSApplicationActivationOptions, NSAutoresizingMaskOptions, NSBezierPath, NSColor, NSEvent,
-    NSEventMask, NSImage, NSImageResizingMode, NSRunningApplication, NSScreen,
-    NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView,
-    NSWindow, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWindowStyleMask, NSWorkspace,
+    NSEventMask, NSImage, NSImageResizingMode, NSModalResponse, NSModalResponseOK, NSOpenPanel,
+    NSRunningApplication, NSScreen, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
+    NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowCollectionBehavior,
+    NSWindowOrderingMode, NSWindowStyleMask, NSWorkspace,
     NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceDidActivateApplicationNotification,
     NSWorkspaceDidLaunchApplicationNotification, NSWorkspaceDidTerminateApplicationNotification,
 };
-use objc2_foundation::{NSEdgeInsets, NSNotification, NSPoint, NSRect, NSSize};
+use objc2_foundation::{
+    NSArray, NSEdgeInsets, NSNotification, NSPoint, NSRect, NSSize, NSString, NSURL,
+};
 
 use crate::follow::Rect;
 
@@ -59,6 +63,14 @@ pub fn screens(mtm: MainThreadMarker) -> Vec<Rect> {
     NSScreen::screens(mtm)
         .iter()
         .map(|s| from_ns(s.visibleFrame(), mtm))
+        .collect()
+}
+
+/// Every display whole.
+pub fn displays(mtm: MainThreadMarker) -> Vec<Rect> {
+    NSScreen::screens(mtm)
+        .iter()
+        .map(|s| from_ns(s.frame(), mtm))
         .collect()
 }
 
@@ -181,14 +193,23 @@ pub fn place_above(win: &NSWindow, resolve_window: u32, front: bool) {
     }
 }
 
+/// Someone asked for the panel: in front of every app, with the keyboard.
+pub fn focus(win: &NSWindow) {
+    win.orderFrontRegardless(); // the app behind a menu-bar icon isn't the active one
+    win.makeKeyWindow();
+}
+
+/// `focus`: it was asked for. When Resolve quits it wasn't: the window stays as far back as it was.
 pub fn show_free(win: &NSWindow, focus: bool) {
-    win.setLevel(0);
+    if win.level() != 0 {
+        win.setLevel(0);
+    }
     if win.isMiniaturized() {
         win.deminiaturize(None);
     }
     if focus {
-        win.makeKeyAndOrderFront(None);
-    } else {
+        self::focus(win);
+    } else if !win.isVisible() {
         win.orderFrontRegardless();
     }
 }
@@ -242,4 +263,50 @@ pub fn wake_on_changes(tx: &Sender<()>) {
         };
         std::mem::forget(observer);
     }
+}
+
+thread_local! {
+    static CHOOSING: RefCell<Option<Retained<NSOpenPanel>>> = const { RefCell::new(None) };
+}
+
+/// Ask for videos and folders, any number of them. The answer goes to `tx`, empty when it's cancelled. Asked
+/// again while the dialog is up, that one comes to the front.
+pub fn choose_footage(dir: Option<String>, types: &[&str], tx: Sender<Vec<String>>) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        let _ = tx.send(Vec::new());
+        return;
+    };
+    if let Some(up) = CHOOSING.with(|c| c.borrow().clone()) {
+        up.makeKeyAndOrderFront(None);
+        let _ = tx.send(Vec::new());
+        return;
+    }
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setLevel(8); // NSModalPanelWindowLevel: above the panel, which floats over Resolve
+    CHOOSING.with(|c| *c.borrow_mut() = Some(panel.clone()));
+    panel.setCanChooseFiles(true);
+    panel.setCanChooseDirectories(true);
+    panel.setAllowsMultipleSelection(true);
+    let types: Vec<_> = types.iter().map(|t| NSString::from_str(t)).collect();
+    #[allow(deprecated)]
+    // its replacement needs a UTType for each, and mkv and flv have none on a clean Mac
+    panel.setAllowedFileTypes(Some(&NSArray::from_retained_slice(&types)));
+    if let Some(dir) = dir {
+        panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(&dir))));
+    }
+    let picked = panel.clone();
+    let done = RcBlock::new(move |answer: NSModalResponse| {
+        CHOOSING.with(|c| c.borrow_mut().take());
+        let urls = picked.URLs();
+        let paths = if answer == NSModalResponseOK {
+            urls.iter()
+                .filter_map(|u| u.path())
+                .map(|p| p.to_string())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let _ = tx.send(paths);
+    });
+    panel.beginWithCompletionHandler(&done);
 }

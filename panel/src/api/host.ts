@@ -19,6 +19,8 @@ export interface CaHost {
   resolveStatus(): Promise<unknown>;
   chooseFolder?(defaultPath?: string): Promise<string | null>;
   chooseFile?(defaultPath?: string): Promise<string | null>;
+  /** Videos and folders, any number, in one dialog */
+  chooseFootage?(defaultPath?: string): Promise<string[]>;
   /** Which shell: Resolve's Workflow Integration plugin, or the menu-bar app (M7.2). */
   kind?: 'resolve' | 'menubar';
   /** Mac app only: open a file in its default app, open the panel, quit */
