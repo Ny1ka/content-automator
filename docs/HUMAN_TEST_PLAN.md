@@ -264,3 +264,16 @@ setup yet, so that comes up first. What needs you:
 - [ ] **Workspace › Workflow Integrations › Content Automator** opens the Mac app's panel. With the Mac app
   removed, it shows a window of its own.
 - [ ] **Quit Resolve:** the panel comes loose in the same place, with the same chat.
+- [ ] **The menu-bar icon** while another app covers Resolve: Resolve and the panel come to the front.
+
+### The chat (ADR 0042)
+
+- [ ] **A real edit:** "a short of my best moment" on your last streams, with Resolve closed and again with it open.
+- [ ] **The replies** sound right to you: short, plain, and true about what was made.
+- [ ] **How you'd really say it:** try ten requests in your own words. Note any it asks about or gets wrong.
+- [ ] **Close every window** during an edit. The notification arrives, and the chat has the finished edit.
+- [ ] **Dropping from Finder** onto the panel, over Resolve and free, with one video, several, and a folder.
+- [ ] **Add footage** picks videos and folders in the same dialog, and the dialog shows in front of the panel.
+- [ ] **Open in Resolve** on an older card of the same video opens that version, not the newest.
+- [ ] **VoiceOver:** each new reply is read once, and the working line says its step and the time left.
+- [ ] **Close the lid** during an edit and open it again. The edit goes on.

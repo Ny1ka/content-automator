@@ -10,6 +10,20 @@
     and the old popover is gone.
 - **A new look (design/system-v2):** a see-through grey panel, the Rubik typeface, light and dark.
 
+- **The chat (ADR 0042).** The panel opens on "What do you want to edit?" with your newest edits above it.
+  - **Say it in a sentence:** it answers right away, says what it understood, shows the step it's on and the time
+    left, and ends with the video. "Stop", "how long left?" and "no, the other bot game" work while it's busy.
+  - **Your streams by day:** "last night", "Friday's stream" and "my last 2 streams" pick the recordings.
+  - **Add things:** the plus button, dropping files anywhere, or pasting a link or a path. A linked video is a style
+    to copy, and a Twitch link brings that stream's chat.
+  - **It keeps going** with every window closed and after a restart. A notification says when an edit is ready.
+  - **Past edits** each have a chat, also those made before there were chats.
+  - The old screens are in Settings, under "Everything else", until the chat can do all of it.
+- **A style is optional.** With "No style", your words decide. New installs start there; yours stays as it is.
+- **New RPCs:** `chat.list`, `get`, `send`, `act`, `stop`, `rename`, `delete`, and `chat.event`.
+- **Fixed:** a job that was running when the Mac went to sleep could fail as "couldn't read any of those videos" and
+  leave the engine with one worker fewer.
+
 ## Unreleased: New edit
 
 - **New edit (ADR 0040, design/proposals/NewEdit.md):** one screen from references to a finished edit.
