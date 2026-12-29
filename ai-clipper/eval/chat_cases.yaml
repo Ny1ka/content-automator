@@ -1,0 +1,516 @@
+- id: bot-short
+  text: "60 sec of me getting cooked by the bot, huge subs pls"
+  context: empty
+  intent: edit
+
+- id: best-clip
+  text: "gimme my best clip from tuesday's stream"
+  context: empty
+  intent: edit
+
+- id: three-shorts
+  text: "3 shorts of my best moments from last night"
+  context: empty
+  intent: edit
+
+- id: style-from-scratch
+  text: "big yellow captions and smash zooms"
+  context: empty
+  intent: edit
+
+- id: new-part
+  text: "ok now do the bit where my mic falls off the arm"
+  context: edit_open
+  intent: edit
+
+- id: working-other-bot
+  text: "no, the other bot game"
+  context: working
+  intent: edit
+
+- id: footage-with-request
+  text: "can you get a 30s reel out of the win at the end?"
+  context: added_footage
+  intent: edit
+
+- id: ref-and-edit
+  text: "cut the overtime comeback like this, keep the game audio tho"
+  context: added_reference
+  intent: edit
+
+- id: question-to-make
+  text: "can you make a short of that?"
+  context: answer_shown
+  intent: edit
+  also: [ask]
+  note: "Which of the three moments “that” refers to is unclear."
+
+- id: new-in-resolve
+  text: "make a square cut of the raid jumpscare in Resolve"
+  context: empty
+  intent: edit
+
+- id: two-edit-asks
+  text: "cut the bit where my chair breaks and put the chat spam over it"
+  context: empty
+  intent: edit
+
+- id: timestamp-and-short
+  text: "what time did the lobby crash and can you make a short of it for the group chat"
+  context: empty
+  intent: edit
+  also: [ask]
+  note: "The message asks for both a timestamp and a finished short, with no priority between them."
+
+- id: restart-different-game
+  text: "wait i meant the ranked loss right before the raid"
+  context: working
+  intent: edit
+
+- id: uploaded-duo-ragequit
+  text: "the bit where my duo ragequits in this vod, cut it right on the discord disconnect sound"
+  context: added_footage
+  intent: edit
+
+- id: singular-funniest
+  text: "funniest moment from the subathon pls"
+  context: empty
+  intent: edit
+
+- id: best-clips
+  text: "best clips from last night"
+  context: empty
+  intent: clips
+
+- id: skim-ranked
+  text: "pull up the highlights from tuesday's stream"
+  context: empty
+  intent: clips
+
+- id: rough-picks
+  text: "throw me some options from the last three vods, chat was feral"
+  context: empty
+  intent: clips
+
+- id: footage-candidates
+  text: "show me the good bits in this one"
+  context: added_footage
+  intent: clips
+
+- id: clips-after-edit
+  text: "got any other highlights from saturday's vod I can look through?"
+  context: edit_open
+  intent: clips
+  also: [ask]
+  note: "Asks to see highlights from a stream without choosing an offered alternative."
+
+- id: compare-before-build
+  text: "let me see a few moments first, i wanna pick"
+  context: empty
+  intent: clips
+
+- id: picked-as-shorts
+  text: "ok ship the ones i checked as shorts"
+  context: clips_shown
+  intent: build
+
+- id: first-two-resolve
+  text: "can you turn the first two into shorts in resolve"
+  context: clips_shown
+  intent: build
+
+- id: fourth-card
+  text: "actually build #4 only"
+  context: clips_shown
+  intent: build
+
+- id: second-card-reel
+  text: "make the second one a reel"
+  context: clips_shown
+  intent: build
+
+- id: all-four-cards
+  text: "screw it make all four"
+  context: clips_shown
+  intent: build
+
+- id: caption-typo
+  text: "captons r tiny crank em up"
+  context: edit_open
+  intent: change
+
+- id: range-audio
+  text: "can you duck game audio just here?"
+  context: edit_open_ranged
+  intent: change
+
+- id: trim-and-zoom
+  text: "ditch the first three seconds and kill the zoom at 0:08"
+  context: edit_open
+  intent: change
+
+- id: same-style-words
+  text: "big yellow subs with punchier zooms"
+  context: edit_open
+  intent: change
+
+- id: laggy-middle
+  text: "this stretch drags can you tighten it up"
+  context: edit_open_ranged
+  intent: change
+
+- id: plan-revise
+  text: "hold up, leave the mic level alone and just drop the music in the intro"
+  context: plan_open
+  intent: change
+
+- id: other-timestamp
+  text: "48:12 one instead pls"
+  context: edit_open
+  intent: pick_other
+
+- id: second-alternate
+  text: "the second one you offered, use that"
+  context: edit_open
+  intent: pick_other
+
+- id: later-alternate
+  text: "swap to the one an hour and a half in"
+  context: edit_open_ranged
+  intent: pick_other
+
+- id: alternative-vague
+  text: "nah use the other moment"
+  context: edit_open
+  intent: pick_other
+  also: [ask]
+  note: "Two alternatives were offered and the message doesn't identify which."
+
+- id: back-to-before
+  text: "put it back how it was before that last tweak"
+  context: edit_open
+  intent: undo
+
+- id: first-version
+  text: "v1 was better, go back to that"
+  context: edit_open
+  intent: undo
+
+- id: selected-range-global-undo
+  text: "undo the last change to the whole edit real quick"
+  context: edit_open_ranged
+  intent: undo
+
+- id: take-back-last
+  text: "can i get the previous cut back"
+  context: edit_open
+  intent: undo
+
+- id: riot-timestamp
+  text: "when did i start ranting about riot on tuesday"
+  context: empty
+  intent: ask_stream
+
+- id: last-night-recap
+  text: "what even happened after midnight last night"
+  context: empty
+  intent: ask_stream
+
+- id: source-discussion
+  text: "did i mention the patch notes on stream yesterday?"
+  context: edit_open
+  intent: ask_stream
+
+- id: chat-spam
+  text: "when was chat spamming F during the subathon"
+  context: empty
+  intent: ask_stream
+
+- id: source-time
+  text: "what was i saying at 0:08 in the vod"
+  context: empty
+  intent: ask_stream
+
+- id: while-working-recap
+  text: "who did i raid at the end of saturday's stream?"
+  context: working
+  intent: ask_stream
+
+- id: current-runtime
+  text: "how many secs did this end up being"
+  context: edit_open
+  intent: ask_edit
+
+- id: current-style
+  text: "which of my styles is on this one"
+  context: edit_open
+  intent: ask_edit
+
+- id: why-this-bit
+  text: "why'd you land on this fight"
+  context: edit_open
+  intent: ask_edit
+
+- id: orientation
+  text: "is that 9x16?"
+  context: edit_open
+  intent: ask_edit
+
+- id: selected-edit-time
+  text: "what happens at 0:08 in this cut?"
+  context: edit_open_ranged
+  intent: ask_edit
+
+- id: muted-track-question
+  text: "did my discord audio make it into this version?"
+  context: edit_open
+  intent: ask_edit
+
+- id: learn-ref
+  text: "can you learn how this creator does their cuts and captions"
+  context: added_reference
+  intent: style
+
+- id: usual-zooms
+  text: "make zooms a little less wild in my usual style going forward"
+  context: edit_open
+  intent: style
+
+- id: save-reference-style
+  text: "save the look of this as a style i can use again"
+  context: added_reference
+  intent: style
+
+- id: change-default-captions
+  text: "on my default style can you make the captions white for future shorts"
+  context: empty
+  intent: style
+
+- id: reference-implicit
+  text: "this is the vibe i want to steal"
+  context: added_reference
+  intent: style
+  also: [ask]
+  note: "The reference suggests learning a style, but the user may mean to cut new footage in that style."
+
+- id: resolve-timeline
+  text: "can i get this up on the timeline in Resolve"
+  context: edit_open
+  intent: open
+
+- id: finder-output
+  text: "where'd the mp4 land? show me in Finder"
+  context: edit_open
+  intent: open
+
+- id: finder-simple
+  text: "pop open the folder with this cut in it"
+  context: edit_open_ranged
+  intent: open
+
+- id: resolve-short
+  text: "yo send that cut over to davinci so i can finish it"
+  context: edit_open
+  intent: open
+
+- id: eta-typo
+  text: "how mch longer we got"
+  context: working
+  intent: status
+
+- id: current-step
+  text: "are you still looking for the clip or cutting it now"
+  context: working
+  intent: status
+
+- id: hang-check
+  text: "yo did it freeze"
+  context: working
+  intent: status
+
+- id: eta-after-tab
+  text: "back now is my short almost ready"
+  context: working
+  intent: status
+
+- id: first-time
+  text: "ok what can i ask you for in here"
+  context: empty
+  intent: help
+
+- id: starting-with-vods
+  text: "just installed this, what can i do with my vods?"
+  context: empty
+  intent: help
+
+- id: examples
+  text: "gimme a couple examples of stuff i can type"
+  context: empty
+  intent: help
+
+- id: resolve-needed
+  text: "what can you do with resolve closed?"
+  context: empty
+  intent: help
+
+- id: dinner
+  text: "what should i order for dinner"
+  context: empty
+  intent: other
+
+- id: ranked-help
+  text: "write me a jett aim routine"
+  context: empty
+  intent: other
+
+- id: weather-mid-edit
+  text: "is it gonna rain tomorrow in brooklyn"
+  context: working
+  intent: other
+
+- id: resolve-install
+  text: "can you reset my blackmagic account password"
+  context: empty
+  intent: other
+
+- id: discord-rules
+  text: "write rules for my discord server"
+  context: clips_shown
+  intent: other
+
+- id: asked-first
+  text: "first one my bad"
+  context: asked
+  intent: answer
+
+- id: asked-option-text
+  text: "the ranked match sry"
+  context: asked
+  intent: answer
+
+- id: stream-yes
+  text: "yeah go for it"
+  context: answer_shown
+  intent: answer
+  also: [ask]
+  note: "Accepts the offer of a short without choosing among three moments."
+
+- id: stream-third
+  text: "the third one for sure"
+  context: answer_shown
+  intent: answer
+
+- id: stream-no
+  text: "nah i'm good just wanted to know"
+  context: answer_shown
+  intent: answer
+
+- id: asked-short-text
+  text: "bot, the one you said first"
+  context: asked
+  intent: answer
+
+- id: late-vod
+  text: "read last night's vod, the one that went past midnight"
+  context: empty
+  intent: read
+
+- id: pre-read-tuesday
+  text: "can you scan tuesdays stream so its ready later"
+  context: empty
+  intent: read
+
+- id: upload-lone-emoji
+  text: "👆"
+  context: added_footage
+  intent: read
+
+- id: upload-no-text
+  text: ""
+  context: added_footage
+  intent: read
+
+- id: upload-read-only
+  text: "just log what happens in this vod so i can ask about it later"
+  context: added_footage
+  intent: read
+
+- id: halt-mid-work
+  text: "hold up stop the render"
+  context: working
+  intent: stop
+
+- id: cancel-typo
+  text: "cancle that pls"
+  context: working
+  intent: stop
+
+- id: dont-finish
+  text: "kill this job i pulled the wrong vod"
+  context: working
+  intent: stop
+
+- id: stop-short
+  text: "abort"
+  context: working
+  intent: stop
+
+- id: plan-go-ahead
+  text: "yep make those changes"
+  context: plan_open
+  intent: apply
+
+- id: plan-good
+  text: "looks good do it"
+  context: plan_open
+  intent: apply
+
+- id: plan-confirm
+  text: "go ahead with that plan"
+  context: plan_open
+  intent: apply
+
+- id: plan-confirm-exact
+  text: "ok lock those tweaks in"
+  context: plan_open
+  intent: apply
+
+- id: plan-drop
+  text: "bin that plan"
+  context: plan_open
+  intent: discard
+
+- id: plan-keep-current
+  text: "nah leave the cut how it is"
+  context: plan_open
+  intent: discard
+
+- id: plan-nope
+  text: "actually don't do any of those changes"
+  context: plan_open
+  intent: discard
+
+- id: plan-scrap
+  text: "scratch that whole pass"
+  context: plan_open
+  intent: discard
+
+- id: marker-pass
+  text: "do my notes"
+  context: edit_open
+  intent: notes
+
+- id: resolve-marker-notes
+  text: "can you go through the notes i left on my markers in resolve"
+  context: edit_open
+  intent: notes
+
+- id: review-markers
+  text: "take a pass at the review markers on this timeline"
+  context: edit_open
+  intent: notes
+
+- id: notes-plan
+  text: "make plans for the fixes i wrote on the resolve markers"
+  context: edit_open
+  intent: notes

@@ -1,0 +1,149 @@
+- id: outsourced-chaos
+  text: "need one tiktok out of the loudest bit of the charity stream"
+  context: empty
+  intent: edit
+
+- id: day-style
+  text: "wednesday vod. portrait, hard cuts, subtitles like my sweaty style"
+  context: empty
+  intent: edit
+
+- id: wrong-attempt
+  text: "waittt wrong run, cut the pb attempt after i swap controllers"
+  context: working
+  intent: edit
+
+- id: extra-deliverables
+  text: "could you do 3 reels from the duo queue chaos with both our voices in"
+  context: empty
+  intent: edit
+
+- id: match-ref-footage
+  text: "my desk slam from yesterday but edited like the vid i just dropped"
+  context: added_reference
+  intent: edit
+
+- id: raid-options
+  text: "lemme see some highlight contenders from the vod before the raid"
+  context: empty
+  intent: clips
+
+- id: upload-browse
+  text: "anything clippable in this? put a few picks up for me"
+  context: added_footage
+  intent: clips
+
+- id: clip-cards-subset
+  text: "render reels for #1 and #3 actually"
+  context: clips_shown
+  intent: build
+
+- id: clip-cards-selection
+  text: "the checked ones can go straight to resolve as finished shorts"
+  context: clips_shown
+  intent: build
+
+- id: cut-silence
+  text: "dead air in the part i highlighted, snip it out?"
+  context: edit_open_ranged
+  intent: change
+
+- id: downplay-captions
+  text: "subs dont need to take up half the screen lol"
+  context: edit_open
+  intent: change
+
+- id: first-offered-time
+  text: "nvm run the earlier timestamp you gave me"
+  context: edit_open
+  intent: pick_other
+
+- id: restore-pre-tweak
+  text: "last tweak was a miss can we roll it back"
+  context: edit_open_ranged
+  intent: undo
+
+- id: brig-match
+  text: "what time did i switch to brig in monday's vod"
+  context: empty
+  intent: ask_stream
+
+- id: recap-last-half
+  text: "what did we get up to in the back half of friday's stream"
+  context: working
+  intent: ask_stream
+
+- id: caption-reason
+  text: "why are there no subs in this version?"
+  context: edit_open
+  intent: ask_edit
+
+- id: less-shake-default
+  text: "for everything i cut from now on can my regular style have less camera shake"
+  context: edit_open
+  intent: style
+
+- id: learn-pacing
+  text: "grab the pacing from this example and save me a style off it"
+  context: added_reference
+  intent: style
+
+- id: open-current-davinci
+  text: "bring the finished one up in davinci, wanna move a cut by hand"
+  context: edit_open
+  intent: open
+
+- id: before-live-eta
+  text: "think this'll be ready before i go live in ten?"
+  context: working
+  intent: status
+
+- id: from-here
+  text: "what kinda requests does this box take"
+  context: empty
+  intent: help
+
+- id: write-sponsor-invoice
+  text: "can you write up an invoice for my sponsor"
+  context: empty
+  intent: other
+
+- id: choose-remaining-option
+  text: "ranked one, yeah"
+  context: asked
+  intent: answer
+
+- id: choose-listed-middle
+  text: "yup the middle one sounds good"
+  context: answer_shown
+  intent: answer
+
+- id: read-and-wait
+  text: "get sunday's vod ready for questions later, that's all for now"
+  context: empty
+  intent: read
+
+- id: file-only
+  text: "here ya go"
+  context: added_footage
+  intent: read
+
+- id: dont-need-render
+  text: "pull the plug on this render i'm out of time"
+  context: working
+  intent: stop
+
+- id: approve-preview
+  text: "send it, preview's fine"
+  context: plan_open
+  intent: apply
+
+- id: drop-queued-tweaks
+  text: "forget those tweaks we can leave it as is"
+  context: plan_open
+  intent: discard
+
+- id: marker-fix-pass
+  text: "i put all the fixes in timeline marker comments, can you work through em"
+  context: edit_open
+  intent: notes
