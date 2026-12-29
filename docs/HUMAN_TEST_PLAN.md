@@ -277,3 +277,18 @@ setup yet, so that comes up first. What needs you:
 - [ ] **Open in Resolve** on an older card of the same video opens that version, not the newest.
 - [ ] **VoiceOver:** each new reply is read once, and the working line says its step and the time left.
 - [ ] **Close the lid** during an edit and open it again. The edit goes on.
+
+### Changing an edit (ADR 0043)
+
+- [ ] **Ten changes in your own words,** on a real edit. Note any it misses or gets wrong: they become test cases.
+- [ ] **A range in Resolve:** set In and Out, plus button, "Use the range in Resolve", ask for a change, Apply. Only
+  that part changes, and the new timeline opens.
+- [ ] **Notes in Resolve:** three markers with notes and a length, then "do my notes". The plan has a line for each.
+- [ ] **An edit by hand:** move or restyle something in Resolve, then ask for a change. Your edit is still there, and
+  the reply says so.
+- [ ] **An older timeline:** switch Resolve to version 1 after a change, and use a range. It says the part is from
+  version 1 and changes nothing.
+- [ ] **Resolve closed:** plus button, "Pick a part of this edit". The video plays in the panel, the picture follows
+  the handles, and the change lands where you picked.
+- [ ] **Undo and versions:** Undo, then the list behind the title. With Resolve open, its timeline switches too.
+- [ ] **VoiceOver:** the picker's handles read as Start and End with their times.

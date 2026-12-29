@@ -19,8 +19,19 @@
   - **It keeps going** with every window closed and after a restart. A notification says when an edit is ready.
   - **Past edits** each have a chat, also those made before there were chats.
   - The old screens are in Settings, under "Everything else", until the chat can do all of it.
+- **Change an edit by asking (ADR 0043).** "Bigger captions from 0:04 to 0:09 and no zoom at 0:15" gets one plan to
+  apply or discard.
+  - **Only one part:** use the In and Out range or the notes on Resolve's markers. With Resolve closed, pick the part
+    on the video itself, in the panel. Several parts can each have a note.
+  - **Going back:** "undo that", Undo on the change, "go back to version 1", or the list of versions behind the
+    chat's title.
+  - **The same moment again:** "now a square one", "make it 30 seconds".
+  - **Ask about it:** "what did you change?", "how long is it?".
+  - What it doesn't understand it names, and it never guesses.
+- **Plans survive a restart,** and applying one twice makes one version.
 - **A style is optional.** With "No style", your words decide. New installs start there; yours stays as it is.
-- **New RPCs:** `chat.list`, `get`, `send`, `act`, `stop`, `rename`, `delete`, and `chat.event`.
+- **New RPCs:** `chat.list`, `get`, `send`, `act`, `stop`, `rename`, `delete`, `versions`, `use_version`, and
+  `chat.event`. `polish.request` takes several `parts`.
 - **Fixed:** a job that was running when the Mac went to sleep could fail as "couldn't read any of those videos" and
   leave the engine with one worker fewer.
 

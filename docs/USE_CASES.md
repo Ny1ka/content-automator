@@ -1,0 +1,76 @@
+# What Content Automator should handle
+
+Nyika's list (2026-12-29), and where the chat UI stands on each. This is the check for the whole rework, next to
+§8 of `CHAT_UI_SPEC.md`. Update it with each milestone.
+
+**Done** works in the chat and is tested by Claude; what only a person can check is in `HUMAN_TEST_PLAN.md`.
+**Partly** says what's missing. **Old screens** means it works today, but not in the chat yet.
+
+## Starting an edit
+
+| Use case | Status |
+| --- | --- |
+| Add footage, describe the edit, get a finished video | Done (M2) |
+| No preset and no reference, only a description | Done (M2) |
+| A preset picked, or named in the message | Done (M2) |
+| Paste a reference video and copy its style | Done (M2) |
+| Say which part, by time or by what happens | Done (M2) |
+| Search recent streams when no footage is added | Done (M2) |
+| Format, length and number of videos | Partly: format and length (M2). Several videos in one request: M5 |
+| Say what it understood, ask one short question if unsure | Done (M2) |
+
+## Presets
+
+| Use case | Status |
+| --- | --- |
+| Create one from YouTube links | Partly: one is learned as part of an edit (M2). On its own: old screens, M6 |
+| Create one from files on the computer | Partly: the same |
+| Show what it learned, and let me change it | Old screens, M6 |
+| Default, rename, duplicate, delete | Old screens, M6. A style just learned can be renamed in the chat (M2) |
+| Offer to update a preset after repeated changes | Old screens, M6 |
+
+## Finding clips
+
+| Use case | Status |
+| --- | --- |
+| A Twitch VOD link and what to look for | M5. Today a link adds that stream's chat to a recording on the Mac |
+| The same with a recording on the computer | Old screens, M5 |
+| "The best clips", with no description | Old screens, M5 |
+| Each clip with a preview, its time, and why | Old screens, M5 |
+| Pick clips and build them all | Old screens, M5 |
+| Say so when nothing matches | Partly: for an edit (M2). For clips: M5 |
+| Questions about a stream, with times | M5 |
+
+## Changing an edit
+
+| Use case | Status |
+| --- | --- |
+| Select a section in Resolve and change only that | Done (M3). Real Resolve: human test |
+| Comments on several sections, all worked through | Done (M3), as one plan. Real Resolve: human test |
+| The same on the finished video, Resolve closed | Done (M3) |
+| Captions, zooms, cuts, music, sound effects, memes | Partly (M3): common wording works. Long, loose messages are often only half understood (ADR 0043) |
+| See the plan, apply or discard it | Done (M3) |
+| Undo, or go back to any version | Done (M3) |
+| Keep edits made by hand in Resolve | Done (M3). Real Resolve: human test |
+| Swap in a different moment | Done (M2) |
+| Another version of the same clip ("now a square one") | Done (M3) |
+
+## While it works
+
+| Use case | Status |
+| --- | --- |
+| The current step, the time left, and Stop | Done (M2) |
+| Keep working with the window closed, and notify | Partly (M2): the notification opens the app, not that chat yet (M4) |
+| Pick up after a restart | Done (M2, and plans in M3) |
+| Pause while live, continue afterward | Done (M2) |
+| Say what went wrong, and try again | Done (M2) |
+
+## With and without DaVinci Resolve
+
+| Use case | Status |
+| --- | --- |
+| Everything except timeline work with Resolve closed | Partly: all that's in the chat so far. Saving a timeline file: M4 |
+| Open a finished edit as a timeline | Partly: the button (M2). Asking for it in words: M4 |
+| Finish as a video if Resolve closes partway | M4 |
+| Saved chats that can be reopened and continued | Done (M2, M3) |
+| Never change or delete the original footage | Done: footage is only ever read |
