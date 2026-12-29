@@ -12,25 +12,29 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from polish.grammar import COLORS, parse
 from polish.grammar import _target as noun_of  # pyright: ignore[reportPrivateUsage]
-from polish.grammar import parse
 
 from . import guess
-from .refer import CLOCK, EDGE_S, NUM, clock_s, norm, number
+from .refer import CLOCK, EDGE_S, clock_s, norm, number
+from .refer import NUM as _SMALL_NUM
 from .wording import named, plainly, without_reason
 
 Span = tuple[float, float]
 AROUND_S = 1.0  # "at 0:08" is the second before it and the second after (§5)
 
 # How sure `guess` must be. Measured on phrases it had not learned (eval/results/chat_changes.md).
-SURE = 0.4  # to plan what the rules could not read: right 3 times in 4 there, and more often above it
+SURE = 0.35  # to plan what the rules could not read: right 3 times in 4 there, and more often above it
 OVERRULE = (
-    0.4  # to plan something else than what the rules read: right 51 to 95% of the time there, and the rules at most 33%
+    0.5  # to plan something else than what the rules read: right 51 to 95% of the time there, and the rules at most 33%
 )
 CHATTER = 0.5  # to pass over words as not asking for anything
-MAYBE = 0.06  # to be offered as a button
+MAYBE = 0.08  # to be offered as a button
 OFFERS = 3
 
+# "from fifteen to twenty five seconds": dictated times are often in words
+NUM = (r"(?:twenty|thirty|forty|fifty)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|sixty|eleven|twelve|"
+       rf"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|{_SMALL_NUM}")  # fmt: skip
 _SEC = r"s(?:ec\w*)?\b"
 _T = rf"(?:{CLOCK}|(?:{NUM}) ?{_SEC})"
 _COUNT = rf"(?:{NUM}|couple(?: of)?|few)"
@@ -57,16 +61,16 @@ _TIMES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("at", rf"\b(?:at|around|near) (?:the )?({NUM}) ?{_SEC}(?: mark)?"),
         ("at", rf"\b(?:about )?({NUM}) ?{_SEC} in(?:to (?:it|the \w+))?\b(?! the)"),
         ("start", rf"\b(?:right )?(?:{_ON} )(?:the )?(?:very )?{_START}\b(?: of the (?:clip|video|edit|short))?"),
-        ("start", r"(?:^|(?<=[,.;] ))(?:the )?(?:start of the \w+|intro|opening|opener)\b"),
+        ("start", r"(?:^|(?<=[,.;] ))(?:the )?(?:start of the \w+|intro|opening|opener|start(?=:))\b"),
         ("end", rf"\b(?:right )?(?:{_ON} )(?:the )?(?:very )?{_END}\b(?: of the (?:clip|video|edit|short))?"),
-        ("end", r"(?:^|(?<=[,.;] ))(?:the )?(?:end of the \w+|outro)\b"),
+        ("end", r"(?:^|(?<=[,.;] ))(?:the )?(?:end of the \w+|outro|end(?=:))\b"),
         (
             "start",
-            r"\b(?:the |an? )?(?:intro|openin|opening|opener)\b(?= (?:captions?|words|letters|zoom|music|text|sounds?))",
+            r"\b(?:the |an? )?(?:intro|openin|opening|opener)\b(?= (?:captions?|subtitles?|subs|words|letters|zoom|music|text|sounds?))",
         ),
         (
             "end",
-            r"\b(?:the |an? )?(?:outro|closing|ending|end|final)\b(?= (?:captions?|words|letters|zoom|music|text|be\b))",
+            r"\b(?:the |an? )?(?:outro|closing|ending|end|final)\b(?= (?:captions?|subtitles?|subs|words|letters|zoom|music|text|be\b))",
         ),
     )
 )
@@ -76,7 +80,7 @@ _BREAK = re.compile(
 )
 _ALL = re.compile(
     r"\b(?:(?:for|across|over|through|in|on)? ?the (?:whole|entire) (?:thing|video|edit|short|clip|time)|everywhere|"
-    r"throughout|(?:all|the whole) (?:the )?way thr(?:ough|u)|across the short|overall)\b"
+    r"throughout|(?:all|the whole) (?:the )?way thr(?:ough|u)|across the short|overall|entirely|altogether|for good)\b"
 )
 _ASIDE = re.compile(
     r"^(?:(?:ok(?:ay)?|so|hey|yo|bro|dude|ooh+|please|pls|plz|thanks|thank you|ty|lol|lmao|btw|oh|um+|also|and|then|now|just|actually|"
@@ -94,7 +98,8 @@ _ABOUT_THEM = re.compile(
 # Told to do something, even if it's not clear what: that's never passed over without a word.
 _TOLD = re.compile(
     r"^(?:make|add|give|put|get|do|don'?t|use|turn|cut|take|let|have|keep|move|change|fix|try|need|want|more|less|no|"
-    r"can|could|should|swap|show|bring|drop|throw|stick|remove|lose)\b"
+    r"can|could|should|swap|show|bring|drop|throw|stick|remove|lose|extend|shorten|trim|redo|boost|mute|lower|raise|"
+    r"crank|pull|kill|start|end|stop|push|speed|slow|delay|soften|shrink|ease|hold|leave)\b"
 )
 # "cut the clip", "no zoom", "bigger captions": an ask and the thing, and nothing around them. That means what it says.
 _PLAIN = re.compile(
@@ -110,6 +115,17 @@ _HANDS_OFF = re.compile(
     r"|(?:pls |please |but |just )*(?:leave|keep) .*\b(?:alone|as (?:is|it is|they are|it was)|(?:how|the way) (?:it|they) (?:is|are|was|were)|"
     r"the same|unchanged|untouched)\b)"
 )
+# It's good as it is: "my mic is good", "the zooms are great", "love the music drop".
+_LIKED = re.compile(
+    r"^(?:(?:the|my|your|that|those|these|this|all|both|\w+'s) )?(?:[\w'-]+ ){1,4}?(?:is|are|'s|was|were|sounds?|looks?|feels?) "
+    r"(?:(?:all|already|really|so|super|pretty|just|totally|actually) )*(?:fine|good|great|perfect|ok|okay|clean|nice|sick|fire|"
+    r"awesome|amazing|solid)(?: (?:there|here|now|already|as (?:is|it is)|tho|though|btw|to me))*$"
+    r"|^(?:i |we )?(?:really |still |absolutely )?(?:love|like|dig|loved|liked)(?:ing)? (?:the|that|those|how|your|this|these)\b(?!.*\bbut\b)"
+)
+# Whatever else it says: "love the music drop".
+_LOVED = re.compile(
+    r"^(?:i |we )?(?:really |still |absolutely )?(?:love|loved|loving) (?:the|that|those|how|your|this|these)\b(?!.*\bbut\b)"
+)
 # A time that none of the patterns above could place. Without it the change would be made to the whole edit.
 _LOST = re.compile(
     rf"\b{CLOCK}\b|\b(?:at|after|before|from|between|until|till|past|around|near) (?:the |about )?"
@@ -117,6 +133,18 @@ _LOST = re.compile(
 )
 _BW = re.compile(r"\bblack ?(?:and|&|n) ?white\b|\bb ?(?:&|and) ?w\b")
 _THERE = re.compile(r"\b(?:there|that (?:part|bit|section)|the same (?:part|bit|spot|place))$")
+_RIGHT_THERE = re.compile(r"\b(?:right|just) there\b")
+_FACT = re.compile(
+    r"^(?:that |it |this )?(?:is|was|'s) (?:where|when|the (?:first|second|last|moment|part|bit|one)|how)\b"
+)
+_COLORING = re.compile(r"\b(?:saturation|colou?rs?|vivid|gr[ae]y ?scale|bw)\b")
+# What the rules take for something else, said in one way only.
+_SO = (
+    (re.compile(r"\bdrop (the |my |those )?(captions?|subtitles?|subs|words|text|lettering) (lower|down)\b"), r"move \1\2 lower"),
+    (re.compile(r"\b(?:zero|no) (music|song|voice|mic) volume\b"), r"mute the \1"),
+    (re.compile(r"^(?:the )?(zoom|sound|sfx)s? (?:start|come|kick|play|hit|land)s?(?: in)?(?: (?:a|just|the) (?:\w+ )?(?:bit|little|touch|hair|beat))? (?:sooner|earlier)$"), r"\1 earlier"),
+    (re.compile(r"^(?:the )?(zoom|sound|sfx)s? (?:start|come|kick|play|hit|land)s?(?: in)?(?: (?:a|just|the) (?:\w+ )?(?:bit|little|touch|hair|beat))? later$"), r"\1 later"),
+)  # fmt: skip
 _IT = re.compile(r"\b(?:it|them|em|that|those|this|these)\b")
 _VERB = {"remove": "remove", "mute": "mute", "add": "add", "quieter": "quieter", "louder": "louder", "more": "more",
          "less": "less", "bigger": "bigger", "smaller": "smaller"}  # fmt: skip
@@ -224,6 +252,44 @@ def _clauses(t: str, spans: list[Span]) -> list[_Clause]:
     return out
 
 
+# These are always about one end of the edit, said or not.
+_EDGES = {"extend_start footage": "start", "extend_end footage": "end"}
+_GOES_ON = re.compile(
+    r"^(?:(?:then|also|just) )*(?:have|make|let|turn|put|move|get|bring|keep|delay|start|end|give|push|cut|take|drop|show)\b.*\b(?:it|them)\b"
+)
+
+
+def _goes_on(text: str) -> bool:
+    """More about what was just named: "and turn it down"."""
+    return bool(_GOES_ON.match(text)) and named(re.sub(r"\b(?:it|them)\b", " ", text)) is None
+
+
+_LOOK = {
+    "size": r"(?:a (?:bit|little|lot|touch) )?(?:bigger|larger|smaller|tinier)",
+    "color": rf"(?:{'|'.join(COLORS)})",
+    "case": r"(?:in )?(?:all[- ]?caps|uppercase|lower ?case|caps)",
+    "place": r"(?:a (?:bit|little|lot|touch) )?(?:higher|lower)(?: (?:up|down))?",
+}
+_CAPTIONS = r"(?:captions?|captoins|subtitles?|subs|words|text)"
+_LOOKS = re.compile(rf"^(?:(?:{'|'.join(_LOOK.values())}|{_CAPTIONS}|the|my|and) ?)+$")
+
+
+def _looks(c: _Clause) -> list[_Clause]:
+    """ "bigger yellow captions higher up": each of the things it says about how they look, on its own."""
+    if not re.search(rf"\b{_CAPTIONS}\b", c.text) or not _LOOKS.match(c.text):
+        return [c]
+    found = sorted((m.start(), m.group(0)) for rx in _LOOK.values() if (m := re.search(rf"\b{rx}\b", c.text)))
+    if len(found) < 2:
+        return [c]
+    return [_Clause(f"captions {w}", c.span, c.leads, c.joined, c.everywhere) for _, w in found]
+
+
+def _so(text: str) -> str:
+    for rx, said in _SO:
+        text = rx.sub(said, text)
+    return text
+
+
 def _reads(text: str) -> bool:
     return parse(text) is not None
 
@@ -273,9 +339,15 @@ def own_words(said: str) -> str | None:
     return None if _IT.search(t) and named(t) is None else t
 
 
+def says_when(text: str, duration: float) -> bool:
+    """A time in the edit is named."""
+    return bool(_mask(norm(text), duration, set())[1])
+
+
 def split(text: str, duration: float, known: Mapping[str, str] | None = None) -> list[Ask]:
     """The asks in the order they were said. `known`: the user's own words for a change, by `own_words`."""
     points: set[Span] = set()
+    text = re.sub(r"(?<![\d:]):([0-5]\d)\b", r"0:\1", text)  # "at :32"
     t, spans = _mask(_BW.sub("bw", norm(text)), duration, points)
     carried: Span | None = None
     ahead: list[Span] = []  # times said before any words: "at 0:08 and 0:14, no zoom"
@@ -288,10 +360,12 @@ def split(text: str, duration: float, known: Mapping[str, str] | None = None) ->
             else:
                 ahead.append(c.span)
             continue
-        if c.span is None and before is not None and _THERE.search(c.text):
+        if c.span is None and before is not None and (_THERE.search(c.text) or _RIGHT_THERE.search(c.text)):
             c.span = before.span
         elif c.everywhere:
             carried = None
+        elif c.span is None and c.joined and before is not None and not carried and not ahead and _goes_on(c.text):
+            c.span = before.span  # "delay the chime at 0:24 and turn it down": both
         elif c.span is None:
             c.span = ahead[-1] if ahead else carried
             carried = c.span
@@ -307,37 +381,57 @@ def split(text: str, duration: float, known: Mapping[str, str] | None = None) ->
             before = c
     out: list[Ask] = []
     noun: str | None = None
-    for c in placed:
+    head: str | None = None  # "zoom: start sooner, tighter, hold longer"
+    placed = [one for c in placed for one in _looks(c)]
+    for n, c in enumerate(placed):
+        if len(c.text.split()) == 1 and noun_of(c.text) and not _reads(c.text) and n + 1 < len(placed):
+            head = noun = c.text
+            continue
         if _LOST.search(c.text):
             out.append(Ask("", c.text, c.span))
             continue
+        if len(placed) > 1 and _FACT.match(c.text):
+            continue  # "0:16 is where I open the chest"
+        c.text = _so(c.text)
         words = plainly(c.text)
         mine = noun_of(words) or named(c.text)
         short = without_reason(c.text)
+        if head and named(c.text) is None:
+            short = words = _so(f"{head} {short}")
+            mine = head
+        elif mine:
+            head = None
+        same_verb = False
         points_back = bool(_IT.search(short))
         if len(short.split()) <= (9 if points_back else 5):
             last = parse(out[-1].text) if out else None
             own = parse(words)
             vague = own is None or own[0].target == "any" or own[0].action == "color"
-            if mine is None and noun and vague and _reads(f"{noun} {short}"):
-                words = f"{noun} {short}"
+            if mine is None and noun and vague and not _COLORING.search(short) and _reads(f"{noun} {short}"):
+                words = _so(f"{noun} {short}")
             elif (
                 mine and last and not _TOLD.match(short) and not _reads(words) and (verb := _VERB.get(last[-1].action))
             ):
                 words = f"{verb} {short}"  # "delete the music and that end sound"
+                same_verb = _reads(words)
         if len(placed) > 1 and (
             _REMARK.match(c.text) and not _reads(words) or _ABOUT_THEM.match(c.text) and not _reads(c.text)
         ):
             continue  # why, not what
+        if _LOVED.match(c.text) or _LIKED.match(c.text) and not _reads(c.text):
+            noun = mine or noun  # "the captions are good but make them bigger"
+            continue
         if _HANDS_OFF.match(c.text):
             if len(placed) == 1:
                 out.append(Ask("", c.text, c.span))
             continue
         theirs = (known or {}).get(own_words(c.text) or "")
-        likely = (theirs, ()) if theirs else _likely(short, words, noun)
+        likely = (theirs, ()) if theirs else (words, ()) if same_verb else _likely(short, words, noun)
         if likely is None and len(placed) > 1:
             continue
         words, maybe = likely or (words, ())
+        if c.span is None and (at := _EDGES.get(guess.label_of(words) or "")):
+            c.span = (0.0, min(EDGE_S, duration)) if at == "start" else (max(0.0, duration - EDGE_S), duration)
         mine = noun_of(words) or mine
         if out and _said_already(out[-1].text, words):
             if out[-1].span == c.span:

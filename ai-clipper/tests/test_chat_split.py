@@ -80,3 +80,37 @@ def test_the_dev_cases_stay_read() -> None:
         want, (got, _) = wanted(c), read(c["text"])
         right += not _missing(want, got) and not _missing(got, want)
     assert right / len(cases) >= 0.8
+
+
+def told(text: str) -> list[tuple[str, tuple[float, float] | None]]:
+    """(the change the grammar reads, where) for each ask."""
+    out: list[tuple[str, tuple[float, float] | None]] = []
+    for a in split(text, 40.0):
+        out += [(f"{i.action} {i.target}", a.span) for i in parse(a.text) or []]
+    return out
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("my mic is good, music is too loud", [("quieter music", None)]),
+        ("love the music drop. bigger captions", [("bigger captions", None)]),
+        ("the captions are good but make them bigger", [("bigger captions", None)]),
+        ("0:16 is where i open the chest, no zoom at 0:20", [("remove zoom", (19.0, 21.0))]),
+        ("from fifteen to twenty five seconds no captions", [("remove captions", (15.0, 25.0))]),
+        ("no zoom at :32", [("remove zoom", (31.0, 33.0))]),
+        ("delay the chime at 0:24 and turn it down", [("later sfx", (23.0, 25.0)), ("quieter sfx", (23.0, 25.0))]),
+        ("zoom: start sooner, tighter", [("earlier zoom", None), ("more zoom", None)]),
+        ("drop the subs lower", [("lower captions", None)]),
+    ],
+)
+def test_loose_wording(text: str, want: list[tuple[str, tuple[float, float] | None]]) -> None:
+    assert told(text) == want
+
+
+def test_several_looks_at_once_are_several_asks() -> None:
+    assert [a.text for a in split("bigger yellow captions higher up", 40.0)] == [
+        "captions bigger",
+        "captions yellow",
+        "captions higher up",
+    ]

@@ -1,4 +1,38 @@
-# Reading change requests in the chat (milestones 3 and 4)
+# Reading change requests in the chat (milestones 3 to 5)
+
+## Milestone 5 (2026-12-29)
+
+A third bank of phrases, rules from a new practice set (`dev3`), and new cut-offs (`SURE` 0.35, `OVERRULE` 0.5, `MAYBE`
+0.08) fitted on the practice sets. `heldout3` is new and was never read. Decisions are in ADR 0046.
+
+| Set | Fully right | Asks found | Wrong | Not read | Offered as a button |
+| --- | --- | --- | --- | --- | --- |
+| dev (60, tuned on) | 60 → 60 | 116 → 116 of 116 | 0 → 0 | 1 | 0 |
+| dev2 (60, tuned on) | 50 → 50 | 118 → 120 of 129 | 5 → 5 | 5 | 3 |
+| dev3 (100, tuned on) | 55 → 69 | 154 → 170 of 203 | 29 → 10 | 31 | 17 |
+| held out (25) | 12 → 15 | 40 → 42 of 53 | 5 → 6 | 5 | 3 |
+| held out 2 (60) | 44 → 45 | 106 → 107 of 120 | 13 → 12 | 10 | 3 |
+| held out 3 (80) | 55 → 55 | 139 → 138 of 161 | 20 → 22 | 19 | 3 |
+
+**Held out together: 111 → 115 of 165 right, 285 → 287 of 334 found, 38 → 40 wrong.** dev3 got much better and the
+held-out sets didn't: rules only help the messages they're written for.
+
+The classifier alone, tested on a bank it didn't learn from: a 65.7 → 73.3% right, b 55.4 → 62.8%, c 54.9%. It took 58%
+of bank c's remarks for a change ("my mic is good"), which is what the new rules for remarks are for.
+
+**Apple's on-device model, choosing from the classifier's best few.** On 60 phrases it was unsure of (bank b):
+
+| How it was asked | Right | Classifier alone |
+| --- | --- | --- |
+| One phrase, lettered choices and "nothing" | 63% | 48% |
+| One phrase, choices in words | 50% | 48% |
+| Three phrases in one question | 38% | 48% |
+
+The first, planning a change only when both agreed: dev3 found 11 more and planned 2 more wrong (with the final rules),
+but the held-out sets together found 6 more and planned 9 more wrong, with no message more right. Not kept. Qwen 2B was right 39% of
+the time.
+
+The rest of this page is milestones 3 and 4, with their cut-offs.
 
 `uv run python -m eval.change_eval --set dev|dev2|heldout|heldout2 [--rules]`, 2026-12-29. The messages were written by
 Codex without seeing the code, for a 40-second edit. They're harder than what people usually type: slang, typos, up to

@@ -1,9 +1,9 @@
 """Teach `chat/guess.py` its phrases, and measure it on wording it hasn't seen.
 
-    uv run python -m eval.train_guess            # both banks → chat/data/guess.npz
-    uv run python -m eval.train_guess --check    # learn from one bank, test on the other, and the other way round
+    uv run python -m eval.train_guess            # every bank → chat/data/guess.npz
+    uv run python -m eval.train_guess --check    # leave each bank out in turn, and test on it
 
-The two banks were written separately, so each is unseen wording for the other. Same phrases in, same weights out.
+The banks were written separately, so each is unseen wording for the others. Same phrases in, same weights out.
 """
 
 from __future__ import annotations
@@ -71,10 +71,13 @@ def save(weights: F32, bias: F32, labels: list[str]) -> None:
     np.savez_compressed(guess.MODEL, weights=small, scale=scale, bias=bias, labels=labels, made_from=guess.made_from())
 
 
-def _check(way: tuple[str, str]) -> str:
-    a, b = (bank(w) for w in way)
-    weights, bias, labels = train([a])
-    said, y = rows([b], labels)
+def banks() -> list[str]:
+    return [f.stem.removeprefix("phrases_") for f in sorted(guess.DATA.glob("phrases_*.yaml"))]
+
+
+def _check(out: str) -> str:
+    weights, bias, labels = train([bank(b) for b in banks() if b != out])
+    said, y = rows([bank(out)], labels)
     p = guess.matrix(said) @ weights + bias
     p = np.exp(p - p.max(axis=1, keepdims=True))
     p /= p.sum(axis=1, keepdims=True)
@@ -84,17 +87,19 @@ def _check(way: tuple[str, str]) -> str:
     sure = "; ".join(
         f"over {t:.0%} sure: {(top > t).mean():.0%} of them, {right[top > t].mean():.0%} right" for t in (0.5, 0.7)
     )
-    return f"learned {way[0]}, tested on {way[1]}: {right.mean():.1%} right, {three.mean():.1%} in the top 3; {sure}"
+    talk = y == labels.index(guess.NOTHING)
+    return (f"without {out}, tested on it: {right.mean():.1%} right, {three.mean():.1%} in the top 3; {sure}; "
+            f"{1 - right[talk].mean():.0%} of its remarks taken for a change")  # fmt: skip
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true")
     if ap.parse_args().check:
-        with ProcessPoolExecutor(2) as pool:
-            print("\n".join(pool.map(_check, [("a", "b"), ("b", "a")])))
+        with ProcessPoolExecutor(3) as pool:
+            print("\n".join(pool.map(_check, banks())))
         return
-    save(*train([bank("a"), bank("b")]))
+    save(*train([bank(b) for b in banks()]))
     print(f"{guess.MODEL} {guess.MODEL.stat().st_size / 1e6:.1f} MB")
 
 

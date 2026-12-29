@@ -1,0 +1,662 @@
+- id: d3-001
+  text: "0:20 put a side-eye gif and a record scratch"
+  parts:
+    - at: [19, 21]
+      do: ["add media", "add sfx"]
+
+- id: d3-002
+  text: "cut 0:05–0:08 footage. close the speech gaps after 0:25."
+  parts:
+    - at: [5, 8]
+      do: ["cut footage"]
+    - at: [25, 40]
+      do: ["cut_pauses footage"]
+
+- id: d3-003
+  text: "no zooms please. subtitles up higher."
+  parts:
+    - at: all
+      do: ["remove zoom", "higher captions"]
+
+- id: d3-004
+  text: "I want the music volume at zero for the stretch from 0:08 to 0:14, then back up where it was."
+  # why: Returning to the previous level marks the end of the mute.
+  parts:
+    - at: [8, 14]
+      do: ["mute music"]
+
+- id: d3-005
+  text: "bring the whole edit in a touch earlier so we have more footage up front, then put the team logo up at 0:21"
+  parts:
+    - at: [0, 3]
+      do: ["extend_start footage"]
+    - at: [20, 22]
+      do: ["add media"]
+
+- id: d3-006
+  text: "need that lil bloop at 0:31 a beat sooner"
+  parts:
+    - at: [30, 32]
+      do: ["earlier sfx"]
+
+- id: d3-007
+  text: "Go through the entire edit and close up the pauses between my lines. Bring the mic up and get rid of the zooms too."
+  parts:
+    - at: all
+      do: ["cut_pauses footage", "louder voice", "remove zoom"]
+
+- id: d3-008
+  text: "At the start can we roll in a bit of the footage from before the current cut? Then at the end lose the photo overlay and go back to normal colors. The chime there is perfect."
+  parts:
+    - at: [0, 3]
+      do: ["extend_start footage"]
+    - at: [37, 40]
+      do: ["remove media", "restore_color picture"]
+
+- id: d3-009
+  text: "0:13 is the whiff. give it a squeak"
+  parts:
+    - at: [12, 14]
+      do: ["add sfx"]
+
+- id: d3-010
+  text: "Lose the song and pull the dead air."
+  parts:
+    - at: all
+      do: ["remove music", "cut_pauses footage"]
+
+- id: d3-011
+  text: "redo the auto subitles pls"
+  parts:
+    - at: all
+      do: ["regenerate captions"]
+
+- id: d3-012
+  text: "At the start I'd like the photo of my setup taken off the screen entirely."
+  parts:
+    - at: [0, 3]
+      do: ["remove media"]
+
+- id: d3-013
+  text: "At 0:16 the zoom is still showing half the room. Go closer on my face there so you can see my eyes."
+  parts:
+    - at: [15, 17]
+      do: ["more zoom"]
+
+- id: d3-014
+  text: "first five seconds, mute my mic and lose the captions"
+  parts:
+    - at: [0, 5]
+      do: ["mute voice", "remove captions"]
+
+- id: d3-015
+  text: "got any room to turn my mic up?"
+  parts:
+    - at: all
+      do: ["louder voice"]
+
+- id: d3-016
+  text: "I want the whole edit in black and white with the subtitles in all caps, and can you fit the full images in the overlays?"
+  parts:
+    - at: all
+      do: ["bw picture", "uppercase captions", "fit_whole media"]
+
+- id: d3-017
+  text: "first five seconds can you take out the swoosh and then from fifteen to twenty seconds make the captions a bit bigger"
+  parts:
+    - at: [0, 5]
+      do: ["remove sfx"]
+    - at: [15, 20]
+      do: ["bigger captions"]
+
+- id: d3-018
+  text: "I'm keeping the beat. Can you dial back how far the zooms go and give the game a bit more saturation throughout?"
+  parts:
+    - at: all
+      do: ["less zoom", "saturate picture"]
+
+- id: d3-019
+  text: "The scores are legible already. From 0:08 to 0:12 cut that stretch out. At 0:19 make the whole scoreboard pic fit and hold the zoom longer. At the end let the footage run on a little."
+  parts:
+    - at: [8, 12]
+      do: ["cut footage"]
+    - at: [18, 20]
+      do: ["fit_whole media", "longer zoom"]
+    - at: [37, 40]
+      do: ["extend_end footage"]
+
+- id: d3-020
+  text: "at 0:35 boost saturation, scoot the click sound earlier"
+  parts:
+    - at: [34, 36]
+      do: ["saturate picture", "earlier sfx"]
+
+- id: d3-021
+  text: "start that 0:09 zoom a smidge later"
+  parts:
+    - at: [8, 10]
+      do: ["later zoom"]
+
+- id: d3-022
+  text: "okay could you get rid of the zoom at the start and have the first five seconds of footage in gray scale"
+  parts:
+    - at: [0, 3]
+      do: ["remove zoom"]
+    - at: [0, 5]
+      do: ["bw picture"]
+
+- id: d3-023
+  text: "any chance you could swap that meme at 0:14 for the confused cat one and pull the captions down a little there"
+  parts:
+    - at: [13, 15]
+      do: ["swap media", "lower captions"]
+
+- id: d3-024
+  text: "bigger subs all caps pls"
+  parts:
+    - at: all
+      do: ["bigger captions", "uppercase captions"]
+
+- id: d3-025
+  text: "the punch in at 0:26 hangs there too long"
+  parts:
+    - at: [25, 27]
+      do: ["shorter zoom"]
+
+- id: d3-026
+  text: "at 0:18 no inset photo and zero music volume pls"
+  parts:
+    - at: [17, 19]
+      do: ["remove media", "mute music"]
+
+- id: d3-027
+  text: "i wanna see the corners of the reaction pics for once lol, they're getting eaten by the frame"
+  parts:
+    - at: all
+      do: ["fit_whole media"]
+
+- id: d3-028
+  text: "Smaller white captoins. Timer's fine."
+  parts:
+    - at: all
+      do: ["smaller captions", "color captions"]
+
+- id: d3-029
+  text: "that thud at 0:22 is agressively loud"
+  parts:
+    - at: [21, 23]
+      do: ["quieter sfx"]
+
+- id: d3-030
+  text: "for the last four seconds of the clip lower the beat a bit and ease off my mic level a little too"
+  parts:
+    - at: [36, 40]
+      do: ["quieter music", "quieter voice"]
+
+- id: d3-031
+  text: "From 0:11 to 0:17 mute my mic and the music, take the words off screen and make the game black and white. Game audio's fine there."
+  parts:
+    - at: [11, 17]
+      do: ["mute voice", "mute music", "remove captions", "bw picture"]
+
+- id: d3-032
+  text: "make the pics fit and the sfx louder"
+  parts:
+    - at: all
+      do: ["fit_whole media", "louder sfx"]
+
+- id: d3-033
+  text: "end: add applause, boost music, extend footage"
+  parts:
+    - at: [37, 40]
+      do: ["add sfx", "louder music", "extend_end footage"]
+
+- id: d3-034
+  text: "i'm reading chat at 0:11. could you add a zoom there, give the music zero volume for the first five seconds, and put the subtitles up higher throughout"
+  parts:
+    - at: [10, 12]
+      do: ["add zoom"]
+    - at: [0, 5]
+      do: ["mute music"]
+    - at: all
+      do: ["higher captions"]
+
+- id: d3-035
+  text: "pull the song, kill the sfx, mic up"
+  parts:
+    - at: all
+      do: ["remove music", "remove sfx", "louder voice"]
+
+- id: d3-036
+  text: "0:12 zoom should snap in. subtitles higher there too"
+  parts:
+    - at: [11, 13]
+      do: ["punch zoom", "higher captions"]
+
+- id: d3-037
+  text: "Could we bump up the saturation across the whole clip? The turf looks pretty washed out on my monitor."
+  parts:
+    - at: all
+      do: ["saturate picture"]
+
+- id: d3-038
+  text: "0:11 zoom out sooner. start the 0:06 zoom later."
+  # why: Zooming out sooner shortens the first named zoom. The later start applies to the other zoom.
+  parts:
+    - at: [10, 12]
+      do: ["shorter zoom"]
+    - at: [5, 7]
+      do: ["later zoom"]
+
+- id: d3-039
+  text: "subtitles lower, smaller, lowercase. thx"
+  parts:
+    - at: all
+      do: ["lower captions", "smaller captions", "lowercase captions"]
+
+- id: d3-040
+  text: "my mic is good, the sound effects need to be louder and the song needs to come up too, across the whole edit"
+  parts:
+    - at: all
+      do: ["louder sfx", "louder music"]
+
+- id: d3-041
+  text: "could we drop the background song from the project, back off on the saturation and rerun the automatic subtitles for the whole thing please"
+  parts:
+    - at: all
+      do: ["remove music", "desaturate picture", "regenerate captions"]
+
+- id: d3-042
+  text: "After 0:22 make my voice quieter. At 0:30 swap the photo for the end screen from stream, and make the zoom there snap in faster. The beat is fine."
+  parts:
+    - at: [22, 40]
+      do: ["quieter voice"]
+    - at: [29, 31]
+      do: ["swap media", "punch zoom"]
+
+- id: d3-043
+  text: "ease into zooms, zoom less far, richer game colors"
+  parts:
+    - at: all
+      do: ["smooth zoom", "less zoom", "saturate picture"]
+
+- id: d3-044
+  text: "bigger subtitles at the end, smaller at the start"
+  parts:
+    - at: [37, 40]
+      do: ["bigger captions"]
+    - at: [0, 3]
+      do: ["smaller captions"]
+
+- id: d3-045
+  text: "0:16 is where I open the chest. Can that zoom start later and end sooner, can that ding play earlier, and can you use the loot table screenshot instead of the photo that's there?"
+  # why: The zoom start and end requests both apply to the zoom at 0:16.
+  parts:
+    - at: [15, 17]
+      do: ["later zoom", "shorter zoom", "earlier sfx", "swap media"]
+
+- id: d3-046
+  text: "The whole screnshot should fit inside the frame at 0:28. At the end, leave in another second of footage, my facecam is cracking me up."
+  parts:
+    - at: [27, 29]
+      do: ["fit_whole media"]
+    - at: [37, 40]
+      do: ["extend_end footage"]
+
+- id: d3-047
+  text: "Um could you just take out the actual footage from ten seconds to fourteen seconds in this cut please"
+  parts:
+    - at: [10, 14]
+      do: ["cut footage"]
+
+- id: d3-048
+  text: "I'd like the beep at 0:26 to come in just a hair sooner. Also clip out the footage between 0:02 and 0:05."
+  parts:
+    - at: [25, 27]
+      do: ["earlier sfx"]
+    - at: [2, 5]
+      do: ["cut footage"]
+
+- id: d3-049
+  text: "0:13 drop photo, lower music, restore original game colors"
+  parts:
+    - at: [12, 14]
+      do: ["remove media", "quieter music", "restore_color picture"]
+
+- id: d3-050
+  text: "could the cash register at 0:17 hit later"
+  parts:
+    - at: [16, 18]
+      do: ["later sfx"]
+
+- id: d3-051
+  text: "ease into the intro zoom and have it start sooner"
+  parts:
+    - at: [0, 3]
+      do: ["smooth zoom", "earlier zoom"]
+
+- id: d3-052
+  text: "Can you start the footage a second sooner? Right now it opens halfway through me saying my own name."
+  parts:
+    - at: [0, 3]
+      do: ["extend_start footage"]
+
+- id: d3-053
+  text: "don't touch the music level. in the last four seconds put the words in lowercase and move them higher, then at 0:27 turn the notification sound down and delay it just a bit"
+  parts:
+    - at: [36, 40]
+      do: ["lowercase captions", "higher captions"]
+    - at: [26, 28]
+      do: ["quieter sfx", "later sfx"]
+
+- id: d3-054
+  text: "delay the chime at 0:24 and turn it down"
+  parts:
+    - at: [23, 25]
+      do: ["later sfx", "quieter sfx"]
+
+- id: d3-055
+  text: "can the zooms stop getting all up in my face"
+  parts:
+    - at: all
+      do: ["less zoom"]
+
+- id: d3-056
+  text: "in the first six seconds i want actual color back and at 0:29 clear the overaly pic off the screen please"
+  parts:
+    - at: [0, 6]
+      do: ["restore_color picture"]
+    - at: [28, 30]
+      do: ["remove media"]
+
+- id: d3-057
+  text: "at 0:06 delay pop, soften zoom entry, shrink subs"
+  parts:
+    - at: [5, 7]
+      do: ["later sfx", "smooth zoom", "smaller captions"]
+
+- id: d3-058
+  text: "please set the music volume to zero from 0:09 to 0:15 and bring my voice up there, that's the callout we won on"
+  parts:
+    - at: [9, 15]
+      do: ["mute music", "louder voice"]
+
+- id: d3-059
+  text: "0:19 zoom: start sooner, tighter, hold longer"
+  parts:
+    - at: [18, 20]
+      do: ["earlier zoom", "more zoom", "longer zoom"]
+
+- id: d3-060
+  text: "Between 0:18 and 0:24 give me all caps and a little less color in the footage. The picture-in-picture is good there."
+  parts:
+    - at: [18, 24]
+      do: ["uppercase captions", "desaturate picture"]
+
+- id: d3-061
+  text: "Back the music down a couple of notches across the clip, my alerts are at a good level."
+  parts:
+    - at: all
+      do: ["quieter music"]
+
+- id: d3-062
+  text: "love the music drop. put the end subtitles lower"
+  # why: The music drop is praise. The end scopes the subtitles.
+  parts:
+    - at: [37, 40]
+      do: ["lower captions"]
+
+- id: d3-063
+  text: "redo subtitles, make em all lowercase"
+  parts:
+    - at: all
+      do: ["regenerate captions", "lowercase captions"]
+
+- id: d3-064
+  text: "drop the subs lower and turn me down a touch"
+  parts:
+    - at: all
+      do: ["lower captions", "quieter voice"]
+
+- id: d3-065
+  text: "At the end give us another second of the footage, my duo's laugh gets chopped off."
+  parts:
+    - at: [37, 40]
+      do: ["extend_end footage"]
+
+- id: d3-066
+  text: "bigger yellow captions higher up pls"
+  parts:
+    - at: all
+      do: ["bigger captions", "color captions", "higher captions"]
+
+- id: d3-067
+  text: "Please run the captions again across the clip and make the backing track quieter. Game audio is sitting just right."
+  parts:
+    - at: all
+      do: ["regenerate captions", "quieter music"]
+
+- id: d3-068
+  text: "kill the song track entirely thx"
+  parts:
+    - at: all
+      do: ["remove music"]
+
+- id: d3-069
+  text: "the zoom at 0:23 can stay punched in half a second longer and could we go closer on the zoom at 0:34"
+  parts:
+    - at: [22, 24]
+      do: ["longer zoom"]
+    - at: [33, 35]
+      do: ["more zoom"]
+
+- id: d3-070
+  text: "ease into the zooms and ease up on saturation"
+  parts:
+    - at: all
+      do: ["smooth zoom", "desaturate picture"]
+
+- id: d3-071
+  text: "Can you take off the zoom at the start, make the captions lime green throughout, put in the spinning chair gif at 0:18 and bring my voice up for the last three seconds?"
+  parts:
+    - at: [0, 3]
+      do: ["remove zoom"]
+    - at: all
+      do: ["color captions"]
+    - at: [17, 19]
+      do: ["add media"]
+    - at: [37, 40]
+      do: ["louder voice"]
+
+- id: d3-072
+  text: "can we turn down all the added sound effects and bring the music up a little and could the words sit lower everywhere"
+  parts:
+    - at: all
+      do: ["quieter sfx", "louder music", "lower captions"]
+
+- id: d3-073
+  text: "bring in more footage before the start. drop the music."
+  parts:
+    - at: [0, 3]
+      do: ["extend_start footage"]
+    - at: all
+      do: ["remove music"]
+
+- id: d3-074
+  text: "0:04, louder pop and tighter zoom. Nice save."
+  parts:
+    - at: [3, 5]
+      do: ["louder sfx", "more zoom"]
+
+- id: d3-075
+  text: "Set the subtitles in lowecase throughout, please. I like the size they're at already."
+  parts:
+    - at: all
+      do: ["lowercase captions"]
+
+- id: d3-076
+  text: "first five seconds: black and white, captions off, mic muted"
+  parts:
+    - at: [0, 5]
+      do: ["bw picture", "remove captions", "mute voice"]
+
+- id: d3-077
+  text: "okay uh can you take my mic level down across the clip and lose the picture overlays, the zooms are good"
+  parts:
+    - at: all
+      do: ["quieter voice", "remove media"]
+
+- id: d3-078
+  text: "first four seconds, let's do black and white"
+  parts:
+    - at: [0, 4]
+      do: ["bw picture"]
+
+- id: d3-079
+  text: "the ding around 0:12 can wait a fraction longer, and the zoom right there could settle in a little more gently"
+  parts:
+    - at: [11, 13]
+      do: ["later sfx", "smooth zoom"]
+
+- id: d3-080
+  text: "can we take the dead spots between my sentences out across the clip? the pauses feel way longer on replay"
+  parts:
+    - at: all
+      do: ["cut_pauses footage"]
+
+- id: d3-081
+  text: "from ten to eighteen seconds can we close up the gaps in my speech and can we mute my commentary at the end"
+  parts:
+    - at: [10, 18]
+      do: ["cut_pauses footage"]
+    - at: [37, 40]
+      do: ["mute voice"]
+
+- id: d3-082
+  text: "0:06 is the first jump. Put a frog gif there and add a boing. From 0:19 to 0:24 redo the auto captions and make them a little bigger."
+  parts:
+    - at: [5, 7]
+      do: ["add media", "add sfx"]
+    - at: [19, 24]
+      do: ["regenerate captions", "bigger captions"]
+
+- id: d3-083
+  text: "at the end snap the zoom in and hold it longer"
+  parts:
+    - at: [37, 40]
+      do: ["punch zoom", "longer zoom"]
+
+- id: d3-084
+  text: "Can that zoom around 0:19 start a little ahead of where it kicks in right now?"
+  parts:
+    - at: [18, 20]
+      do: ["earlier zoom"]
+
+- id: d3-085
+  text: "okay from 0:04 to 0:09 cut out just the gaps between what i'm saying, that's the bit about ping. at 0:23 go easier on how close the zoom gets and turn the impact sound up. also get rid of the song entirely"
+  parts:
+    - at: [4, 9]
+      do: ["cut_pauses footage"]
+    - at: [22, 24]
+      do: ["less zoom", "louder sfx"]
+    - at: all
+      do: ["remove music"]
+
+- id: d3-086
+  text: "The chat box is up there at the start. Could we get the subtitles a bit closer to the bottom?"
+  # why: The opening chat box locates the subtitle change.
+  parts:
+    - at: [0, 3]
+      do: ["lower captions"]
+
+- id: d3-087
+  text: "at 0:33 let that zoomed shot sit longer"
+  parts:
+    - at: [32, 34]
+      do: ["longer zoom"]
+
+- id: d3-088
+  text: "Could the first five seconds be a little less saturatd and have smaller lettering? At 0:24 take out the swoosh and at 0:36 turn the backing track up a bit."
+  parts:
+    - at: [0, 5]
+      do: ["desaturate picture", "smaller captions"]
+    - at: [23, 25]
+      do: ["remove sfx"]
+    - at: [35, 37]
+      do: ["louder music"]
+
+- id: d3-089
+  text: "It goes sepia after 0:30. Could you bring the original game colors back from there to the end?"
+  parts:
+    - at: [30, 40]
+      do: ["restore_color picture"]
+
+- id: d3-090
+  text: "no buzzer in the first five seconds"
+  parts:
+    - at: [0, 5]
+      do: ["remove sfx"]
+
+- id: d3-091
+  text: "0:10 add cat gif, quieter bell, blue captions"
+  parts:
+    - at: [9, 11]
+      do: ["add media", "quieter sfx", "color captions"]
+
+- id: d3-092
+  text: "ditch the sound effects and put the game colors back"
+  parts:
+    - at: all
+      do: ["remove sfx", "restore_color picture"]
+
+- id: d3-093
+  text: "at 0:28 can you replace the pic we've got on screen with the screenshot of the empty inventory"
+  parts:
+    - at: [27, 29]
+      do: ["swap media"]
+
+- id: d3-094
+  text: "start in grayscale. colors back after 0:27"
+  parts:
+    - at: [0, 3]
+      do: ["bw picture"]
+    - at: [27, 40]
+      do: ["restore_color picture"]
+
+- id: d3-095
+  text: "can my mic and the music both come up"
+  parts:
+    - at: all
+      do: ["louder voice", "louder music"]
+
+- id: d3-096
+  text: "music's fine, subtitles gotta go"
+  parts:
+    - at: all
+      do: ["remove captions"]
+
+- id: d3-097
+  text: "at :32 swap in the dog pic and show it uncropped"
+  parts:
+    - at: [31, 33]
+      do: ["swap media", "fit_whole media"]
+
+- id: d3-098
+  text: "Please turn the music up from 0:16 to 0:20 and make the subtitles lowercase for the last five seconds."
+  parts:
+    - at: [16, 20]
+      do: ["louder music"]
+    - at: [35, 40]
+      do: ["lowercase captions"]
+
+- id: d3-099
+  text: "the memes are funny lol. could the subtitles be blue and a bit higher through the whole clip?"
+  parts:
+    - at: all
+      do: ["color captions", "higher captions"]
+
+- id: d3-100
+  text: "At 0:07 put in a camera shutter sound and zoom in a bit there. That's the first time the boss turns around."
+  parts:
+    - at: [6, 8]
+      do: ["add sfx", "add zoom"]

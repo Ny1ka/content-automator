@@ -27,7 +27,8 @@ from polish.grammar import parse
 
 HERE = Path(__file__).parent
 FILES = {"dev": HERE / "change_cases.yaml", "dev2": HERE / "change_cases_dev2.yaml", "heldout": HERE / "change_cases_heldout.yaml",
-         "heldout2": HERE / "change_cases_heldout2.yaml"}  # fmt: skip
+         "heldout2": HERE / "change_cases_heldout2.yaml", "dev3": HERE / "change_cases_dev3.yaml",
+         "heldout3": HERE / "change_cases_heldout3.yaml"}  # fmt: skip
 LENGTH_S = 40.0
 NEAR_S = 1.0
 _SAME = {"remove footage": "cut footage", "cut any": "cut footage"}
@@ -57,7 +58,7 @@ def read(text: str) -> tuple[list[Got], list[list[Got]]]:
         return [(span or (0.0, LENGTH_S), _plain(i.action, i.target)) for i in parse(words) or []]
 
     asks = split(text, LENGTH_S)
-    unread = [[g for m in a.maybe for g in got(m, a.span)] for a in asks if parse(a.text) is None]
+    unread = [[g for m in a.maybe[:3] for g in got(m, a.span)] for a in asks if parse(a.text) is None]
     return [g for a in asks for g in got(a.text, a.span)], unread
 
 

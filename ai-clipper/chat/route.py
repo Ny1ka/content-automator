@@ -314,11 +314,13 @@ def _says_a_change(t: str) -> bool:
     its words look like ("make the…" is close to "make them"), that's what it is."""
     from polish.grammar import parse
 
-    from .split import split
+    from .split import says_when, split
 
     if _PLAIN_QUESTION.match(t) or _NEW_THING.search(t):
         return False
-    return any(a.span is not None and parse(a.text) is not None for a in split(t, _LONGEST_EDIT_S))
+    return says_when(t, _LONGEST_EDIT_S) and any(
+        a.span is not None and parse(a.text) is not None for a in split(t, _LONGEST_EDIT_S)
+    )
 
 
 def _likely_a_change(t: str, sure: float) -> bool:

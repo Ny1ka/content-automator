@@ -20,6 +20,8 @@ EVENING = 17
 _UNITS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
     "a couple": 2, "a few": 3, "couple": 2, "few": 3,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
+    "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
 }  # fmt: skip
 _ORD = {
     "first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4, "fifth": 5, "5th": 5,
@@ -36,6 +38,8 @@ def norm(text: str) -> str:
 
 
 def number(word: str) -> int:
+    if m := re.fullmatch(r"(twenty|thirty|forty|fifty)[- ](\w+)", word):
+        return _UNITS[m.group(1)] + _UNITS[m.group(2)]
     return _UNITS[word] if word in _UNITS else int(word)
 
 
@@ -67,6 +71,19 @@ def picks(text: str, n: int) -> list[int] | None:
             found = [n]
     out = sorted({k - 1 for k in found if 1 <= k <= n})
     return out or None
+
+
+_VIDEO = r"one|short|edit|video|clip|tiktok|reel"
+ONE_OF = rf"\b(?:the )?({_ORD_RX}|last) (?:{_VIDEO})\b|\b(?:{_VIDEO}|number|#) ?(\d)\b(?! ?(?:s|sec|min))"
+
+
+def one_of(text: str, n: int) -> int | None:
+    """Which of the `n` videos just made a message is about: "in the second one", "short 2", "the last video".
+    "The second zoom" is about none of them."""
+    if (m := re.search(ONE_OF, norm(text))) is None:
+        return None
+    i = int(m.group(2)) if m.group(2) else n if m.group(1) == "last" else _ORD[m.group(1)]
+    return i - 1 if 1 <= i <= n else None
 
 
 def match_option(text: str, labels: Sequence[str]) -> int | None:
