@@ -38,6 +38,15 @@
   - **A Twitch link** finds the recording of that stream on your Mac.
 - **Ask about a stream (ADR 0047).** "What did I say about the bridge?", "what happened at 1:20:00?", "how many times did I
   say no way?". Answers come with times and quotes, from what's on this Mac.
+- **Styles by asking (ADR 0048).** "From now on, bigger captions" or "never use zooms" changes your usual style, with an
+  Undo. Learn, rename, copy, list and delete styles in the chat too. Deleting asks first.
+  - **It notices:** make the same change three times and it asks if you want it in your style.
+  - **Empty spots:** when an edit has a place for a picture and nothing to put there, it asks what should go in it.
+- **Settings are pages (ADR 0048).** Nine rows that show what's set, and a page for each style: what it includes, the
+  videos it learned from, fine-tuning, the last check, and its name.
+  - **What edits include:** switch captions, zooms, sounds, pictures and music on or off for every edit.
+  - **DaVinci Resolve:** choose if edits open there, or are built there while it's closed.
+  - **Appearance:** dark, light, or the same as your Mac.
 - **Without Resolve (ADR 0044).** Everything in the chat works with Resolve closed.
   - **Edits play in the panel.** "Where's the file?" shows it in Finder.
   - **If Resolve closes halfway,** the edit is finished as a video instead of failing.
@@ -48,6 +57,9 @@
 - **New RPCs:** `chat.list`, `get`, `send`, `act`, `stop`, `rename`, `delete`, `versions`, `use_version`, and
   `chat.event`. `clips.find`, `clips.video` and `twitch.stream` find and play moments. `polish.request` takes several `parts`. `edit.render` makes the video of a version that has none,
   and `notify.here` lets a window show the notifications itself.
+- **New:** `presets.values`, `presets.putBack` and `settings.event`; `settings.set` takes `include`, `resolve` and `appearance`.
+- **Fixed:** Twitch clips and markers are lined up with your own recording when OBS started before or after the stream.
+- **Fixed:** two clips with the same title no longer become versions of one edit.
 - **Fixed:** with a plan open, "make the zoom sooner at 0:16" applied that plan instead of changing the zoom.
 - **Fixed:** quitting Resolve during an automatic build could start it again in the background.
 - **Fixed:** a job that was running when the Mac went to sleep could fail as "couldn't read any of those videos" and

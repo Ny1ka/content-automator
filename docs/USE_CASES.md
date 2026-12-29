@@ -23,11 +23,11 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 
 | Use case | Status |
 | --- | --- |
-| Create one from YouTube links | Partly: one is learned as part of an edit (M2). On its own: old screens, M6 |
-| Create one from files on the computer | Partly: the same |
-| Show what it learned, and let me change it | Old screens, M6 |
-| Default, rename, duplicate, delete | Old screens, M6. A style just learned can be renamed in the chat (M2) |
-| Offer to update a preset after repeated changes | Old screens, M6 |
+| Create one from YouTube links | Done (M6): in the chat, or in Settings |
+| Create one from files on the computer | Done (M6) |
+| Show what it learned, and let me change it | Done (M6): the style's page, or say it in the chat |
+| Default, rename, duplicate, delete | Done (M6): both places |
+| Offer to update a preset after repeated changes | Done (M6): asked in the chat after the third time |
 
 ## Finding clips
 

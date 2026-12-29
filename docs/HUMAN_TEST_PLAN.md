@@ -323,3 +323,16 @@ setup yet, so that comes up first. What needs you:
 - [ ] **Paste a Twitch link** to a stream you recorded, and to one you didn't.
 - [ ] **Five questions about a stream** you remember well. Are the times and quotes right?
 - [ ] **VoiceOver:** each clip reads its title, time and reason, and says when it's picked.
+
+### Styles and Settings (ADR 0048)
+
+- [ ] **Learn a style** from a video or several clips by one creator, in Settings and by dropping them in the chat.
+- [ ] **"From now on…"** with something you always end up changing. Make an edit: is it there? Undo it: is it gone?
+- [ ] **Make the same change on three edits.** It should ask once if you want it in your style.
+- [ ] **What edits include:** turn zooms off, make an edit with no style, then ask for one with zooms. You get them.
+- [ ] **DaVinci Resolve:** with it open and "Open edits in Resolve" off, an edit arrives as a video. With it closed and
+      "Build in Resolve anyway" on, you get a timeline when you open Resolve.
+- [ ] **Appearance:** Light, with the panel free. Open Resolve: it turns dark, and light again when Resolve closes.
+- [ ] **A Twitch link with markers,** for a stream where OBS started a few minutes before or after. Are the markers in
+      the right place?
+- [ ] **VoiceOver:** in the list of styles, each one says if it's picked, and its arrow says "Open" and the name.
