@@ -426,3 +426,23 @@ def test_every_shape_the_chat_hears_is_one_the_editor_makes(said: str, want: str
     from engine.edit import understand
 
     assert _SHAPE_WORD.search(said) and understand(f"now a {said} one").format == want
+
+
+def test_an_answer_is_only_for_the_change_that_asked(edit: Edit) -> None:
+    edit.send("add a picture and add a sound", edit.t)
+    assert edit.new()[-1] == "What should the picture show?"
+    edit.send("a trophy", edit.t)
+    assert edit.new()[-1] == "Which sound?"
+    option = edit.svc.store.thread(edit.t).state["ask"]["options"][0]
+    assert [a["answers"]["value"] for a in option["args"]["asks"]] == ["a trophy", "pop"]
+
+
+def test_an_open_plan_stays_with_its_own_edit(edit: Edit) -> None:
+    from polish.edit import rebuild
+
+    edit.svc.facts.store.save(rebuild(edit.ir(), job="another"), {"request": "build"})
+    edit.send("quieter music", edit.t)
+    part = {"in_s": 0, "out_s": 5, "job": "another", "deliverable": edit.current()["deliverable"], "version": 1}
+    edit.send("bigger captions", edit.t, ranges=[part])
+    assert edit.plan()["job"] == "another"
+    assert [o["label"] for o in edit.plan()["ops"]] == ["Bigger captions"]
