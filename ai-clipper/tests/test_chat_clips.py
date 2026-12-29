@@ -380,7 +380,7 @@ def test_markers_come_from_the_link_that_was_given(night: Chat, monkeypatch: pyt
     video = night.tmp / "vods" / "2026-12-20 21-04-11.mp4"
 
     def read(ctx: JobContext) -> dict[str, Any]:
-        page = {"vod_id": ctx.job.params["twitch_vod"], "markers": [{"t": 700.0, "text": "the clutch"}]}
+        page = {"vod_id": ctx.job.params["twitch_vod"], "markers": [{"t": 700.0, "text": "the clutch"}], "offset_s": 0}
         (night.engine.root / "index" / vod_hash(video) / "twitch.json").write_text(json.dumps(page))
         return {"vod_hash": "x"}
 
@@ -389,6 +389,12 @@ def test_markers_come_from_the_link_that_was_given(night: Chat, monkeypatch: pyt
     assert night.says(t)[-1] == "I'll get your markers from Twitch first."
     night.work()
     assert "11:40  the clutch" in night.says(t)[-1]
+    kept = night.engine.root / "index" / vod_hash(video) / "twitch.json"
+    old = json.loads(kept.read_text())
+    del old["offset_s"]  # read before its times were made the recording's own
+    kept.write_text(json.dumps(old))
+    t = night.send("where are my markers? https://www.twitch.tv/videos/123456")
+    assert night.says(t)[-1] == "I'll get your markers from Twitch first."
 
 
 # ------------------------------------------------------------------ a link to Twitch
@@ -463,6 +469,9 @@ def test_detecting_again_keeps_what_the_chat_found(tmp_path: Path) -> None:
     for new in ("one", "two"):
         save_new(d, {"clips": [{**clip, "id": new}]})
     assert [c["id"] for c in (load(d) or {})["clips"]] == ["two", "asked"]
+    save_new(d, {"clips": [clip]})  # found again: it's still the chat's
+    save_new(d, {"clips": [{**clip, "id": "three"}]})
+    assert [c["id"] for c in (load(d) or {})["clips"]] == ["three", "asked"]
 
 
 def test_picked_clips_keep_their_place_and_take_a_length() -> None:

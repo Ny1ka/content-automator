@@ -551,6 +551,10 @@ def _on_plan(t: str) -> Route | None:
     return None
 
 
+_VERB_FIRST = re.compile(r"(?:show|open|read|list|write|give|put|add|leave)\b")  # "notes app screenshot" is a picture
+_OWN_ASK = frozenset({"style", "pick_other", "clips", "build", "read", "ask_edit", "ask_stream"})
+
+
 def _aside(t: str, ctx: Context, n_words: int, question: bool) -> Route | None:
     """An answer to something nobody has to answer. Anything that reads as a request of its own isn't one."""
     if ctx.options:
@@ -563,6 +567,11 @@ def _aside(t: str, ctx: Context, n_words: int, question: bool) -> Route | None:
         return None
     if _LOOK.search(re.sub(r"\b(?:memes?|images?|pictures?|photos?|gifs?|stickers?|inserts?|overlays?)\b", "", t)):
         return None  # "bigger captions" isn't a picture of something
+    r = _route(t, replace(ctx, aside=False, options=(), fill_open=False))
+    if (
+        r is not None and r.sure and (r.intent in _OWN_ASK or r.intent == "notes" and _VERB_FIRST.match(t))
+    ):  # "show my styles", "use the second one"
+        return None
     return Route("answer", "answer", args={"option": None})
 
 

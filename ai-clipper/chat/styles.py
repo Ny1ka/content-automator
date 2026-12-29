@@ -8,11 +8,14 @@ A built-in style can't be changed, so a change to one makes the user their own c
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
-from styles.include import KINDS
+from polish.feedback import REPEATS
+from styles.include import AUTO, KINDS, ON, switch
 
 from . import answer
 from .edits import NO_STYLE, chat_style, style_name
@@ -140,6 +143,8 @@ def change(svc: ChatService, turn: Turn, want: Want) -> None:
         return
     base = _base(svc, turn.thread) if slug == NO_STYLE else slug
     style: dict[str, Any] = _full(svc, base)
+    if base in builtin:
+        _merge(style, _included(svc, style))
     whole: dict[str, Any] = {}
     did: list[Change] = []
     already: list[Change] = []
@@ -173,7 +178,9 @@ def change_style(
         base = _base(svc, t) if slug == NO_STYLE else slug
         name = _free(MINE if slug == NO_STYLE else f"My {str(every[slug]['name']).lower()}", every)
         own = str(svc.call("presets.create", {"name": name, "base": base})["slug"])
-        args["made"] = True
+        args |= {"made": True, "chat_was": t.style}
+        if seed := _included(svc, _full(svc, own)):  # a style of their own no longer follows Settings
+            svc.call("presets.update", {"slug": own, "patch": seed})
         if before == slug:
             svc.call("settings.set", {"default_preset": own})
             args["usual"] = before
@@ -186,6 +193,8 @@ def change_style(
         text = answer.style_changed(str(every[slug]["name"]), said, usual=before == slug)
     args |= {"slug": slug, "was": svc.call("presets.values", {"slug": slug, "patch": new}), "now": new}
     svc.call("presets.update", {"slug": slug, "patch": new})
+    if args.get("made"):
+        args["as_made"] = _mark(svc, slug)
     if dismiss:  # it's in the style now, so the corrections before it have been dealt with
         svc.call("polish.dismiss", {**dismiss, "accepted": True})
     _done(svc, t, f"{text} {tail}".strip(), args)
@@ -205,6 +214,26 @@ def include(svc: ChatService, t: Thread, changes: Sequence[Change], unread: Sequ
 def _done(svc: ChatService, t: Thread, text: str, args: dict[str, Any]) -> None:
     svc.say(t.id, text, actions=[{"id": "undo_style", "label": "Undo", "args": args}], undoes="style")
     svc.tell(t.id)
+
+
+def _included(svc: ChatService, style: Mapping[str, Any]) -> dict[str, Any]:
+    """What Settings says edits include, where a built-in style does something else."""
+    said: dict[str, str] = svc.call("settings.get", {})["include"]
+    out: dict[str, Any] = {}
+    for kind, (part, _) in KINDS.items():
+        if said[kind] == AUTO:
+            continue
+        p = switch(part, said[kind] == ON, style)
+        if differs(style, p):
+            out |= p
+    return out
+
+
+def _mark(svc: ChatService, slug: str) -> str:
+    """Changes with anything about a style: its name, its values, or the videos it learns from."""
+    got: dict[str, Any] = svc.call("presets.get", {"slug": slug})
+    what = [got["name"], got["style"], [r["value"] for r in got["references"]]]
+    return hashlib.sha256(json.dumps(what, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _full(svc: ChatService, slug: str) -> dict[str, Any]:
@@ -270,8 +299,12 @@ def _put_back(svc: ChatService, t: Thread, a: dict[str, Any]) -> str:
         if usual(svc) != a["slug"]:
             return answer.STYLE_MOVED_ON
         svc.call("settings.set", {"default_preset": a["usual_was"]})
+        if a.get("chat_was") and svc.store.thread(t.id).style is None:
+            svc.store.update_thread(t.id, style=a["chat_was"])
         return answer.usual_again(None if a["usual_was"] == NO_STYLE else _name(svc, a["usual_was"]))
     slug = str(a["slug"])
+    if a.get("made") and a.get("as_made") != _mark(svc, slug):  # it's become a style worth keeping
+        return answer.STYLE_MOVED_ON
     svc.call("presets.putBack", {"slug": slug, "was": a["was"], "now": a["now"]})
     if not a.get("made"):
         return answer.PUT_BACK
@@ -279,7 +312,7 @@ def _put_back(svc: ChatService, t: Thread, a: dict[str, Any]) -> str:
     if usual(svc) == slug:
         svc.call("settings.set", {"default_preset": a.get("usual", NO_STYLE)})
     if svc.store.thread(t.id).style == slug:
-        svc.store.update_thread(t.id, style=None)
+        svc.store.update_thread(t.id, style=a.get("chat_was"))
     svc.call("presets.delete", {"slug": slug})
     return answer.copy_removed(name)
 
@@ -314,7 +347,7 @@ def set_usual(svc: ChatService, t: Thread, slug: str) -> None:
         return
     svc.call("settings.set", {"default_preset": slug})
     svc.store.update_thread(t.id, style=None)  # "from now on" counts here too, over what the strip had
-    _done(svc, t, answer.usual_now(name), {"slug": slug, "usual_was": was})
+    _done(svc, t, answer.usual_now(name), {"slug": slug, "usual_was": was, "chat_was": t.style})
 
 
 def usual_button(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> None:
@@ -429,7 +462,9 @@ def suggest(svc: ChatService, t: Thread, cur: Mapping[str, Any]) -> bool:
     built = svc.facts.built_with(cur)
     if not built:
         return False
-    found: list[dict[str, Any]] = svc.call("polish.suggestions", {"preset": built})["suggestions"]
+    every: list[dict[str, Any]] = svc.call("polish.suggestions", {"preset": built})["suggestions"]
+    # one that was offered and not answered comes back only after as many corrections again
+    found = [s for s in every if not s["offered"] or int(s["evidence"]) >= int(s["offered"]) + REPEATS]
     if not found:
         return False
     s = found[0]
@@ -441,6 +476,7 @@ def suggest(svc: ChatService, t: Thread, cur: Mapping[str, Any]) -> bool:
     name = None if target == NO_STYLE else _name(svc, target)
     dismiss = {"preset": built, "id": s["id"]}
     yes = {"slug": target, "patch": s["patch"], "said": wants, "dismiss": dismiss}
+    svc.call("polish.offered", {**dismiss, "evidence": s["evidence"]})
     svc.offer(t.id, answer.offer_style(did, int(s["evidence"]), name), [
         {"label": "Yes, change it", "intent": "style", "args": yes, "yes": True},
         {"label": "No", "intent": "style", "args": {"dismiss": dismiss}, "yes": False},

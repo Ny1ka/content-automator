@@ -308,6 +308,19 @@ def test_twitch_times_become_the_recordings_own(tmp_path: Path, monkeypatch: pyt
     assert out["markers"][0]["t"] == 580.0 and out["offset_s"] == -120.0
 
 
+def test_a_chat_file_is_kept_when_twitch_cant_be_reached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    chat = _downloader_json(tmp_path / "in.json")
+
+    def down(vod_id: str, warnings: list[str]) -> dict[str, Any]:
+        raise OSError("no route to host")
+
+    monkeypatch.setattr("index.stages._twitch_api", down)
+    with pytest.raises(OSError, match="no route"):  # reported, and tried again next time
+        stage_twitch(_ctx(tmp_path, chat_path=str(chat), twitch_vod="777"))
+    assert json.loads((tmp_path / "chat.json").read_text())["messages"] == 3
+    assert not (tmp_path / "twitch.json").exists()
+
+
 class FakeView:
     def __init__(self, files: dict[str, Any], duration: float) -> None:
         self.files = files

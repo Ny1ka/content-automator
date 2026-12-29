@@ -323,8 +323,9 @@ export function StylePage({ slug, settings, onSettings, go, onName, onGone }: St
                       size="sm"
                       variant="danger"
                       onClick={async () => {
+                        if (!(await act('delete it', () => client.call('presets.delete', { slug })))) return;
+                        onGone();
                         if (usual) await onSettings({ default_preset: NONE });
-                        if (await act('delete it', () => client.call('presets.delete', { slug }))) onGone();
                       }}
                     >
                       Delete style
@@ -541,30 +542,35 @@ const SETTLE_MS = 350;
 
 export function FineTunePage({ slug }: { slug: string }) {
   const { client } = useDaemon();
-  const got = useRpc('presets.get', { slug });
+  const got = useRpc('presets.get', { slug }, { onSettings: true });
   const [act, problem] = useAct();
   const pending = useRef<StylePatch>({});
+  const sent = useRef<StylePatch>({}); // on its way: a reload may not have it yet
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const save = useRef<() => void>(() => undefined);
   save.current = () => {
     clearTimeout(timer.current);
     const patch = pending.current;
     pending.current = {};
-    if (Object.keys(patch).length)
-      void act('save that', () => client.call('presets.update', { slug, patch })).then((d) => {
-        if (!d) got.reload();
-      });
+    if (!Object.keys(patch).length) return;
+    sent.current = merged(sent.current, patch);
+    void act('save that', () => client.call('presets.update', { slug, patch })).then((d) => {
+      sent.current = {};
+      if (!d) got.reload();
+    });
   };
   useEffect(() => () => save.current(), []); // going back right after a change keeps it
   const p = got.data;
   if (!p) return null;
-  const s = p.style;
+  // changed somewhere else meanwhile: show that, under what's being set here
+  const s = merged(p.style, merged(sent.current, pending.current));
 
   /** Show it now, save it once the slider settles. */
   function set<K extends keyof StylePatch>(group: K, values: StylePatch[K]) {
     if (!p) return;
-    got.set({ ...p, style: { ...p.style, [group]: { ...(p.style[group as keyof StyleValues] as object), ...(values as object) } } });
-    pending.current = { ...pending.current, [group]: { ...((pending.current[group] ?? {}) as object), ...(values as object) } };
+    const patch = { [group]: values } as StylePatch;
+    got.set({ ...p, style: merged(s, patch) });
+    pending.current = merged(pending.current, patch);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => save.current(), SETTLE_MS);
   }
@@ -617,6 +623,13 @@ function SliderRow({ label, ...rest }: SliderProps & { label: string }) {
       <Slider id={id} label={label} {...rest} />
     </div>
   );
+}
+
+/** A style's values with a change on top, group by group. */
+function merged<T extends object>(under: T, patch: StylePatch): T {
+  const out = { ...under } as Record<string, unknown>;
+  for (const [group, values] of Object.entries(patch)) out[group] = { ...(out[group] as object | undefined), ...(values as object) };
+  return out as T;
 }
 
 function round(v: number, places: number): number {

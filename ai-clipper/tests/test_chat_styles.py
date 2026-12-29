@@ -3,6 +3,7 @@ learning itself is faked."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,7 @@ from chat.style_words import patch, read
 from engine.worker import JobContext
 from eval.style_eval import STYLES, load, right
 from styles import load_pack
-from styles.include import asked_for, with_include
+from styles.include import asked_for, in_edit, only_asks, with_include
 from tests.test_chat_changes import Edit
 from tests.test_chat_service import Chat
 
@@ -121,6 +122,62 @@ def test_undo_leaves_a_style_alone_that_changed_again(chat: Chat) -> None:
     press(chat, t, "undo_style")
     assert chat.says(t)[-1].startswith("That's been changed again since")
     assert style(chat, slug)["captions"]["size_px"] == 60
+
+
+def test_undo_never_throws_away_a_style_that_was_worked_on(chat: Chat) -> None:
+    for n, new in enumerate(({"zoom": {"scale": 1.4}}, None)):
+        t = chat.send("always use yellow captions")
+        slug = usual(chat)
+        if new:  # something else in it, not what the chat changed
+            chat.call("presets.update", slug=slug, patch=new)
+        else:
+            chat.call("presets.rename", slug=slug, name="Raids")
+        press(chat, t, "undo_style")
+        assert chat.says(t)[-1].startswith("That's been changed again since"), n
+        assert usual(chat) == slug and style(chat, slug)["captions"]["fill"] == "#FFD400"
+        chat.call("settings.set", default_preset="none")
+
+
+def test_undoing_two_changes_one_at_a_time(chat: Chat) -> None:
+    t = chat.send("always use yellow captions")
+    slug = usual(chat)
+    chat.send("always use bigger captions", t)
+    press(chat, t, "undo_style")
+    press(chat, t, "undo_style")  # the first one, which is exactly as it was made again
+    assert usual(chat) == "none" and slug not in [p["slug"] for p in chat.call("presets.list")["presets"]]
+
+
+def test_undo_gives_the_chat_its_own_style_back(chat: Chat) -> None:
+    kitchen, funny = own(chat, "Kitchen", usual=False), own(chat, usual=False)
+    t = chat.send("what styles do I have")
+    chat.svc.store.update_thread(t, style=kitchen)
+    chat.send("make funny short my usual style", t)
+    assert usual(chat) == funny and chat.svc.store.thread(t).style is None
+    press(chat, t, "undo_style")
+    assert usual(chat) == "none" and chat.svc.store.thread(t).style == kitchen
+
+
+def test_a_new_style_keeps_what_settings_said(chat: Chat) -> None:
+    chat.call("settings.set", include={"zooms": "off"})
+    chat.send("always use yellow captions")
+    made = style(chat, usual(chat))
+    assert made["captions"]["fill"] == "#FFD400" and not made["zoom"]["enabled"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "never use zooms when I laugh",
+        "always add zooms when I laugh",
+        "from now on every time I laugh, zoom in",
+        "never use music while I'm singing",
+    ],
+)
+def test_what_only_counts_sometimes_isnt_half_done(chat: Chat, text: str) -> None:
+    before = chat.call("settings.get")
+    t = chat.send(text)
+    assert "didn't get" in chat.says(t)[-1] or "I can" in chat.says(t)[-1], chat.says(t)
+    assert chat.call("settings.get") == before and not read("never use zooms when you edit my videos", STYLES).unread
 
 
 def test_no_zooms_from_now_on_without_a_style_is_a_setting(chat: Chat) -> None:
@@ -243,6 +300,32 @@ def test_the_third_same_change_is_offered_once(edit: Edit) -> None:
     assert "Want that" not in edit.new()[-1]  # dealt with
 
 
+def test_an_offer_that_was_passed_over_waits_for_new_corrections(edit: Edit) -> None:
+    corrections(edit, 3)
+    offers: list[bool] = []
+    for text, more in (("bigger captions", 0), ("smaller captions", 0), ("bigger captions", 3)):
+        corrections(edit, more)
+        edit.send(text, edit.t)
+        edit.send("yes", edit.t)
+        edit.work()
+        offers.append("Want that" in edit.new()[-1])
+    assert offers == [True, False, True]
+
+
+def test_yes_settles_only_whats_behind_it(tmp_path: Path) -> None:
+    from polish.feedback import settle, suggestions
+
+    pack = load_pack("shorts_9x16")[0]
+    size = [{"kind": "caption", "key": "size_px", "old": 80, "new": 100, "deliverable": f"d{i}"} for i in range(3)]
+    fill = [
+        {"kind": "caption", "key": "fill", "old": "#FFFFFF", "new": "#FF0000", "deliverable": f"d{i}"} for i in range(3)
+    ]
+    (tmp_path / "feedback.jsonl").write_text("".join(json.dumps(r) + "\n" for r in size + fill))
+    assert {s.id for s in suggestions(tmp_path, pack)} == {"captions.bigger", "captions.fill.#FF0000"}
+    settle(tmp_path, "captions.bigger")
+    assert {s.id for s in suggestions(tmp_path, pack)} == {"captions.fill.#FF0000"}
+
+
 def test_an_offer_doesnt_get_in_the_way(edit: Edit) -> None:
     corrections(edit, 3)
     edit.send("bigger captions", edit.t)
@@ -273,7 +356,47 @@ def test_an_empty_spot_is_asked_about_and_filled(edit: Edit, monkeypatch: pytest
     assert asked[0]["parts"][0]["text"] == "fill this slot with a yellow tram"
 
 
+@pytest.mark.parametrize(
+    ("text", "intent"),
+    [
+        ("show my styles", "style"),
+        ("use the second one", "pick_other"),
+        ("show my notes", "notes"),
+        ("a crying cat", "answer"),
+        ("a clip of a cat falling", "answer"),
+        ("notes app screenshot", "answer"),
+    ],
+)
+def test_an_empty_spot_only_takes_what_could_go_there(text: str, intent: str) -> None:
+    assert route(text, Context(edit_open=True, fill_open=True, aside=True)).intent == intent
+
+
 # ------------------------------------------------------------------ what edits include
+
+
+def test_asking_for_a_kind_turns_it_on_in_any_style() -> None:
+    off = load_pack("shorts_9x16")[0].model_copy(update={"slug": "mine"})
+    off = with_include(off, {"music": "off", "pictures": "off"})
+    got = with_include(off, {}, "a short of my raid with music and lots of memes")
+    assert got.music.enabled and got.inserts.enabled and got.inserts.per_min > 0
+    assert with_include(off, {}, "a short of the part where the music stops") == off
+    assert with_include(off, {}, "the bit with the memes") == off
+
+
+def test_what_to_put_in_isnt_what_to_look_for() -> None:
+    from engine.edit import understand
+
+    assert understand("a short of my raid with some memes on it").which == "raid"
+    assert understand("the part with the music").which == "the music"
+
+
+def test_a_kind_is_only_said_to_be_in_when_it_is() -> None:
+    from eval.polish_fixture import ir
+
+    built = ir()
+    assert only_asks("put memes in it") == {"pictures"} and not only_asks("big captions")
+    assert "music" in in_edit(built)
+    assert "music" not in in_edit(built.model_copy(update={"items": [i for i in built.items if i.kind != "music"]}))
 
 
 def test_include_switches_what_a_built_in_style_has() -> None:

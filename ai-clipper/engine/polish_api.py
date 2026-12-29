@@ -384,7 +384,17 @@ def register_polish(daemon: Any, engine: Any, settings: Settings, *, router: Any
         (settle if p.get("accepted") else do_dismiss)(folder, str(p["id"]))
         return {"ok": True}
 
+    def offered(p: dict[str, Any]) -> dict[str, Any]:
+        """A suggestion was asked about in the chat, so it isn't asked again right away."""
+        from polish.feedback import offered as note
+
+        folder = feedback_dir(settings, str(p["preset"]))
+        folder.mkdir(parents=True, exist_ok=True)
+        note(folder, str(p["id"]), int(p["evidence"]))
+        return {"ok": True}
+
     methods: dict[str, Callable[[dict[str, Any]], Any]] = {
+        "polish.offered": offered,
         "polish.selection": lambda p: selection(svc, p),
         "polish.request": lambda p: request(svc, p),
         "polish.apply": submit_apply,

@@ -208,6 +208,8 @@ def _which(t: str) -> tuple[str | None, str | None, str]:
 
 def understand(guidance: str, *, style_aspect: str | None = None) -> Understanding:
     """What the sentence asks for. `style_aspect`: the chosen style's, for the format chip."""
+    from styles.include import without_asks
+
     text = re.sub(r"\s+", " ", (guidance or "").strip())[:MAX_GUIDANCE]
     u = Understanding()
     lowered = text.lower().replace("’", "'")
@@ -218,7 +220,7 @@ def understand(guidance: str, *, style_aspect: str | None = None) -> Understandi
             continue
         rest.append(clause)
     body = " | ".join(rest)
-    u.length_s, body = _length(body)
+    u.length_s, body = _length(without_asks(body))
     n, body = _count(body)
     u.count = n or 1
     for fmt, pat in FORMATS:
@@ -579,7 +581,6 @@ def run_edit(
 ) -> dict[str, Any]:
     """The `edit` job. `polish`: () -> PolishService, for style changes."""
     from ai.router import Router
-    from styles.include import with_include
     from styles.learn import learn
     from styles.store import PresetStore
 
@@ -674,10 +675,7 @@ def run_edit(
     target = where_to_build(str(p.get("target", "auto")), settings.get()["resolve"], running)
     resolve, render_with = plan_target(target, running)
 
-    def included(style: Any) -> Any:
-        return with_include(style, settings.get()["include"], str(p.get("guidance") or ""))
-
-    adjust = included if store.is_builtin(slug) else None  # a style of their own has these switches inside it
+    adjust = includes(settings, store, str(p.get("guidance") or ""))
     deliverables: list[dict[str, Any]] = []
     a0 = span_learn + 0.5
     ready: set[int] = set() if light else set(range(len(views)))
@@ -831,6 +829,17 @@ def where_to_build(target: str, how: Mapping[str, bool], running: bool) -> str:
     return "resolve" if how["build_anyway"] else "auto"
 
 
+def includes(settings: Any, store: Any, guidance: str = "") -> Any:
+    """What an edit includes: what the words ask for, then the style. A built-in style follows Settings, and a style of
+    their own has the same switches inside it."""
+    from styles.include import with_include
+
+    def adjust(style: Any) -> Any:
+        return with_include(style, settings.get()["include"] if store.is_builtin(style.slug) else {}, guidance)
+
+    return adjust
+
+
 def _deliverable(r: Any) -> dict[str, Any]:
     from .panel_api import style_summary
 
@@ -861,7 +870,9 @@ def restyle_and_render(
     from compile.ffmpeg import compile_ffmpeg
     from edit_ir import Span
     from styles.check import check_output, learning_for
+    from styles.include import in_edit, only_asks
 
+    from .build import open_slots
     from .polish import Selection
 
     job = r.ir_path.parent.parent.name
@@ -874,6 +885,8 @@ def restyle_and_render(
         if out.get("kind") == "plan" and out.get("plan_id"):
             _, ir, _path = svc.save(svc.take(str(out["plan_id"])))
             sel = Selection(ir.job, r.deliverable, ir.version, Span(0, ir.duration))
+            applied.append(clause)
+        elif (kinds := only_asks(clause)) and kinds <= in_edit(ir):  # "put memes in it": it was built with them
             applied.append(clause)
         else:  # polish's own words: "There's no music in this range." (already so) or a question
             skipped.append({"ask": clause, "why": str(out.get("text") or out.get("question") or "")})
@@ -890,4 +903,5 @@ def restyle_and_render(
         "style": style_summary({"output": check, "score": check.get("score")}),
         "applied": applied,
         "skipped": skipped,
+        "slots": open_slots(ir),  # those of the version that's shown: a change can remove or move one
     }

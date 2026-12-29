@@ -287,9 +287,10 @@ def keep(index_dir: Path, view: IndexView, clips: list[dict[str, Any]]) -> None:
 def save_new(index_dir: Path, result: dict[str, Any]) -> Path:
     """Save what Detect clips found. What was found for a chat stays: its cards are still on show there."""
     before: list[dict[str, Any]] = (load(index_dir) or {}).get("clips") or []
-    new = {c["id"] for c in result["clips"]}
-    kept = [c for c in before if c.get("asked") and c["id"] not in new]
-    return save(index_dir, {**result, "clips": [*result["clips"], *kept]})
+    asked = {c["id"]: c for c in before if c.get("asked")}
+    found = [{**c, "asked": True} if c["id"] in asked else c for c in result["clips"]]
+    kept = [c for i, c in asked.items() if all(i != f["id"] for f in found)]
+    return save(index_dir, {**result, "clips": [*found, *kept]})
 
 
 def load(index_dir: Path) -> dict[str, Any] | None:

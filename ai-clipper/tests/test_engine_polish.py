@@ -161,6 +161,38 @@ def test_suggestions_after_three_zoom_reductions_never_change_the_preset(tmp_pat
     assert not [s for s in suggestions(Path(folder), pack) if s.id == "zoom.down"]
 
 
+def test_the_empty_spots_are_those_of_the_version_shown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+
+    from edit_ir import MediaInsert
+    from engine.edit import restyle_and_render
+    from styles.store import PresetStore
+
+    ir = fixture_ir()
+    svc = _svc(tmp_path, ir)
+    media = next(i for i in ir.items if isinstance(i, MediaInsert))
+    empty = media.model_copy(update={"slot": True, "asset": "", "query": "Lisbon"})
+    svc.store.save(ir.model_copy(update={"version": 2, "items": [empty if i is media else i for i in ir.items]}), {})
+
+    def render(*_: Any, **__: Any) -> None:
+        return None
+
+    def check(*_: Any) -> dict[str, Any]:
+        return {"score": 1.0}
+
+    monkeypatch.setattr(importlib.import_module("compile.ffmpeg"), "compile_ffmpeg", render)
+    monkeypatch.setattr("styles.check.check_output", check)
+    result = SimpleNamespace(
+        ir_path=tmp_path / "edits" / ir.job / ir.deliverable / "v1.ir.json", deliverable=ir.deliverable
+    )
+    settings = Settings(tmp_path)
+    store = PresetStore(tmp_path / "styles")
+    out = restyle_and_render(svc, result, [], settings, store, "shorts_9x16")
+    assert [s["query"] for s in out["slots"]] == ["Lisbon", "Neymar"]  # one was empty already
+    out = restyle_and_render(svc, result, ["no memes"], settings, store, "shorts_9x16")
+    assert out["applied"] == ["no memes"] and out["slots"] == []
+
+
 def test_lanes_follow_the_track_map_and_hide_empty_ones() -> None:
     ir = fixture_ir()
     names = [ln["name"] for ln in lanes(ir, 0, f(20))]

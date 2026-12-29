@@ -154,6 +154,20 @@ describe('a style’s page', () => {
     await waitFor(() => expect(calls(st, 'presets.update')).toEqual([{ slug: 'funny_short', patch: { zoom: { style: 'smooth' } } }]));
   });
 
+  it('shows a change made somewhere else without losing the one being made', async () => {
+    const st = withStyle();
+    const WS = await openStyle(st);
+    await press(/^Fine-tune/);
+    await userEvent.click(await screen.findByRole('radio', { name: 'Smooth' }));
+    const mine = st.presets.find((p) => p.slug === 'funny_short')!;
+    mine.style = { ...mine.style, captions: { ...mine.style.captions, uppercase: !mine.style.captions.uppercase } };
+    act(() => WS.instances.at(-1)!.emit('settings.event', {}));
+    const caps = await screen.findByRole('switch', { name: 'All capitals' });
+    await waitFor(() => expect(caps.getAttribute('aria-checked')).toBe(String(mine.style.captions.uppercase)));
+    expect(screen.getByRole('radio', { name: 'Smooth' })).toBeChecked();
+    await waitFor(() => expect(calls(st, 'presets.update')).toEqual([{ slug: 'funny_short', patch: { zoom: { style: 'smooth' } } }]));
+  });
+
   it('adds and removes videos, and learns again', async () => {
     const st = withStyle();
     await openStyle(st);

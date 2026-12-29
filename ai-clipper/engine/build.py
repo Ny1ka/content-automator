@@ -220,16 +220,23 @@ def build(
     return results
 
 
+def open_slots(ir: EditIR) -> list[dict[str, Any]]:
+    """Places a picture was needed and none was found."""
+    from edit_ir import MediaInsert
+
+    return [
+        {"id": m.id, "query": m.query, "line": m.line, "start_s": round(m.record.start / float(ir.timeline.fps), 2)}
+        for m in ir.items
+        if isinstance(m, MediaInsert) and m.slot
+    ]
+
+
 def insert_summary(ir: EditIR, notes: dict[str, Any], video: Path | None) -> dict[str, Any]:
     """What pass 6 did, and the credits file next to the render (external-media plan §3.4)."""
     from edit_ir import MediaInsert
 
     ins = [i for i in ir.items if isinstance(i, MediaInsert)]
-    slots = [
-        {"id": m.id, "query": m.query, "line": m.line, "start_s": round(m.record.start / float(ir.timeline.fps), 2)}
-        for m in ins
-        if m.slot
-    ]
+    slots = open_slots(ir)
     credits = list(dict.fromkeys(m.credit for m in ins if m.credit and m.license not in (None, "own")))
     linked = any(m.source == "link" for m in ins)
     out: dict[str, Any] = {

@@ -20,6 +20,7 @@ from engine.panel_api import build_handler, register, reveal, validate_build
 from engine.policy import EnginePolicy, ObsWatcher, parse_obs_log
 from engine.settings import Settings
 from engine.worker import JobContext, Worker
+from styles import load_pack
 from tests.test_engine_daemon import daemon as daemon  # pyright: ignore[reportUnusedImport]
 
 LOG_HEAD = "08:25:12.721: ==== Startup complete ===============================================\n"
@@ -233,6 +234,14 @@ def test_build_handler_plumbs_params_and_progress(tmp_path: Path, monkeypatch: p
     assert seen["renders_root"] == tmp_path / "out"
     assert out["target"] == "ffmpeg" and out["deliverables"][0]["video"].endswith("a.mp4")
     assert q.get(job.id).stage == "build:render"
+    # what Settings says counts here too: what edits include, and building in Resolve while it's closed
+    settings.patch({"include": {"captions": "off"}, "resolve": {"build_anyway": True}})
+    q.submit("build", validate_build({"vod": "/v.mp4", "candidate": 2}))
+    again = q.claim_next("w", ["build"])
+    assert again is not None
+    build_handler(engine, settings)(JobContext(q, again, "w"))
+    assert seen["resolve"] is True and seen["render_with"] == "resolve"
+    assert not seen["adjust"](load_pack("shorts_1x1")[0]).captions.enabled
 
 
 def test_build_submit_and_status_over_rpc(tmp_path: Path, daemon: Daemon) -> None:

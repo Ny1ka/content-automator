@@ -349,13 +349,16 @@ def default_preset(settings: Settings) -> str:
 def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], dict[str, Any]]:
     def run(ctx: JobContext) -> dict[str, Any]:
         from resolve_api.connect import running
+        from styles.store import PresetStore
 
         from .build import build, plan_target
+        from .edit import includes, where_to_build
         from .media_api import make_finder
 
         p = ctx.job.params
-        target = str(p.get("target", "auto"))
-        resolve, render_with = plan_target(target, running())
+        there = running()
+        target = where_to_build(str(p.get("target", "auto")), settings.get()["resolve"], there)
+        resolve, render_with = plan_target(target, there)
         ctx.progress("build:plan", 0.02)
         window = p.get("window")
         presets = list(p.get("presets") or [])
@@ -387,6 +390,7 @@ def build_handler(engine: Engine, settings: Settings) -> Callable[[JobContext], 
             progress=lambda stage, f: ctx.progress(f"build:{stage}", min(0.99, 0.02 + 0.97 * f)),
             check=bool(p.get("check", True)),
             media=lambda: make_finder(settings, engine.root),
+            adjust=includes(settings, PresetStore(settings.folder("styles"))),
         )
         deliverables: list[dict[str, Any]] = []
         for r in results:

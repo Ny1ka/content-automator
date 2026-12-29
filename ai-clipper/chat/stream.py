@@ -168,7 +168,8 @@ def _needs_twitch(turn: Turn, streams: list[Stream]) -> bool:
     if not turn.twitch or len(streams) != 1 or turn.args.get("asked_twitch"):
         return False
     v = streams[0].view
-    return not (v.has("twitch.json") and str(v.read_json("twitch.json").get("vod_id")) in turn.twitch)
+    page: dict[str, Any] = v.read_json("twitch.json") if v.has("twitch.json") else {}
+    return "offset_s" not in page or str(page.get("vod_id")) not in turn.twitch  # without one: times as Twitch has them
 
 
 def _offer_to_read(svc: ChatService, turn: Turn, got: Footage, unread: list[Video]) -> None:

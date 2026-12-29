@@ -752,11 +752,14 @@ def stage_twitch(ctx: StageContext) -> dict[str, Any]:
     chat_path = ctx.params.get("chat_path")
     if not vod_id and not chat_path:
         raise StageSkipped("no Twitch VOD id or chat file given")
-    out: dict[str, Any] = {"vod_id": vod_id, "chat": False, "clips": [], "markers": [], "warnings": []}
-    late = 0.0
+    out: dict[str, Any] = {"vod_id": vod_id, "chat": False, "clips": [], "markers": [], "warnings": [], "offset_s": 0.0}
+    late, failed = 0.0, None
     if vod_id:
-        out.update(_twitch_api(str(vod_id), out["warnings"]))
-        late = _line_up(ctx, out)
+        try:
+            out.update(_twitch_api(str(vod_id), out["warnings"]))
+            late = _line_up(ctx, out)
+        except Exception as err:  # noqa: BLE001 - the chat file doesn't need Twitch: it's kept, then this is reported
+            failed = err
     if chat_path:
         from twitch.chat import chat_signals, parse_chat
 
@@ -772,6 +775,8 @@ def stage_twitch(ctx: StageContext) -> dict[str, Any]:
         out["chat"] = True
         out["chat_messages"] = len(msgs)
         ctx.progress(0.4, f"{len(msgs)} chat messages")
+    if failed is not None:
+        raise failed
     _write_json(ctx.path("twitch.json"), out)
     return {
         "chat": out["chat"],
@@ -801,7 +806,7 @@ def _line_up(ctx: StageContext, out: dict[str, Any]) -> float:
             before: list[dict[str, Any]] = out.get(name) or []
             rows = [{**r, at: round(float(r[at]) + late, 2)} for r in before]
             out[name] = [r for r in rows if 0 <= float(r[at]) < end]
-        out["offset_s"] = late
+    out["offset_s"] = late
     return late
 
 

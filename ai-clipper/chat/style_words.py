@@ -439,10 +439,35 @@ def _each(kinds: Sequence[str], t: str) -> list[tuple[str, str]]:
     return [(kind, t[cuts[n] : cuts[n + 1]]) for n, (_, _, kind) in enumerate(spots)]
 
 
+# "never use zooms when I laugh": a style can't hold a condition, so it isn't half done either
+_ONLY_IF = re.compile(
+    r"\b(?:when(?:ever)?|while|whilst|if|(?:every|each|any) ?time|until|unless|during|after|before) (?!i (?:ask|say|make|edit|upload|post)\b)"
+    r"(?:i|i'm|we|he|she|they|it|it's|chat|someone|somebody|anyone|there|there's|the|my|a|an)\b"
+)
+
+
+def _conditional(text: str) -> tuple[str, list[str]]:
+    """(the message without what only counts sometimes, what that was)."""
+    if not _ONLY_IF.search(norm(text)):
+        return text, []
+    rest: list[str] = []
+    out: list[str] = []
+    clauses = [c.strip() for c in re.split(r"[,;.!]+(?=\s|$)|\b(?:and|but|also|then)\b", norm(text)) if c.strip()]
+    joins = False
+    for c in clauses:
+        m = _ONLY_IF.search(c)
+        if m or joins:
+            out.append(c)
+            joins = m is not None and not _kinds(c)  # "every time I laugh, zoom in"
+        else:
+            rest.append(c)
+    return ", ".join(rest), [", ".join(out)]
+
+
 def read_changes(text: str) -> tuple[tuple[Change, ...], tuple[str, ...]]:
     """(the changes, what couldn't be read)."""
     found: dict[str, Change] = {}
-    unread: list[str] = []
+    text, unread = _conditional(text)
     clauses = [c for c in (x.strip(" ,.;:!?-") for x in _JOIN.split(_bare(_no_why(text)))) if c]
     before: str | None = None
     kind: str | None = None
