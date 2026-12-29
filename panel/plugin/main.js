@@ -1,6 +1,7 @@
 // Content Automator: Workflow Integration plugin main process (Electron).
 // The renderer is sandboxed with context isolation; it only sees what preload.js exposes.
-const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, screen } = require('electron');
+const { execFile } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -62,12 +63,53 @@ ipcMain.handle('ca:chooseFile', async (event, defaultPath) => {
   return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
 });
 
+// The Mac app owns the panel (ADR 0041): it sits on Resolve's edge and outlives Resolve. This plugin only
+// asks for it. `shell.json` says a version that can do that is running; an older app never writes it.
+const MAC_APP = 'com.contentautomator.menubar';
+const HANDOFF_MS = 6000;
+
+function macAppReady() {
+  try {
+    const { pid } = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'shell.json'), 'utf8'));
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function openMacApp() {
+  return new Promise((done) => {
+    execFile('/usr/bin/open', ['-b', MAC_APP], (err) => {
+      if (err) return done(false); // not installed
+      const start = Date.now();
+      const check = () => {
+        if (macAppReady()) return done(true);
+        if (Date.now() - start > HANDOFF_MS) return done(false);
+        setTimeout(check, 200);
+      };
+      check();
+    });
+  });
+}
+
+/** No Mac app: the panel in a window of the plugin's own, at the right edge of the screen Resolve is on. */
 function createWindow() {
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = 380;
   const win = new BrowserWindow({
-    width: 420,
-    height: 760,
-    minWidth: 360,
-    backgroundColor: '#141619', // bg-1, so there is no white flash before the page paints
+    x: area.x + area.width - width,
+    y: area.y,
+    width,
+    height: area.height,
+    minWidth: 320,
+    minHeight: 420,
+    // The system's blur shows through a clear background. `active`: or it goes flat when Resolve has focus.
+    vibrancy: 'sidebar',
+    visualEffectState: 'active',
+    backgroundColor: '#00000000',
+    titleBarStyle: 'hidden',
+    trafficLightPosition: { x: 18, y: 18 },
     title: 'Content Automator',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
@@ -80,7 +122,10 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'index.html'));
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(async () => {
+  if (await openMacApp()) app.quit();
+  else createWindow();
+});
 app.on('window-all-closed', () => {
   if (WorkflowIntegration) WorkflowIntegration.CleanUp();
   app.quit();

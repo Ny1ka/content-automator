@@ -69,6 +69,10 @@ Legacy CLIs still run as modules, e.g. `uv run python -m cli.transcribe_cli <vod
 - Xcode is 15.4: the official `apple-fm-sdk` and Swift `FoundationModels` code need Xcode 26. Tier 1 uses
   the community `apple-foundation-models` wheel until then (ADR 0006).
 
+- The Mac app is single-instance by app ID, and Nyika's installed copy is usually running. Test builds need
+  their own: `TAURI_CONFIG='{"identifier":"com.contentautomator.paneltest"}'` plus a separate `CA_DATA_DIR`.
+  `CA_FOLLOW_OWNER=<app>` makes the panel follow a stand-in instead of Resolve (ADR 0041).
+
 ## Design system (UI work)
 
 - Lives in `design/system-v2/`: `README.md` (principles, where everything lives, content rules),

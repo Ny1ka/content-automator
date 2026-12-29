@@ -18,12 +18,13 @@ export interface PanelBarProps {
 }
 
 export function PanelBar({ title, onBack, onSettings, onNew, onMinimize, windowed, onTitle, titleOpen, children }: PanelBarProps) {
-  // The Mac app moves its window by this bar (data-tauri-drag-region); buttons inside still click.
+  // The Mac app moves the free window by this bar (data-tauri-drag-region); buttons inside still click.
+  const drag = windowed ? { 'data-tauri-drag-region': '' } : {};
   return (
-    <header className="ca-bar" data-tauri-drag-region="">
-      {windowed ? <span className="ca-lights" aria-hidden data-tauri-drag-region="" /> : null}
+    <header className={cx('ca-bar', windowed && 'is-windowed')} {...drag}>
+      {windowed ? <span className="ca-lights" aria-hidden {...drag} /> : null}
       {onBack ? <IconButton icon="back" label="Back" onClick={onBack} /> : null}
-      <h2 className={cx('ca-bar__title', 'ca-truncate', onBack && 'has-back')} data-tauri-drag-region="">
+      <h2 className={cx('ca-bar__title', 'ca-truncate', onBack && 'has-back')} {...drag}>
         {onTitle ? (
           <button type="button" className="ca-bar__open ca-truncate" aria-expanded={!!titleOpen} title={title} onClick={onTitle}>
             {title}

@@ -5,7 +5,7 @@ import { detectResult, fakeState, fakeWebSocketClass, job, learnedPreset, learni
 import { App } from './App';
 import { DaemonProvider } from './daemon';
 import { TwitchSection } from '../settings/TwitchSection';
-import { PanelHeader, SettingRow, Toggle } from '../legacy';
+import { SettingRow, Toggle } from '../legacy';
 
 function mount(st: FakeState) {
   const WS = fakeWebSocketClass(st);
@@ -26,13 +26,6 @@ describe('new components', () => {
     expect(sw).toHaveAccessibleDescription('Stock video');
   });
 
-  it('PanelHeader with onBack shows Back and hides the connection badge', async () => {
-    const back = vi.fn();
-    render(<PanelHeader title="Settings" onBack={back} />);
-    expect(screen.queryByText('Resolve connected')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(back).toHaveBeenCalled();
-  });
 });
 
 describe('panel shell', () => {
@@ -47,7 +40,7 @@ describe('panel shell', () => {
     const st = fakeState({ jobs: [job({ id: 'r1', state: 'running', stage: 'index:vision', progress: 0.8, eta_s: 120 }), job({ id: 'd1', state: 'done', params: { vod: '/m/old.mp4' } })] });
     mount(st);
     await openJobs();
-    expect(await screen.findByText('Resolve connected')).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'New edit' })).toBeInTheDocument();
     const running = (await screen.findByText('Index · 2026-12-18 stream.mp4')).closest('article')!;
     expect(within(running).getByText('2 min left')).toBeInTheDocument();
     await userEvent.click(within(running).getByRole('button', { name: 'Cancel' }));
@@ -78,7 +71,7 @@ describe('panel shell', () => {
     expect(st.calls.some((c) => c.method === 'storage.clear')).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(await screen.findByText('Cleared 665 MB.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Back to the panel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('tablist')).toBeInTheDocument();
   });
 
@@ -121,7 +114,6 @@ describe('panel shell', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Use Square short' }));
     expect(st.settings).toMatchObject({ first_run_done: true, default_preset: 'shorts_1x1' });
     expect(await screen.findByRole('tablist')).toBeInTheDocument();
-    expect(screen.getByText('Headless')).toBeInTheDocument();
   });
 
   it('starts the model download from first run and shows its progress', async () => {

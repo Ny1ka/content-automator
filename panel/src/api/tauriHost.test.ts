@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inTauri, installTauriHost, tauriHost, toFileDrop, type DragDropPayload } from './tauriHost';
 import { windowTab } from '../app/App';
-import { host } from './host';
+import { host, type ShellState } from './host';
 
 afterEach(() => {
   window.caHost = undefined;
@@ -20,7 +20,10 @@ describe('menu-bar app host', () => {
     await h.openWindow?.('clips');
     await h.openWindow?.();
     await h.setStatus?.('working');
-    await h.fitHeight?.(412);
+    await h.minimize?.(true);
+    await h.setWidth?.(412);
+    await h.typing?.(true);
+    await h.setStreaming?.(false);
     await h.quit?.();
     expect(call.mock.calls).toEqual([
       ['daemon_info'],
@@ -30,7 +33,10 @@ describe('menu-bar app host', () => {
       ['open_window', { tab: 'clips' }],
       ['open_window', { tab: null }],
       ['set_status', { state: 'working' }],
-      ['fit_popover', { height: 412 }],
+      ['minimize', { on: true }],
+      ['set_width', { width: 412 }],
+      ['typing', { on: true }],
+      ['set_streaming', { on: false }],
       ['quit'],
     ]);
   });
@@ -56,6 +62,25 @@ describe('menu-bar app host', () => {
     expect(windowTab('#/window/nope')).toBeNull();
     expect(windowTab('#/window')).toBeNull();
     expect(windowTab('#/menubar')).toBeNull();
+  });
+
+  it('says how the panel sits, first when asked and then on every change', async () => {
+    let send: ((s: ShellState) => void) | undefined;
+    const unlisten = vi.fn();
+    let answer: (s: ShellState) => void = () => undefined;
+    const call = vi.fn(() => new Promise((r) => (answer = r as never)));
+    const h = tauriHost(call as never, undefined, (async (_e: string, f: never) => ((send = f), unlisten)) as never);
+    const got: ShellState[] = [];
+    const off = h.onShell!((s) => got.push(s));
+    const free: ShellState = { mode: 'free', minimized: false, width: 380 };
+    const attached: ShellState = { ...free, mode: 'attached' };
+    send!(attached); // Resolve opened before the first answer came back: that answer is old news
+    answer(free);
+    await Promise.resolve();
+    expect(got).toEqual([attached]);
+    off();
+    await Promise.resolve();
+    expect(unlisten).toHaveBeenCalledOnce();
   });
 
   it('turns Tauri window drops into CSS-pixel drops for the drop zones', async () => {

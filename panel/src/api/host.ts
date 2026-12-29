@@ -3,9 +3,16 @@ import type { DaemonInfo } from './rpc';
 /** The menu-bar icon's state (idle, working, paused), each with its own icon. */
 export type TrayState = 'idle' | 'working' | 'paused';
 
+/** How the panel sits on screen (panel/src-tauri/src/shell.rs). */
+export interface ShellState {
+  mode: 'attached' | 'free';
+  minimized: boolean;
+  width: number;
+}
+
 /**
  * What the shell gives the page: the Workflow Integration plugin's preload (panel/plugin/preload.js) in
- * Resolve, or the menu-bar app's commands (panel/src-tauri, via src/api/tauriHost.ts).
+ * Resolve, or the Mac app's commands (panel/src-tauri, via src/api/tauriHost.ts).
  */
 export interface CaHost {
   daemonInfo(): Promise<{ ok: true; url: string; token: string; version?: string } | { ok: false; error: string }>;
@@ -14,14 +21,22 @@ export interface CaHost {
   chooseFile?(defaultPath?: string): Promise<string | null>;
   /** Which shell: Resolve's Workflow Integration plugin, or the menu-bar app (M7.2). */
   kind?: 'resolve' | 'menubar';
-  /** menu-bar app only: open a file in its default app, open the full window, quit */
+  /** Mac app only: open a file in its default app, open the panel, quit */
   openPath?(path: string): Promise<void>;
   openWindow?(tab?: string): Promise<void>;
   quit?(): Promise<void>;
   /** menu-bar app only: the tray icon follows the engine */
   setStatus?(state: TrayState): Promise<void>;
-  /** menu-bar app only: size the popover to its content (CSS pixels; the shell clamps it) */
-  fitHeight?(height: number): Promise<void>;
+  /** Mac app only: how the panel sits, now and whenever that changes. Returns the unsubscribe. */
+  onShell?(cb: (s: ShellState) => void): () => void;
+  /** Mac app only, over Resolve: slide to the edge and leave the tab, or come back */
+  minimize?(on: boolean): Promise<void>;
+  setWidth?(width: number): Promise<void>;
+  /** Mac app only: a key was pressed in the message box (true), or the message was sent (false) */
+  typing?(on: boolean): Promise<void>;
+  /** Mac app only: the right-click menu's "I'm streaming" */
+  setStreaming?(on: boolean): Promise<void>;
+  onStreaming?(cb: (on: boolean) => void): () => void;
   /** Resolve plugin: the path of a file dropped on the page (Electron's webUtils), or '' if unknown */
   pathForFile?(file: File): string;
   /** menu-bar app: files dragged over or dropped on the window, at CSS-pixel `x`, `y` (Tauri gives

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { CaHost, FileDrop, TrayState } from './host';
+import type { CaHost, FileDrop, ShellState, TrayState } from './host';
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 /** Tauri's drag-drop event, as `getCurrentWebview().onDragDropEvent` delivers it (physical pixels). */
@@ -15,6 +15,27 @@ const listenDragDrop: DragDropListen = async (handler) => {
   return getCurrentWebview().onDragDropEvent(handler);
 };
 
+type Listen = <T>(event: string, handler: (payload: T) => void) => Promise<() => void>;
+
+const listenEvent: Listen = async (event, handler) => {
+  const { listen } = await import('@tauri-apps/api/event');
+  return listen(event, (e) => handler(e.payload as Parameters<typeof handler>[0]));
+};
+
+/** An unsubscribe for a listener that is still being set up. */
+function later(setup: Promise<() => void>): () => void {
+  let off: (() => void) | undefined;
+  let gone = false;
+  void setup.then((u) => {
+    if (gone) u();
+    else off = u;
+  });
+  return () => {
+    gone = true;
+    off?.();
+  };
+}
+
 /** Tauri's physical-pixel drag events as the page's CSS-pixel FileDrop. */
 export function toFileDrop(p: DragDropPayload, scale: number): FileDrop {
   const type = p.type === 'drop' ? 'drop' : p.type === 'leave' ? 'leave' : 'over';
@@ -27,7 +48,7 @@ export function inTauri(): boolean {
 }
 
 /** The host functions, as the menu-bar app's own commands (panel/src-tauri/src/lib.rs). */
-export function tauriHost(call: Invoke = invoke, dragDrop: DragDropListen = listenDragDrop): CaHost {
+export function tauriHost(call: Invoke = invoke, dragDrop: DragDropListen = listenDragDrop, listen: Listen = listenEvent): CaHost {
   return {
     kind: 'menubar',
     daemonInfo: () => call('daemon_info'),
@@ -37,20 +58,24 @@ export function tauriHost(call: Invoke = invoke, dragDrop: DragDropListen = list
     openPath: (path) => call<void>('open_path', { path }),
     openWindow: (tab) => call<void>('open_window', { tab: tab ?? null }),
     setStatus: (state: TrayState) => call<void>('set_status', { state }),
-    fitHeight: (height) => call<void>('fit_popover', { height }),
-    quit: () => call<void>('quit'),
-    onFileDrop: (cb) => {
-      let off: (() => void) | undefined;
-      let gone = false;
-      void dragDrop((e) => cb(toFileDrop(e.payload, window.devicePixelRatio || 1))).then((u) => {
-        if (gone) u();
-        else off = u;
-      });
-      return () => {
-        gone = true;
-        off?.();
-      };
+    onShell: (cb) => {
+      let heard = false; // an event that beats the first answer is newer than it
+      const off = later(
+        listen<ShellState>('ca-shell', (s) => {
+          heard = true;
+          cb(s);
+        }),
+      );
+      void call<ShellState>('shell_state').then((s) => heard || cb(s));
+      return off;
     },
+    minimize: (on) => call<void>('minimize', { on }),
+    setWidth: (width) => call<void>('set_width', { width }),
+    typing: (on) => call<void>('typing', { on }),
+    setStreaming: (on) => call<void>('set_streaming', { on }),
+    onStreaming: (cb) => later(listen<boolean>('ca-streaming', cb)),
+    quit: () => call<void>('quit'),
+    onFileDrop: (cb) => later(dragDrop((e) => cb(toFileDrop(e.payload, window.devicePixelRatio || 1)))),
   };
 }
 

@@ -14,7 +14,7 @@ pub const OPENABLE: &[&str] = &[
 ];
 /// What "Index a VOD" offers (the same list as the Resolve plugin's picker).
 pub const VIDEO: &[&str] = &["mp4", "mov", "mkv", "flv", "ts", "m4v"];
-/// Tabs of the full window (panel/src/app/App.tsx).
+/// Tabs of the panel (panel/src/app/App.tsx).
 pub const TABS: &[&str] = &["edit", "jobs", "clips", "presets", "polish"];
 /// Tray states, each with its own icon.
 pub const STATES: &[&str] = &["idle", "working", "paused"];
@@ -37,7 +37,7 @@ pub fn data_dir() -> Option<PathBuf> {
 }
 
 #[cfg(unix)]
-fn alive(pid: i64) -> bool {
+pub fn alive(pid: i64) -> bool {
     let Ok(pid) = libc::pid_t::try_from(pid) else {
         return false;
     };
@@ -50,7 +50,7 @@ fn alive(pid: i64) -> bool {
 }
 
 #[cfg(not(unix))]
-fn alive(_pid: i64) -> bool {
+pub fn alive(_pid: i64) -> bool {
     true // the connection attempt tells; Windows process checks come with the port (ADR 0038)
 }
 
@@ -106,21 +106,11 @@ pub fn expand(path: &str) -> PathBuf {
     }
 }
 
-/// The full window's route for a tab; an unknown tab opens the default one.
+/// The panel's route for a tab; an unknown tab opens the default one.
 pub fn window_route(tab: Option<&str>) -> String {
     match tab.filter(|t| TABS.contains(t)) {
         Some(t) => format!("#/window/{t}"),
         None => "#/window".into(),
-    }
-}
-
-/// The popover's height for content `height` points tall: never a sliver, never taller than a laptop
-/// screen comfortably holds (the page scrolls past that).
-pub fn popover_height(height: f64) -> f64 {
-    if height.is_finite() {
-        height.clamp(240.0, 640.0)
-    } else {
-        420.0
     }
 }
 
@@ -216,9 +206,5 @@ mod tests {
         assert_eq!(window_route(Some("../../etc")), "#/window");
         assert_eq!(window_route(None), "#/window");
         assert!(valid_state("working") && !valid_state("rm -rf"));
-        assert_eq!(popover_height(380.0), 380.0);
-        assert_eq!(popover_height(5.0), 240.0);
-        assert_eq!(popover_height(5000.0), 640.0);
-        assert_eq!(popover_height(f64::NAN), 420.0);
     }
 }

@@ -8,7 +8,17 @@ const WS_URL = 'ws://127.0.0.1:59999';
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 /** Point the panel at a fake daemon: the dev discovery endpoint plus a mocked WebSocket. */
-async function withDaemon(page: Page, st: FakeState | null) {
+async function withDaemon(page: Page, st: FakeState | null, { tall = true } = {}) {
+  if (tall) {
+    // The panel scrolls inside its window. Let it grow instead, so a full-page screenshot has all of it.
+    await page.addInitScript(() =>
+      document.addEventListener('DOMContentLoaded', () => {
+        const s = document.createElement('style');
+        s.textContent = 'html, body, #root { height: auto } .ca-window { position: relative; min-height: 100vh } .ca-window, .ca-window > .ca-app { overflow: visible }';
+        document.head.append(s);
+      }),
+    );
+  }
   // the fake jobs carry a fixed clock (fakeDaemon NOW); pin the page an hour later so "Finished 5:06 PM"
   // doesn't turn into a date as the real calendar moves on
   await page.clock.setFixedTime(new Date((1_797_700_000 + 3600) * 1000));
@@ -126,7 +136,7 @@ for (const width of WIDTHS) {
       await page.goto('/');
       await page.getByRole('tab', { name: 'Jobs' }).click();
       await expect(page.getByText('6 min left')).toBeVisible();
-      await expect(page.getByText('Resolve connected')).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'New edit' })).toBeVisible();
       await expect(page).toHaveScreenshot(`jobs-${width}.png`, { fullPage: true });
       await noOverflow(page);
     });
@@ -264,37 +274,69 @@ for (const width of WIDTHS) {
   });
 }
 
+/** The Mac app around the page: how the panel sits, and what the page asks of it. */
+async function macHost(page: Page, first: { mode: 'attached' | 'free'; minimized: boolean; width: number }) {
+  await page.addInitScript(
+    ({ url, first }) => {
+      let tell: (s: unknown) => void = () => undefined;
+      let now = first;
+      const set = (s: Partial<typeof first>) => tell((now = { ...now, ...s }));
+      Object.assign(window, {
+        moveTo2: set,
+        caHost: {
+          kind: 'menubar',
+          daemonInfo: async () => ({ ok: true, url, token: 't' }),
+          resolveStatus: async () => ({}),
+          chooseFile: async () => null,
+          openPath: async () => {},
+          setStatus: async () => {},
+          onShell: (cb: typeof tell) => ((tell = cb), cb(now), () => undefined),
+          minimize: async (on: boolean) => set({ minimized: on }),
+          setWidth: async (width: number) => set({ width }),
+        },
+      });
+    },
+    { url: WS_URL, first },
+  );
+}
+
 for (const scheme of ['dark', 'light'] as const) {
-  test(`menu-bar popover (${scheme}) matches its baseline and passes axe`, async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 900 });
+  test(`the free window follows the Mac (${scheme}), at its smallest`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 420 });
     await page.emulateMedia({ colorScheme: scheme });
-    const st = fakeState({ resolve: { state: 'offline' } });
-    st.jobs = [
-      job({ id: 'r', state: 'running', stage: 'index:transcript', progress: 0.62, eta_s: 360 }),
-      job({ id: 'q', kind: 'build', state: 'queued', params: { vod: '/Users/me/Movies/2026-12-18 stream.mp4', candidate: 2 } }),
-      job({ id: 'b', kind: 'build', state: 'done', params: { vod: '/Users/me/Movies/2026-12-18 stream.mp4', candidate: 1 },
-        result: { deliverables: [{ name: 'short', video: '/r/short_v1.mp4', ir: '/e/v1.ir.json', timeline: null, headless: true, duration_s: 38, title: null }] } }),
-    ];
-    await withDaemon(page, st);
-    await page.addInitScript((url) => {
-      (window as unknown as { caHost: unknown }).caHost = {
-        kind: 'menubar',
-        daemonInfo: async () => ({ ok: true, url, token: 't' }),
-        resolveStatus: async () => ({}),
-        chooseFile: async () => null,
-        openPath: async () => {},
-        openWindow: async () => {},
-        quit: async () => {},
-      };
-    }, WS_URL);
-    await page.goto('/#/menubar');
-    await expect(page.getByRole('region', { name: 'Now' }).getByText('Transcribing')).toBeVisible();
+    await withDaemon(page, fakeState({ resolve: { state: 'offline' } }), { tall: false });
+    await macHost(page, { mode: 'free', minimized: false, width: 380 });
+    await page.goto('/#/window');
+    await expect(page.getByRole('tab', { name: 'New edit' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
-    await expect(page).toHaveScreenshot(`menubar-${scheme}-360.png`, { fullPage: true });
-    await axe(page, `menubar ${scheme}`);
+    await expect(page.getByRole('button', { name: 'Minimize to the edge' })).toBeHidden(); // the Mac's own button does it
+    await axe(page, `free ${scheme}`);
     await noOverflow(page);
   });
 }
+
+test('over Resolve it is dark, minimizes to the tab and comes back with everything in place', async ({ page }) => {
+  await page.setViewportSize({ width: 380, height: 800 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  const st = fakeState();
+  st.jobs = [job({ id: 'r', state: 'running', stage: 'index:transcript', progress: 0.62, eta_s: 360 })];
+  await withDaemon(page, st, { tall: false });
+  await macHost(page, { mode: 'attached', minimized: false, width: 380 });
+  await page.goto('/#/window');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const box = page.getByRole('textbox', { name: /How should it be edited/ });
+  await box.fill('the bot part, big capt');
+  await page.getByRole('button', { name: 'Minimize to the edge' }).click();
+  await expect(page.getByRole('button', { name: 'Open Content Automator, working' })).toBeVisible();
+  await expect(box).toBeHidden();
+  await axe(page, 'tab');
+  await page.getByRole('button', { name: /^Open Content Automator/ }).click();
+  await expect(box).toHaveValue('the bot part, big capt');
+  // Resolve closes: the same page becomes the free window.
+  await page.evaluate(() => (window as unknown as { moveTo2: (s: object) => void }).moveTo2({ mode: 'free' }));
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(box).toHaveValue('the bot part, big capt');
+});
 
 test('paused-while-live and build picker match their baselines', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
@@ -326,7 +368,7 @@ test('twitch connect and new-job Twitch fields match their baselines', async ({ 
   await expect(twitch).toHaveScreenshot('settings-twitch-code-360.png');
   await axe(page, 'twitch code');
   await expect(page.getByText('Connected as nyika')).toBeVisible({ timeout: 8000 });
-  await page.getByRole('button', { name: 'Back to the panel' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('tab', { name: 'Jobs' }).click();
   await page.getByRole('button', { name: 'New job' }).click();
   await page.getByRole('button', { name: 'Add Twitch link or chat' }).click();
@@ -385,7 +427,7 @@ test('first run passes axe at every step', async ({ page }) => {
 test('tabs are keyboard operable with a visible focus ring', async ({ page }) => {
   await withDaemon(page, fakeState());
   await page.goto('/');
-  await expect(page.getByText('Resolve connected')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'New edit' })).toBeVisible();
   await page.keyboard.press('Tab'); // settings button in the header
   await page.keyboard.press('Tab'); // the selected tab
   const edit = page.getByRole('tab', { name: 'New edit' });
@@ -428,7 +470,7 @@ test('the built panel runs from file:// with the plugin host, like inside Resolv
   const { resolve } = await import('node:path');
   await page.goto(pathToFileURL(resolve('dist/index.html')).href);
   await expect(page.getByRole('tablist')).toBeVisible();
-  await expect(page.getByText('Resolve connected')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'New edit' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit video' })).toBeVisible(); // New edit, the first tab
   await expect.poll(() => st.calls.map((c) => c.method)).toContain('presets.list');
   expect(errors).toEqual([]);

@@ -247,3 +247,20 @@ setup yet, so that comes up first. What needs you:
 - [ ] **Use … instead.** Click one of the other moments. It should make a new edit of that part, in the
   same style, without learning the style again.
 
+
+## Phase 8: the chat UI
+
+### The panel's window (ADR 0041; tested only against a stand-in for Resolve)
+
+- [ ] **Opening Resolve** with the panel free: it slides over and attaches to the window with the timeline, not
+  the Project Manager.
+- [ ] **Following:** drag and resize Resolve. The panel keeps up without a visible gap.
+- [ ] **The glass** looks right over a real timeline, a white window and a black one, in light and dark.
+- [ ] **Focus:** click between Resolve and the message box. Typing goes where you clicked, and Resolve's
+  shortcuts work again after one click on Resolve.
+- [ ] **Minimize** and come back from the tab. The tab doesn't cover anything you need.
+- [ ] **Full screen** (macOS), a **second display**, and Resolve's **dual-screen layout**.
+- [ ] **Resolve's own dialogs** (Project Settings, a file picker) show in front of the panel.
+- [ ] **Workspace › Workflow Integrations › Content Automator** opens the Mac app's panel. With the Mac app
+  removed, it shows a window of its own.
+- [ ] **Quit Resolve:** the panel comes loose in the same place, with the same chat.

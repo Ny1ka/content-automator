@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: phase 8 (the chat UI)
+
+- **One panel (ADR 0041).** It sits on DaVinci Resolve's right edge while Resolve is open and moves with it. With
+  Resolve closed it's a small round window of its own.
+  - **Out of the way:** over Resolve it minimizes to a tab on the edge, which shows when an edit is being made.
+  - **Never interrupts:** if Resolve opens while you're typing, it waits for a pause before it moves.
+  - **The menu-bar icon** opens it. "I'm streaming", Open at login and Quit are in the icon's right-click menu,
+    and the old popover is gone.
+- **A new look (design/system-v2):** a see-through grey panel, the Rubik typeface, light and dark.
+
 ## Unreleased: New edit
 
 - **New edit (ADR 0040, design/proposals/NewEdit.md):** one screen from references to a finished edit.

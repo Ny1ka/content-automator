@@ -1,0 +1,17 @@
+/* The panel when the window is the panel: it fills it, and the system draws the shadow and the buttons. */
+html, body, #root { height: 100%; }
+html[data-window="vibrant"] body { background: transparent; }
+.ca-window { position: fixed; top: 0; bottom: 0; left: 0; width: 100%; z-index: 0; box-sizing: border-box; display: flex; flex-direction: column; color: var(--ink); overflow: hidden; }
+.ca-window[hidden] { display: none; }
+.ca-window.is-attached { border-left: 1px solid var(--line); }
+.ca-window.is-free .ca-bar { padding: var(--space-3) var(--space-3) var(--space-1) 18px; }
+[data-window="vibrant"] .ca-window.is-free { border-radius: var(--radius-window); }
+.ca-window .ca-panel__grip { left: 0; }
+.ca-window .ca-lights { width: 52px; }
+/* The tab's window is exactly the tab. */
+[data-window="vibrant"] .ca-edge { inset: 0; width: auto; }
+/* The old screens, inside the new window (phase 8, until milestone 7). */
+.ca-window > .ca-app { flex: 1; min-height: 0; overflow-y: auto; }
+/* The same for the plugin's own window (Electron). */
+.ca-bar.is-windowed { -webkit-app-region: drag; }
+.ca-bar.is-windowed button { -webkit-app-region: no-drag; }
