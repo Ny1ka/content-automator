@@ -16,7 +16,7 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 | Paste a reference video and copy its style | Done (M2) |
 | Say which part, by time or by what happens | Done (M2) |
 | Search recent streams when no footage is added | Done (M2) |
-| Format, length and number of videos | Partly: format and length (M2). Several videos in one request: M5 |
+| Format, length and number of videos | Done (M2, M5) |
 | Say what it understood, ask one short question if unsure | Done (M2) |
 
 ## Presets
@@ -33,13 +33,13 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 
 | Use case | Status |
 | --- | --- |
-| A Twitch VOD link and what to look for | M5. Today a link adds that stream's chat to a recording on the Mac |
-| The same with a recording on the computer | Old screens, M5 |
-| "The best clips", with no description | Old screens, M5 |
-| Each clip with a preview, its time, and why | Old screens, M5 |
-| Pick clips and build them all | Old screens, M5 |
-| Say so when nothing matches | Partly: for an edit (M2). For clips: M5 |
-| Questions about a stream, with times | M5 |
+| A Twitch VOD link and what to look for | Partly (M5): the link finds the recording of that stream on this Mac. Without one it says so: downloading the VOD is a decision for Nyika |
+| The same with a recording on the computer | Done (M5) |
+| "The best clips", with no description | Done (M5) |
+| Each clip with a preview, its time, and why | Done (M5). In real Resolve: human test |
+| Pick clips and build them all | Done (M5) |
+| Say so when nothing matches | Done (M2, M5) |
+| Questions about a stream, with times | Done (M5) |
 
 ## Changing an edit
 
@@ -48,7 +48,7 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 | Select a section in Resolve and change only that | Done (M3). Real Resolve: human test |
 | Comments on several sections, all worked through | Done (M3), as one plan. Real Resolve: human test |
 | The same on the finished video, Resolve closed | Done (M3) |
-| Captions, zooms, cuts, music, sound effects, memes | Mostly (M3, M4): of long, loose messages nobody tuned for, 84% of the changes are found, and 91% counting "Did you mean" (ADR 0045) |
+| Captions, zooms, cuts, music, sound effects, memes | Mostly (M3 to M5): of long, loose messages nobody tuned for, 86% of the changes are found, and 1 in 8 lines of a plan is wrong. A wrong line can be left out with one press (ADR 0046) |
 | See the plan, apply or discard it | Done (M3) |
 | Undo, or go back to any version | Done (M3) |
 | Keep edits made by hand in Resolve | Done (M3). Real Resolve: human test |

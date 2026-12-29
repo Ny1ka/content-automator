@@ -29,6 +29,15 @@
   - **Ask about it:** "what did you change?", "how long is it?".
   - **In your own words (ADR 0045):** a small model on this Mac reads loose wording. When it isn't sure, it says what it
     didn't get and offers what you may have meant as buttons. It remembers what you pick.
+  - **Leave out one line (ADR 0046):** each line of a plan has its own button to drop it. When a line is a guess, your
+    own words are under it.
+- **Clips to pick from (ADR 0047).** "Show me the funniest moments from last night" lists them with a picture, the time
+  and why each stood out. Play them, tick the ones you want, and it builds them all.
+  - **By what happens:** "clips where I talk about the bridge". When nothing matches, it says so.
+  - **Several at once:** "three shorts from Friday's stream".
+  - **A Twitch link** finds the recording of that stream on your Mac.
+- **Ask about a stream (ADR 0047).** "What did I say about the bridge?", "what happened at 1:20:00?", "how many times did I
+  say no way?". Answers come with times and quotes, from what's on this Mac.
 - **Without Resolve (ADR 0044).** Everything in the chat works with Resolve closed.
   - **Edits play in the panel.** "Where's the file?" shows it in Finder.
   - **If Resolve closes halfway,** the edit is finished as a video instead of failing.
@@ -37,7 +46,7 @@
 - **Plans survive a restart,** and applying one twice makes one version.
 - **A style is optional.** With "No style", your words decide. New installs start there; yours stays as it is.
 - **New RPCs:** `chat.list`, `get`, `send`, `act`, `stop`, `rename`, `delete`, `versions`, `use_version`, and
-  `chat.event`. `polish.request` takes several `parts`. `edit.render` makes the video of a version that has none,
+  `chat.event`. `clips.find`, `clips.video` and `twitch.stream` find and play moments. `polish.request` takes several `parts`. `edit.render` makes the video of a version that has none,
   and `notify.here` lets a window show the notifications itself.
 - **Fixed:** with a plan open, "make the zoom sooner at 0:16" applied that plan instead of changing the zoom.
 - **Fixed:** quitting Resolve during an automatic build could start it again in the background.

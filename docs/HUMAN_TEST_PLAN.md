@@ -308,3 +308,18 @@ setup yet, so that comes up first. What needs you:
 
 - [ ] **Five changes said as sloppily as you'd type them.** Where it offers buttons, is what you meant one of them?
 - [ ] **Say one of those again** after pressing its button. It should just know.
+
+### Plan lines (ADR 0046)
+
+- [ ] **Ask for four sloppy changes at once.** Leave out a wrong line with its x. The rest stays and applies.
+- [ ] **"You said…"** under a line helps you see a wrong guess, and isn't there when it's obvious.
+
+### Clips and questions (ADR 0047)
+
+- [ ] **"Show me the best moments from last night"** on a real stream. Are they moments you'd post? Is the reason true?
+- [ ] **"Clips where I talk about…"** something you remember, and something that never happened.
+- [ ] **Play a clip** with Resolve open (on its timeline) and closed (in the panel, with sound).
+- [ ] **Tick three and build.** Three videos arrive, and "make the second one shorter" changes the right one.
+- [ ] **Paste a Twitch link** to a stream you recorded, and to one you didn't.
+- [ ] **Five questions about a stream** you remember well. Are the times and quotes right?
+- [ ] **VoiceOver:** each clip reads its title, time and reason, and says when it's picked.
