@@ -1,5 +1,5 @@
 // An in-memory stand-in for the engine daemon's JSON-RPC methods, shared by vitest and Playwright.
-import type { ChatMessageData, ChatPart, ChatSource, ChatThread, ChatVersion, PlanPart, ResultView, WorkView } from '../src/chat/types';
+import type { ChatMessageData, ChatPart, ChatSource, ChatThread, ChatVersion, PlanPart, ClipCardData, ClipsPart, ResultView, WorkView } from '../src/chat/types';
 import type { EditFootage, EditResult, EditUnderstanding, PolishOutcome, PolishRangeView, PolishSelection, PolishSuggestion, PolishVersion, AiStatus, MediaStatus, Candidate, EngineStatus, Job, ResolveStatus, Settings, Storage, TwitchStatus, VodFile, DetectResult, DetectedClip, Segment, PresetDetail, StyleValues, Aspect } from '../src/api/types';
 
 export interface FakeState {
@@ -396,8 +396,23 @@ export function plan(over: Partial<PlanPart> = {}): ChatPart {
   return {
     type: 'plan', plan_id: 'p1', status: 'open', n: null, undo: false,
     ops: [
-      { kind: 'caption', label: 'Bigger captions', detail: '4 captions, 0:08 to 0:14' },
-      { kind: 'zoom', label: 'Remove the zoom at 0:12', detail: '' },
+      { kind: 'caption', label: 'Bigger captions', detail: '4 captions, 0:08 to 0:14', ask: 0 },
+      { kind: 'zoom', label: 'Remove the zoom at 0:12', detail: '', ask: 1 },
+    ],
+    ...over,
+  };
+}
+
+export function clips(over: Partial<ClipsPart> = {}): ChatPart {
+  const card = (n: number, title: string, why: string, duration: string, more: Partial<ClipCardData> = {}): ClipCardData => ({
+    key: `v1:clip_0${n}`, vod: 'v1', id: `clip_0${n}`, title, why, duration, thumbnail: null, picked: false, made: false, gone: false, ...more,
+  });
+  return {
+    type: 'clips', more: true,
+    clips: [
+      card(1, 'I can’t believe the bot beat me', '1:12:40. You shout, and chat goes quiet', '0:58', { picked: true }),
+      card(2, 'Chat guesses Peru in two seconds', '0:41:05. A long laugh', '0:27'),
+      card(3, 'The one with the bridge', '2:03:18. You say “no way” three times', '0:34'),
     ],
     ...over,
   };
@@ -596,6 +611,8 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
     case 'clips.preview':
       if (st.resolve.state !== 'connected') throw new FakeRpcError(-32603, 'RuntimeError: Open DaVinci Resolve to preview clips');
       return { project: 'Stream edits', timeline: 'CA review · RANKING STREAMERS', in: 0, out: 1 };
+    case 'clips.video':
+      return { path: `/Users/me/Library/previews/${String(params.id)}.mp4` };
     case 'segments.list':
       return { vod: st.detect?.vod ?? null, vod_hash: '0fdd7eeef912d0cd', segments: fakeSegments(String(params.source), String(params.text ?? '')) };
     case 'presets.list':

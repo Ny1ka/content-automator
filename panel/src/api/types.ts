@@ -454,6 +454,7 @@ export interface Methods extends ChatMethods {
   'build.submit': [BuildParams, Job];
   'files.reveal': [{ path: string }, { ok: boolean }];
   'clips.detect': [{ vod: string; k?: number }, Job];
+  'clips.video': [{ vod: string; id: string }, { path: string }];
   'clips.list': [{ vod?: string }, DetectResult | null];
   'clips.review': [{ vod: string; id: string; status: ClipStatus | null }, { reviews: Record<string, ClipStatus> }];
   'clips.preview': [{ vod: string; id: string }, { project: string; timeline: string; in: number; out: number }];

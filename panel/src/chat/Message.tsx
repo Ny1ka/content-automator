@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Attachment, Button, ChatMessage, PlanPreview, TextField, WorkSteps } from '../ui';
+import { Clips } from './Clips';
 import { rangeLabel } from './ranges';
 import { Result } from './Result';
 import type { ChatAction, ChatMessageData, ChatPart, ChatSummary, PlanPart, ResultPart, TextPart } from './types';
@@ -12,6 +13,8 @@ export interface MessageProps {
   fresh: boolean;
   /** A plan is waiting: its Apply is the main button, not a result's. */
   planning?: boolean;
+  /** The newest thing is a list of clips: building them is the main button. */
+  choosing?: boolean;
   /** The edit the chat is on. Only its card has a main button. */
   current?: ChatSummary['current'];
   onSay: (text: string) => void;
@@ -44,7 +47,7 @@ export function Message(p: MessageProps) {
   );
 }
 
-function Part({ m, part, last, fresh, planning, current, onSay, onAct }: MessageProps & { part: ChatPart }) {
+function Part({ m, part, last, fresh, planning, choosing, current, onSay, onAct }: MessageProps & { part: ChatPart }) {
   switch (part.type) {
     case 'text':
       return (
@@ -64,9 +67,11 @@ function Part({ m, part, last, fresh, planning, current, onSay, onAct }: Message
     case 'work':
       return <WorkSteps {...part.view} />;
     case 'result':
-      return part.view ? <Result part={part} view={part.view} enter={fresh} quiet={planning || !isOpen(part, current)} onRender={() => onAct(m.id, 'render', { job: part.job, deliverable: part.deliverable, version: part.version })} /> : <p className="ca-chat__gone">This edit’s files are gone.</p>;
+      return part.view ? <Result part={part} view={part.view} enter={fresh} quiet={planning || choosing || !isOpen(part, current)} onRender={() => onAct(m.id, 'render', { job: part.job, deliverable: part.deliverable, version: part.version })} /> : <p className="ca-chat__gone">This edit’s files are gone.</p>;
     case 'plan':
-      return <Plan part={part} enter={fresh} onAct={(a) => onAct(m.id, a)} />;
+      return <Plan part={part} enter={fresh} onAct={(a, args) => onAct(m.id, a, args)} />;
+    case 'clips':
+      return <Clips part={part} enter={fresh} quiet={!last || planning} onAct={(a, args) => onAct(m.id, a, args)} />;
     case 'range':
       return (
         <div className="ca-chat__files">
@@ -82,7 +87,7 @@ function Part({ m, part, last, fresh, planning, current, onSay, onAct }: Message
 
 const CLOSED = { discarded: 'Discarded. Nothing was changed.', expired: 'Out of date. Ask again and I’ll redo it.' };
 
-function Plan({ part, enter, onAct }: { part: PlanPart; enter: boolean; onAct: (action: string) => void }) {
+function Plan({ part, enter, onAct }: { part: PlanPart; enter: boolean; onAct: (action: string, args?: Record<string, unknown>) => void }) {
   const { status } = part;
   if (status === 'discarded' || status === 'expired') return <PlanPreview ops={part.ops} version="" status="closed" note={CLOSED[status]} />;
   return (
@@ -96,6 +101,8 @@ function Plan({ part, enter, onAct }: { part: PlanPart; enter: boolean; onAct: (
       // it was made once already: there's nothing to throw away, only to bring back
       onDiscard={status === 'undone' ? undefined : () => onAct('discard')}
       onUndo={part.undo ? () => onAct('undo') : undefined}
+      // with one line left, Discard is the same thing
+      onLeaveOut={status === 'open' && part.ops.length > 1 && part.ops.every((o) => o.ask !== undefined) ? (i) => onAct('leave_out', { ask: part.ops[i]!.ask, plan_id: part.plan_id }) : undefined}
     />
   );
 }

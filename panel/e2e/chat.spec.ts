@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ASKED, NOW, UNDERSTOOD, fakeState, learnedPreset, mockupChats, plan, result, say, thread, work, worked, type FakeState } from '../tests/fakeDaemon';
+import { ASKED, NOW, UNDERSTOOD, clips, fakeState, learnedPreset, mockupChats, plan, result, say, thread, work, worked, type FakeState } from '../tests/fakeDaemon';
 import { axe, macHost, noOverflow, withDaemon } from './helpers';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
@@ -196,6 +196,42 @@ for (const [name, width, over] of [['plan', 380, {}], ['plan', 320, {}], ['appli
     await expect(page.getByRole('list', { name: 'Versions' })).toBeVisible();
     if (name === 'plan') await expect(page).toHaveScreenshot(`chat-versions-${width}.png`);
     await axe(page, 'versions');
+    await noOverflow(page);
+  });
+}
+
+test('a plan with a guess in it, 320 wide', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const ops = [
+    { kind: 'caption' as const, label: 'Bigger captions', detail: '4 captions, 0:08 to 0:14', ask: 0 },
+    { kind: 'music' as const, label: 'Quieter voice', detail: '0 to −3 dB', ask: 1, said: 'could you turn me down just a touch' },
+  ];
+  await withDaemon(page, changing({ ops }), { tall: false });
+  await macHost(page, { mode: 'attached', minimized: false, width: 320 });
+  await page.goto('/#/window');
+  await page.getByRole('button', { name: /bot beat me/ }).click();
+  await expect(page.getByRole('button', { name: 'Leave out: Quieter voice' })).toBeInViewport();
+  await expect(page).toHaveScreenshot('chat-plan-guess-320.png');
+  await axe(page, 'plan with a guess');
+  await noOverflow(page);
+});
+
+for (const [scheme, width, mode] of [['dark', 380, 'attached'], ['dark', 320, 'attached'], ['light', 380, 'free']] as const) {
+  test(`clips to pick from (${scheme}, ${width} wide)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme: scheme });
+    const st = chats();
+    const t = st.chats[0]!;
+    const part = clips();
+    if (part.type === 'clips') part.clips[0]!.thumbnail = PICTURE;
+    t.messages.push({ ...say('user', ['show me the best moments from last night']), thread: t.id }, { ...say('editor', ['These stood out. Pick the ones you want.', part]), thread: t.id });
+    await withDaemon(page, st, { tall: false });
+    await macHost(page, { mode, minimized: false, width });
+    await page.goto('/#/window');
+    await page.getByRole('button', { name: /bot beat me/ }).click();
+    await expect(page.getByRole('button', { name: 'Build 1 short' })).toBeInViewport();
+    await expect(page).toHaveScreenshot(`chat-clips-${scheme}-${width}.png`);
+    await axe(page, 'clips');
     await noOverflow(page);
   });
 }

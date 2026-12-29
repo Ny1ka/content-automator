@@ -359,7 +359,7 @@ describe('the chat', () => {
     const pick = screen.getByRole('button', { name: /^Guesses Peru/ });
     expect(pick).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(pick);
-    fireEvent.click(screen.getByRole('button', { name: 'Play Guesses Peru' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Guesses Peru, 0:27' }));
     expect(onToggle).toHaveBeenCalledOnce();
     expect(onPlay).toHaveBeenCalledOnce();
   });

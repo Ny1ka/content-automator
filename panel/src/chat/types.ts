@@ -103,14 +103,39 @@ export interface RangePart {
 export interface PlanPart {
   type: 'plan';
   plan_id: string;
-  ops: { kind: ItemKind; label: string; detail: string }[];
+  /** `ask`: which ask a line answers, for leaving it out. `said`: the words it came from, when it was a guess. */
+  ops: { kind: ItemKind; label: string; detail: string; ask?: number; said?: string }[];
   status: 'open' | 'applying' | 'applied' | 'undone' | 'discarded' | 'expired';
   /** the version it became */
   n: number | null;
   undo: boolean;
 }
 
-export type ChatPart = TextPart | FilesPart | WorkPart | ResultPart | RangePart | PlanPart;
+/** One moment to pick. */
+export interface ClipCardData {
+  key: string;
+  vod: string;
+  id: string;
+  title: string;
+  /** when it was, and why it stood out */
+  why: string;
+  duration: string;
+  thumbnail: string | null;
+  picked: boolean;
+  /** a video was made from it */
+  made: boolean;
+  /** the stream it's from was cleared from storage, so it can't be played */
+  gone: boolean;
+}
+
+export interface ClipsPart {
+  type: 'clips';
+  clips: ClipCardData[];
+  /** there are others after these */
+  more: boolean;
+}
+
+export type ChatPart = TextPart | FilesPart | WorkPart | ResultPart | RangePart | PlanPart | ClipsPart;
 
 export interface ChatVersion {
   version: number;

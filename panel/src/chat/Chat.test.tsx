@@ -5,7 +5,7 @@ import type { CaHost, FileDrop, ShellState } from '../api/host';
 import { RpcClient } from '../api/rpc';
 import { App } from '../app/App';
 import { ago } from '../app/format';
-import { ASKED, UNDERSTOOD, fakeState, fakeWebSocketClass, learnedPreset, mockupChats, plan, polishRange, result, say, thread, work, worked, type FakeState } from '../../tests/fakeDaemon';
+import { ASKED, UNDERSTOOD, clips, fakeState, fakeWebSocketClass, learnedPreset, mockupChats, plan, polishRange, result, say, thread, work, worked, type FakeState } from '../../tests/fakeDaemon';
 import { fromResolve, rangeLabel, rangesLabel } from './ranges';
 import { addedLabel, asAttachment, fromPaste, isFootage, withAdded } from './attach';
 import type { ChatEvent, ChatMessageData, ChatPart } from './types';
@@ -444,6 +444,27 @@ describe('changing an edit', () => {
     expect(within(screen.getByRole('region', { name: 'Plan' })).queryByRole('button')).toBeNull();
   });
 
+  it('leaves out one line of a plan, and shows the words a guess came from', async () => {
+    const ops = [
+      { kind: 'caption' as const, label: 'Bigger captions', detail: '', ask: 0 },
+      { kind: 'music' as const, label: 'Quieter voice', detail: '', ask: 1, said: 'turn me down a touch' },
+    ];
+    const st = chat([plan({ ops })]);
+    const { emit } = await open(st);
+    const card = screen.getByRole('region', { name: 'Plan' });
+    expect(card).toHaveTextContent('You said “turn me down a touch”');
+    await userEvent.click(within(card).getByRole('button', { name: 'Leave out: Quieter voice' }));
+    const m = st.chats[0]!.messages.at(-1)!;
+    expect(calls(st, 'chat.act')).toEqual([{ message: m.id, action: 'leave_out', args: { ask: 1, plan_id: 'p1' } }]);
+    const now = (over: Parameters<typeof plan>[0]) => emit({ thread: 't1', type: 'message', message: { ...m, parts: [plan(over)] } });
+    now({ ops, status: 'applying' });
+    expect(within(card).queryByRole('button', { name: /Leave out/ })).toBeNull();
+    now({ ops: ops.slice(0, 1) }); // with one line, Discard is the same
+    expect(within(card).queryByRole('button', { name: /Leave out/ })).toBeNull();
+    now({ ops: ops.map(({ ask: _ask, ...o }) => o) }); // a plan from before this was possible
+    expect(within(card).queryByRole('button', { name: /Leave out/ })).toBeNull();
+  });
+
   it('lists the versions behind the title, and goes back to one', async () => {
     const st = chat();
     await open(st);
@@ -553,6 +574,80 @@ describe('changing an edit', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.queryByRole('menuitem', { name: /part of this edit|range/ })).toBeNull();
     expect(rangeLabel({ in_s: 4, out_s: 4.2 })).toBe('0:04');
+  });
+});
+
+describe('clips to pick from', () => {
+  const show = async (over: Parameters<typeof clips>[0] = {}, offline = false) => {
+    const st = fakeState({ chats: mockupChats(), ...(offline ? { resolve: { state: 'offline' as const } } : {}) });
+    const m = { ...say('editor', ['These stood out.', clips(over)]), thread: 't1' };
+    st.chats[0]!.messages.push(m);
+    const made = mount(st);
+    await userEvent.click(await screen.findByRole('button', { name: /bot beat me/ }));
+    const list = await screen.findByRole('group', { name: 'Clips to pick from' });
+    return { st, m, list, ...made };
+  };
+  const card = (list: HTMLElement, name: RegExp) => within(list).getByRole('button', { name });
+
+  it('ticks at once, counts, and builds what is ticked', async () => {
+    const { st, m, list } = await show();
+    expect(screen.getByRole('button', { name: 'Build 1 short' })).toBeEnabled();
+    expect(document.querySelectorAll('.ca-panel__chat .ca-btn--primary')).toHaveLength(1);
+    await userEvent.click(card(list, /^Chat guesses Peru/));
+    expect(card(list, /^Chat guesses Peru/)).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Build 2 shorts' }));
+    expect(calls(st, 'chat.act')).toEqual([
+      { message: m.id, action: 'pick', args: { key: 'v1:clip_02', on: true } },
+      expect.objectContaining({ message: m.id, action: 'build' }),
+    ]);
+  });
+
+  it('works by keyboard: down, space, enter', async () => {
+    const { st, list } = await show();
+    card(list, /^I can’t believe/).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(card(list, /^Chat guesses Peru/)).toHaveFocus();
+    await userEvent.keyboard(' {ArrowUp}{ArrowUp}');
+    expect(card(list, /^I can’t believe/)).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(calls(st, 'chat.act').map((c) => c.action)).toEqual(['pick', 'build']);
+  });
+
+  it('has nothing to build until one is picked, and shows more when there are more', async () => {
+    const { st, m, list, emit } = await show();
+    await userEvent.click(card(list, /^I can’t believe/));
+    expect(screen.getByRole('button', { name: 'Pick one to build' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(calls(st, 'chat.act').at(-1)).toMatchObject({ message: m.id, action: 'more' });
+    emit({ thread: 't1', type: 'message', message: { ...m, parts: [clips({ more: false })] } });
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Build 1 short' })).toBeEnabled(); // what the engine says wins
+  });
+
+  it('plays a clip on the timeline when Resolve is open', async () => {
+    const { st, list } = await show();
+    await userEvent.click(await within(list).findByRole('button', { name: 'Play Chat guesses Peru in two seconds, 0:27' }));
+    expect(await within(list).findByRole('status')).toHaveTextContent('Press play there.');
+    expect(calls(st, 'clips.preview')).toEqual([{ vod: 'v1', id: 'clip_02' }]);
+  });
+
+  it('plays a clip here when Resolve is closed, one at a time', async () => {
+    fakeHost({ videoUrl: async (p) => `asset://${p}` });
+    const { list } = await show({}, true);
+    await userEvent.click(await within(list).findByRole('button', { name: /^Play Chat guesses/ }));
+    await waitFor(() => expect(document.querySelector('video')).toHaveAttribute('src', expect.stringContaining('clip_02.mp4')));
+    await userEvent.click(within(list).getByRole('button', { name: /^Play The one with/ }));
+    await waitFor(() => expect(document.querySelector('video')).toHaveAttribute('src', expect.stringContaining('clip_03.mp4')));
+    expect(document.querySelectorAll('video')).toHaveLength(1);
+    fireEvent.error(document.querySelector('video')!);
+    expect(await within(list).findByRole('status')).toHaveTextContent('Couldn’t play it here.');
+  });
+
+  it('has nothing to play when the stream is gone', async () => {
+    fakeHost({ videoUrl: async (p) => `asset://${p}` });
+    const base = clips();
+    const { list } = await show({ clips: base.type === 'clips' ? base.clips.map((c) => ({ ...c, gone: true })) : [] }, true);
+    expect(within(list).queryByRole('button', { name: /^Play/ })).toBeNull();
   });
 });
 

@@ -8,6 +8,11 @@
 .ca-chat__buttons .ca-btn { max-width: 100%; }
 .ca-chat__result { display: flex; flex-direction: column; gap: var(--space-2); }
 .ca-chat__result > p, .ca-chat__gone { margin: 0; }
+.ca-chat__clips { display: flex; flex-direction: column; gap: var(--space-3); }
+/* the rows' own padding hangs out, so their pictures and ticks line up with the text */
+.ca-chat__clips .ca-clip { width: auto; margin-inline: -6px; }
+.ca-chat__clips p { margin: var(--space-1) 0 var(--space-2); }
+.ca-chat__clips .ca-player { margin: var(--space-2) 0; }
 .ca-chat__gone { color: var(--ink-muted); }
 .ca-chat__rename { display: flex; align-items: center; gap: var(--space-2); }
 .ca-chat__rename > .ca-input { flex: 1; min-width: 0; }

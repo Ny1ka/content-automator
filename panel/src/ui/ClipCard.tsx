@@ -21,7 +21,7 @@ export function ClipCard({ title, why, duration, thumbnail, status, enter, onTog
   return (
     <div className={cx('ca-clip', on && 'is-approved', enter && 'is-entering')}>
       {onPlay ? (
-        <button type="button" className="ca-clip__play" aria-label={`Play ${title}`} onClick={onPlay}>
+        <button type="button" className="ca-clip__play" aria-label={duration ? `Play ${title}, ${duration}` : `Play ${title}`} onClick={onPlay}>
           <Thumb duration={duration} src={thumbnail} />
         </button>
       ) : (

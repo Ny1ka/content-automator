@@ -228,6 +228,7 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
   const added = addedLabel(draft.added);
   const rows = rangeRows(ranges);
   const planning = planOpen(chat?.messages ?? []);
+  const choosing = !!chat?.messages.at(-1)?.parts.some((p) => p.type === 'clips');
   const working = !!chat?.working;
   const paused = working && !!engine.data?.paused;
   const open = (to: string) => onView({ at: 'chat', id: to, since: Date.now() / 1000 });
@@ -275,6 +276,7 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
                   last={i === chat.messages.length - 1}
                   fresh={m.created_at >= view.since}
                   planning={planning}
+                  choosing={choosing}
                   current={now}
                   onSay={(text) => void send(text)}
                   onAct={(message, action, args) =>

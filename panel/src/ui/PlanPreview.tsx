@@ -3,6 +3,7 @@ import { Badge } from './Badge';
 import { Banner } from './Banner';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import { IconButton } from './IconButton';
 import { KIND_ICON, type ItemKind } from './kinds';
 import './PlanPreview.css';
 
@@ -10,6 +11,8 @@ export interface PlanOp {
   kind: ItemKind;
   label: string;
   detail?: string;
+  /** The user's own words, when this line is a guess at what they meant. */
+  said?: string;
 }
 
 export interface PlanPreviewProps {
@@ -25,9 +28,11 @@ export interface PlanPreviewProps {
   onApply?: () => void;
   onDiscard?: () => void;
   onUndo?: () => void;
+  /** Leaves out one line, by its place in `ops` (design/proposals/PlanPreview-leave-out.md). */
+  onLeaveOut?: (index: number) => void;
 }
 
-export function PlanPreview({ ops, version, warning, status = 'open', note, enter, applying, onApply, onDiscard, onUndo }: PlanPreviewProps) {
+export function PlanPreview({ ops, version, warning, status = 'open', note, enter, applying, onApply, onDiscard, onUndo, onLeaveOut }: PlanPreviewProps) {
   return (
     <section className={cx('ca-card', 'ca-plan', enter && 'is-entering', status === 'closed' && 'is-closed')} aria-label="Plan">
       <ol className="ca-plan__ops">
@@ -37,7 +42,11 @@ export function PlanPreview({ ops, version, warning, status = 'open', note, ente
             <span className="ca-op__text">
               <span>{o.label}</span>
               {o.detail ? <span className="caption ca-muted">{o.detail}</span> : null}
+              {o.said ? <span className="caption ca-muted">{`You said “${o.said}”`}</span> : null}
             </span>
+            {onLeaveOut && status === 'open' ? (
+              <IconButton icon="x" size="sm" label={`Leave out: ${o.label}`} disabled={applying} onClick={() => onLeaveOut(i)} />
+            ) : null}
           </li>
         ))}
       </ol>
