@@ -39,6 +39,8 @@ export async function withDaemon(page: Page, st: FakeState | null, { tall = true
 
 export async function axe(page: Page, label: string) {
   // Rejected clip cards are dimmed to 55% by the design system; see design/proposals/ClipCard-rejected-contrast.md.
+  // a message that's still fading in has less contrast than it ends up with (a spinner never ends, so don't wait for that)
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
   const res = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('.ca1-clip.is-rejected').analyze();
   expect(res.violations.map((v) => `${label} ${v.id}: ${v.nodes.map((n) => n.target.join(' ') + " " + JSON.stringify(n.any[0]?.data)).join(', ')}`)).toEqual([]);
 }
