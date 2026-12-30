@@ -123,7 +123,7 @@ which pauses edits so the stream gets the whole Mac, and to open it at login. Re
 (Workspace › Workflow Integrations). The design system is in [`design/system-v2/`](design/system-v2/), and what every
 message does is in [`docs/CHAT_UI_SPEC.md`](docs/CHAT_UI_SPEC.md).
 
-**Models.** Speech to text (1.5 GB) is needed for every edit. Qwen3.5 9B (6.8 GB) is optional, for Macs with 24 GB of memory
+**Models.** Speech to text (2 GB) is needed for every edit. Qwen3.5 9B (6.8 GB) is optional, for Macs with 24 GB of memory
 or more: it finds the part you describe ("cut out the part where I talk about food") far more often than the words alone
 do. Everything else works without it.
 

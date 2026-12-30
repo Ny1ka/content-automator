@@ -3,6 +3,7 @@ from pathlib import Path
 
 from faster_whisper import WhisperModel
 
+from ai.models import whisper_here
 from common.progress import ProgressReporter
 
 from . import cache as cache_mod
@@ -67,7 +68,7 @@ def transcribe(
     duration = probe_duration(vod_path)
 
     print(f"[transcribe] loading model '{model_size}' (device={device})...", file=sys.stderr, flush=True)
-    model = WhisperModel(model_size, device=device, compute_type=compute_type)
+    model = WhisperModel(str(whisper_here(model_size) or model_size), device=device, compute_type=compute_type)
 
     chunks = list(iter_chunks(duration, chunk_len, overlap))
     progress = ProgressReporter("transcribe", total=len(chunks))

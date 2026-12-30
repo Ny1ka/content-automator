@@ -43,6 +43,23 @@ def downloaded(model_id: str) -> bool:
     return False
 
 
+# Speech to text, in GB: `medium` hears a recording, `small` listens to a finished edit or a reference video
+# (`styles/measure/reference.py`). Every edit uses both.
+WHISPER = {"medium": 1.5, "small": 0.5}
+
+
+def whisper_here(size: str) -> Path | None:
+    """The folder of a speech model that's completely here: loading that asks Hugging Face nothing."""
+    for snap in (_hub() / f"models--Systran--faster-whisper-{size}" / "snapshots").glob("*"):
+        if all((snap / f).exists() for f in ("model.bin", "config.json", "tokenizer.json")):
+            return snap
+    return None
+
+
+def whisper_missing() -> list[str]:
+    return [size for size in WHISPER if whisper_here(size) is None]
+
+
 def memory_gb() -> float:
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / GIB
 

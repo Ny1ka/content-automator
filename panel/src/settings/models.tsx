@@ -7,7 +7,7 @@ import { Download } from './Download';
 export function SpeechModel({ ai, onChange }: { ai: AiStatus; onChange: () => void }) {
   if (!ai.speech) return null;
   return (
-    <Download label="Speech to text" hint="Hears what’s said. Needed for every edit" size={`${ai.speech.size_gb ?? 1.5} GB`} here={ai.speech.available} kind="speech.install" method="ai.installSpeech" onChange={onChange}>
+    <Download label="Speech to text" hint="Hears what’s said. Needed for every edit" size={`${ai.speech.size_gb ?? 2} GB`} here={ai.speech.available} kind="speech.install" method="ai.installSpeech" onChange={onChange}>
       <Badge tone="signal" icon="check">
         On
       </Badge>

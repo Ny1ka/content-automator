@@ -49,6 +49,9 @@ have worked the same SQLite queue.
 **4. Models at first run.** The first-run step is now "Download the models":
 - **Speech to text (Whisper medium, 1.5 GB):** before this, it downloaded silently in the middle of the
   first index. The download is the same Hugging Face fetch, moved earlier.
+  *2026-12-30:* the row now gets Whisper small (0.5 GB) too. Every finished edit is listened to with it, so it used to
+  download in the middle of the first edit. A model that's here is loaded from its folder, without asking Hugging
+  Face, and Stop ends the download.
 - **Qwen3.5 2B (2.4 GB):** as before.
 
 Each model has its own Download and Cancel. Both can be skipped.

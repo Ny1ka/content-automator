@@ -120,13 +120,7 @@ def ai_status(engine: Engine, settings: Settings) -> dict[str, Any]:
     installing = [j for j in engine.queue.list(states=[JobState.QUEUED, JobState.RUNNING], kind="tier2.install")]
     speech = [j for j in engine.queue.list(states=[JobState.QUEUED, JobState.RUNNING], kind="speech.install")]
     return {
-        "speech": {
-            "enabled": True,
-            "available": speech_installed(),
-            "name": f"Speech to text (Whisper {SPEECH_MODEL})",
-            "size_gb": SPEECH_GB,
-            "install_job": speech[0].id if speech else None,
-        },
+        "speech": speech_status(speech[0].id if speech else None),
         "tier1": {"enabled": s["tier1"], "available": tier1_available(), "name": "Apple on-device model"},
         "tier2": tier2_status(s["tier2"], installing[0].id if installing else None),
         "tier3": {"enabled": False, "available": False, "name": "Cloud model"},
@@ -139,25 +133,31 @@ def find_uv() -> str | None:
     return shutil.which("uv") or (str(bundled) if bundled.is_file() else None)
 
 
-SPEECH_MODEL = "medium"  # index/pipeline.py's whisper_model default
-SPEECH_GB = 1.5
+def speech_status(install_job: str | None) -> dict[str, Any]:
+    from ai import models
 
-
-def speech_installed(model: str = SPEECH_MODEL) -> bool:
-    snap = Path.home() / ".cache/huggingface/hub" / f"models--Systran--faster-whisper-{model}" / "snapshots"
-    return any(p.exists() for p in snap.glob("*/model.bin"))
+    missing = models.whisper_missing()
+    return {
+        "enabled": True,
+        "available": not missing,
+        "name": "Speech to text (Whisper)",
+        "size_gb": round(sum(models.WHISPER[m] for m in missing or models.WHISPER), 1),
+        "install_job": install_job,
+    }
 
 
 def run_install_speech(ctx: JobContext) -> dict[str, Any]:
-    """Download the speech-to-text model at first run, instead of in the middle of the first index (M7.1).
-    The same Hugging Face download indexing makes; nothing new is fetched."""
-    import importlib
+    """Download the speech-to-text models at first run, instead of in the middle of the first edit (M7.1).
+    The same Hugging Face downloads an edit makes; nothing new is fetched. In its own process, so it can stop."""
+    from ai import models
 
-    download: Callable[[str], str] = importlib.import_module("faster_whisper.utils").download_model
-    ctx.progress("speech:model", 0.05)
-    path = download(SPEECH_MODEL)
+    missing = models.whisper_missing()
+    for i, size in enumerate(missing):
+        ctx.progress(f"speech:{size}", 0.05 + 0.9 * i / len(missing))
+        code = f"from faster_whisper.utils import download_model; download_model({size!r})"
+        _run_cancellable([sys.executable, "-I", "-c", code], ctx)
     ctx.progress("speech:done", 0.99)
-    return {"installed": speech_installed(), "model": SPEECH_MODEL, "path": str(path)}
+    return {"installed": not models.whisper_missing(), "models": missing}
 
 
 def can_install_tier2() -> None:

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import importlib
 import subprocess
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -59,14 +61,78 @@ def test_an_installed_copy_finds_its_bundled_uv(tmp_path: Path, monkeypatch: pyt
     assert panel_api.find_uv() is None
 
 
-def test_speech_model_counts_as_installed_only_with_its_weights(
+def _whisper(home: Path, size: str, files: tuple[str, ...] = ("config.json", "tokenizer.json", "model.bin")) -> Path:
+    snap = home / f".cache/huggingface/hub/models--Systran--faster-whisper-{size}/snapshots/abc"
+    snap.mkdir(parents=True, exist_ok=True)
+    for f in files:
+        (snap / f).write_bytes(b"x")
+    return snap
+
+
+def test_speech_is_ready_only_with_both_models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from engine import panel_api
+
+    monkeypatch.delenv("HF_HOME", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    def status() -> tuple[bool, float]:
+        s = panel_api.speech_status(None)
+        return s["available"], s["size_gb"]
+
+    assert status() == (False, 2.0)
+    _whisper(tmp_path, "medium", ("config.json", "tokenizer.json"))  # stopped before the weights
+    assert status() == (False, 2.0)
+    _whisper(tmp_path, "medium")
+    assert status() == (False, 0.5)  # the one that checks a finished edit
+    _whisper(tmp_path, "small")
+    assert status() == (True, 2.0)
+
+
+def test_the_speech_download_gets_whats_missing_and_can_be_stopped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from engine import panel_api
 
+    monkeypatch.delenv("HF_HOME", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    snap = tmp_path / ".cache/huggingface/hub/models--Systran--faster-whisper-medium/snapshots/abc"
-    snap.mkdir(parents=True)
-    assert not panel_api.speech_installed()
-    (snap / "model.bin").write_bytes(b"x")
-    assert panel_api.speech_installed()
+    _whisper(tmp_path, "medium")
+    ran: list[str] = []
+
+    def run(cmd: list[str], _ctx: object) -> None:  # _run_cancellable is what a Stop ends
+        ran.append(cmd[-1])
+        _whisper(tmp_path, "small")
+
+    monkeypatch.setattr(panel_api, "_run_cancellable", run)
+
+    class Ctx:
+        def progress(self, *_: object) -> None: ...
+
+    out = panel_api.run_install_speech(cast(Any, Ctx()))
+    assert out == {"installed": True, "models": ["small"]}
+    assert len(ran) == 1 and "'small'" in ran[0]
+
+
+def test_a_speech_model_thats_here_is_loaded_from_its_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    t: Any = importlib.import_module("transcription.transcribe")  # the package has a function by that name
+
+    monkeypatch.delenv("HF_HOME", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    snap = _whisper(tmp_path, "small")
+    loaded: list[str] = []
+
+    class Stop(Exception): ...
+
+    def load(name: str, **_: object) -> None:
+        loaded.append(name)
+        raise Stop
+
+    monkeypatch.setattr(t, "WhisperModel", load)
+
+    def one_second(_: str) -> float:
+        return 1.0
+
+    monkeypatch.setattr(t, "probe_duration", one_second)
+    for size in ("small", "medium"):
+        with pytest.raises(Stop):
+            t.transcribe("a.mp4", model_size=size, force=True)
+    assert loaded == [str(snap), "medium"]  # one from disk, one by name (which downloads it)
