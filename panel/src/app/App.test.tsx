@@ -133,6 +133,18 @@ describe('first run', () => {
     await press('Continue');
     expect(await screen.findByText('The download stopped: No space left on device')).toBeInTheDocument();
   });
+
+  it('can stop a download until it’s over: behind newer jobs, and with its files already there', async () => {
+    const st = fresh();
+    st.ai.speech!.available = true;
+    const newer = Array.from({ length: 30 }, (_, i) => job({ id: `n${i}`, kind: 'index', params: {}, state: 'done' }));
+    st.jobs = [...newer, job({ id: 'mine', kind: 'speech.install', params: {}, state: 'running', progress: 0.9 })];
+    mount(st);
+    await press('Continue');
+    await press('Continue');
+    await press('Stop downloading Speech to text');
+    expect(st.calls.find((c) => c.method === 'jobs.cancel')?.params).toEqual({ id: 'mine' });
+  });
 });
 
 describe('twitch', () => {

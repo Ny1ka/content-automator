@@ -585,7 +585,7 @@ export function handle(st: FakeState, method: string, params: Record<string, unk
     case 'vods.list':
       return st.vods;
     case 'jobs.list':
-      return st.jobs;
+      return st.jobs.filter((j) => !params.kind || j.kind === params.kind).slice(0, Number(params.limit ?? 100));
     case 'engine.status': {
       if (st.settings.paused_by_hand) return { ...st.engine, paused: true, reason: 'hand' };
       return { ...st.engine, reason: st.engine.paused ? 'live' : null };

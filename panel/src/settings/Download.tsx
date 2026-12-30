@@ -20,12 +20,13 @@ export interface DownloadProps {
 
 const JUST_NOW_MS = 600_000;
 
-/** Something that can be downloaded: the button, then how far it is and a way to stop it, then its own control. */
+/** Something that can be downloaded: the button, then how far it is and a way to stop it until the job is over (the
+ * files can all be there before that), then its own control. */
 export function Download({ label, hint, size, here, kind, method, children, onChange }: DownloadProps) {
   const { client } = useDaemon();
-  const jobs = useRpc('jobs.list', { limit: 20 }, { onEvents: true });
+  const jobs = useRpc('jobs.list', { kind, limit: 5 }, { onEvents: true });
   const [error, setError] = useState<string>();
-  const mine = jobs.data?.filter((j) => j.kind === kind) ?? [];
+  const mine = jobs.data ?? [];
   const job = mine.find((j) => j.state === 'running' || j.state === 'queued');
   const failed = !job && !here ? mine.find((j) => j.state === 'failed' && j.updated_at * 1000 > Date.now() - JUST_NOW_MS) : undefined;
   const run = async (what: () => Promise<unknown>) => {
@@ -45,19 +46,18 @@ export function Download({ label, hint, size, here, kind, method, children, onCh
         label={label}
         hint={here ? hint : <>{`${size} · `}{hint}</>}
         control={
-          here ? children
-          : job ? (
+          job ? (
             <Button size="sm" aria-label={`Stop downloading ${label}`} disabled={job.cancel_requested} onClick={() => void run(() => client.call('jobs.cancel', { id: job.id }))}>
               Stop
             </Button>
-          ) : (
+          ) : here ? children : (
             <Button size="sm" icon="download" aria-label={`Download ${label}`} onClick={() => void run(() => client.call(method))}>
               Download
             </Button>
           )
         }
       />
-      {job && !here ? <Progress value={Math.round(job.progress * 100)} label={job.state === 'queued' ? 'Waiting to start' : 'Downloading'} detail={fmtEta(job.eta_s)} /> : null}
+      {job ? <Progress value={Math.round(job.progress * 100)} label={job.state === 'queued' ? 'Waiting to start' : 'Downloading'} detail={fmtEta(job.eta_s)} /> : null}
       {problem ? (
         <Banner tone="danger" icon="alert" compact>
           {problem}

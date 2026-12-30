@@ -105,6 +105,7 @@ class Daemon:
                 _job(j)
                 for j in self.engine.queue.list(
                     states=[JobState(s) for s in p["states"]] if p.get("states") else None,
+                    kind=str(p["kind"]) if p.get("kind") else None,
                     limit=int(p.get("limit", 100)),
                 )
             ],

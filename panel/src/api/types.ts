@@ -447,7 +447,7 @@ export interface EditResult {
 /** method -> [params, result] */
 export interface Methods extends ChatMethods {
   ping: [Record<string, never>, { ok: boolean; version: string; pid: number }];
-  'jobs.list': [{ states?: JobState[]; limit?: number }, Job[]];
+  'jobs.list': [{ states?: JobState[]; kind?: string; limit?: number }, Job[]];
   'jobs.cancel': [{ id: string }, Job];
   'index.submit': [{ vod: string; twitch_vod?: string; chat_path?: string }, Job];
   'resolve.status': [Record<string, never>, ResolveStatus];
