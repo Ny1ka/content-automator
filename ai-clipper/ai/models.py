@@ -1,0 +1,58 @@
+"""The optional model for this Mac (Tier 2): which one is offered, what it needs, and whether it's here (ADR 0050)."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+GIB = 1024**3
+RUNTIME = "mlx-vlm==0.8.5"  # what runs it; the version the evals ran on
+
+
+@dataclass(frozen=True)
+class LocalModel:
+    id: str
+    name: str
+    size_gb: float  # what the download adds up to: the weights and the 0.8 GB that runs them
+    needs_gb: int  # the memory a Mac needs before it's offered
+
+
+OFFERED = LocalModel("mlx-community/Qwen3.5-9B-MLX-4bit", "Qwen3.5 9B", 6.8, 24)
+# What Settings offered before. Never offered now, but a Mac that has it keeps it until the new one is there.
+EARLIER = LocalModel("mlx-community/Qwen3.5-2B-4bit", "Qwen3.5 2B", 2.4, 0)
+
+
+def _hub() -> Path:
+    home = os.environ.get("HF_HOME")
+    return (Path(home) if home else Path.home() / ".cache" / "huggingface") / "hub"
+
+
+def downloaded(model_id: str) -> bool:
+    """Every file of the weights is here. Big ones come in parts, and a stopped download leaves some of them."""
+    for snap in (_hub() / f"models--{model_id.replace('/', '--')}" / "snapshots").glob("*"):
+        try:
+            index: dict[str, Any] = json.loads((snap / "model.safetensors.index.json").read_text())
+            parts = {str(p) for p in index["weight_map"].values()}
+        except (OSError, ValueError, KeyError, AttributeError):
+            parts = {"model.safetensors"}
+        if parts and all((snap / p).exists() for p in parts):
+            return True
+    return False
+
+
+def memory_gb() -> float:
+    return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / GIB
+
+
+def fits(model: LocalModel) -> bool:
+    return memory_gb() >= model.needs_gb
+
+
+def in_use() -> LocalModel:
+    """The model to run: the offered one, or the earlier one on a Mac that has only that."""
+    if not (downloaded(OFFERED.id) and fits(OFFERED)) and downloaded(EARLIER.id):
+        return EARLIER
+    return OFFERED

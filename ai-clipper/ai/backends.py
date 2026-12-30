@@ -14,6 +14,8 @@ from typing import Any, Protocol
 
 from index.paths import data_root
 
+from .models import OFFERED, downloaded
+
 log = logging.getLogger("ai.backends")
 
 
@@ -92,7 +94,7 @@ WORKER = Path(__file__).resolve().parent / "tier2_worker.py"
 
 
 class MlxVlmBackend:
-    """Qwen3.5-2B-4bit (ADR 0007) in the optional Tier 2 venv, via a long-lived worker process.
+    """The optional local model (ai.models, ADR 0050) in the Tier 2 venv, via a long-lived worker process.
 
     The model loads lazily on the first call and the worker exits after `idle_s` without calls (§4:
     models unloaded after idle), so the daemon stays small when AI isn't in use.
@@ -101,7 +103,7 @@ class MlxVlmBackend:
     tier = "tier2"
     supports_images = True
 
-    def __init__(self, model_id: str = "mlx-community/Qwen3.5-2B-4bit", *, idle_s: float = 300.0) -> None:
+    def __init__(self, model_id: str = OFFERED.id, *, idle_s: float = 300.0) -> None:
         self.model_id = model_id
         self.idle_s = idle_s
         self._proc: subprocess.Popen[str] | None = None
@@ -110,7 +112,7 @@ class MlxVlmBackend:
         self._timer: threading.Timer | None = None
 
     def available(self) -> bool:
-        return tier2_python().exists()
+        return tier2_python().exists() and downloaded(self.model_id)
 
     def _ensure(self) -> subprocess.Popen[str]:
         if self._proc is not None and self._proc.poll() is None:

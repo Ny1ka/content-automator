@@ -282,21 +282,31 @@ def cmd_build(a: argparse.Namespace, root: Path) -> int:
 
 
 def cmd_ai(a: argparse.Namespace, root: Path) -> int:
+    from ai import models
     from ai.backends import tier2_python
-    from ai.router import AIConfig, Router
+    from ai.router import Router
+
+    from .panel_api import can_install_tier2
+    from .settings import ai_config
 
     if a.action == "status":
-        print(json.dumps(Router(AIConfig(cache_path=root / "ai_cache.sqlite")).status(), indent=2))
+        print(json.dumps(Router(ai_config(root)).status(), indent=2))
         return 0
     py = tier2_python()
+    try:
+        can_install_tier2()
+    except ValueError as e:
+        print(e)
+        return 1
     if not a.yes:
-        print("Installs the optional Tier 2 component: an MLX venv (~790 MB) and Qwen3.5-2B-4bit (~1.6 GB,")
+        m = models.OFFERED
+        print(f"Installs the optional Tier 2 component: {m.name} and what runs it ({m.size_gb} GB,")
         print(f"Apache-2.0) into {py.parent.parent.parent}. Re-run with --yes to download.")
         return 1
     venv = py.parent.parent
     subprocess.run(["uv", "venv", "-q", "-p", "3.13", str(venv)], check=True)
-    subprocess.run(["uv", "pip", "install", "-q", "-p", str(py), "mlx-vlm", "pydantic", "pillow"], check=True)
-    code = "from mlx_vlm import load; load('mlx-community/Qwen3.5-2B-4bit'); print('model ready')"
+    subprocess.run(["uv", "pip", "install", "-q", "-p", str(py), models.RUNTIME, "pydantic", "pillow"], check=True)
+    code = f"from mlx_vlm import load; load({models.OFFERED.id!r}); print('model ready')"
     subprocess.run([str(py), "-I", "-c", code], check=True)
     return 0
 

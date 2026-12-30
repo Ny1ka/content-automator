@@ -13,6 +13,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from ai.models import OFFERED
+
 log = logging.getLogger("engine.notify")
 
 TITLE = "Content Automator"
@@ -58,7 +60,7 @@ def message(job: dict[str, Any]) -> tuple[str, str] | None:
         ready = f"{len(made)} edits are ready" if len(made) > 1 else f"{title} is ready"
         what = ready if state == "done" else "I couldn't finish that edit"
     else:
-        what = "Qwen3.5 2B is ready on this Mac" if state == "done" else "The model download stopped"
+        what = f"{OFFERED.name} is ready on this Mac" if state == "done" else "The model download stopped"
     if state == "done":
         return TITLE, what
     return TITLE, f"{what}: {_plain(job.get('error'))}"

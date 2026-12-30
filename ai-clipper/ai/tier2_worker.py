@@ -30,7 +30,10 @@ def main() -> int:
         try:
             req = json.loads(line)
             images = req.get("images") or []
-            prompt = apply_chat_template(processor, config, req["prompt"], num_images=len(images))  # type: ignore[misc]
+            # no thinking first: the bigger models do it unless told not to, and run out of room before the answer
+            prompt = apply_chat_template(  # type: ignore[misc]
+                processor, config, req["prompt"], num_images=len(images), enable_thinking=False
+            )
             t1 = time.perf_counter()
             out = generate(  # type: ignore[misc]
                 model, processor, prompt, images or None, max_tokens=int(req.get("max_tokens", 256)),

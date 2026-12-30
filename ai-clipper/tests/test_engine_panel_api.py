@@ -118,7 +118,8 @@ def test_browser_subprotocol_token(daemon: Daemon) -> None:
 # ------------------------------------------------------------------ methods over the daemon
 
 
-def test_panel_methods_over_rpc(tmp_path: Path, daemon: Daemon) -> None:
+def test_panel_methods_over_rpc(tmp_path: Path, daemon: Daemon, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ai.models.memory_gb", lambda: 36.0)  # whatever Mac this runs on
     calls: list[int] = []
 
     def probe() -> dict[str, Any]:

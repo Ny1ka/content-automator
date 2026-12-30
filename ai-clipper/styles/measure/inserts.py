@@ -405,7 +405,7 @@ def _kind(feats: dict[str, Any], keyframe: Path, router: Any) -> str:
     from ai.tasks import INSERT_LABEL
 
     res = router.run(INSERT_LABEL, {"kinds": ", ".join(KINDS), "features": feats}, images=[keyframe])
-    return str(res.output.kind)
+    return str(res.value.kind)
 
 
 def _keyframe(proxy: Path, t: float, box: Box, out: Path) -> None:

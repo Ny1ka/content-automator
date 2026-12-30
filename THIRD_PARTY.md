@@ -24,7 +24,7 @@ bundled; each is a one-time, user-consented download (master prompt §5).
 | apple-foundation-models (community binding, interim) | MIT | 0006: Tier 1 |
 | apple-fm-sdk (once Xcode 26) | Apache-2.0 | 0006: Tier 1 |
 | mlx, mlx-vlm | MIT | 0007: Tier 2 |
-| mlx-community/Qwen3.5-2B-4bit | Apache-2.0 | 0007: Tier 2 model, optional download (1.6 GB) |
+| mlx-community/Qwen3.5-9B-MLX-4bit | Apache-2.0 | 0050: Tier 2 model, optional download (6.0 GB) |
 
 ## Models downloaded today
 

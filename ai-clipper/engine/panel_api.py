@@ -27,8 +27,6 @@ from .worker import Cancelled, JobContext
 log = logging.getLogger("engine.panel_api")
 
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".flv", ".ts", ".m4v"}
-TIER2_MODEL = "mlx-community/Qwen3.5-2B-4bit"
-TIER2_GB = 2.4  # 1.6 GB weights + 0.8 GB MLX env (ADR 0007)
 _HASH_DIR = re.compile(r"^[0-9a-f]{16}$")
 
 
@@ -84,13 +82,26 @@ def probe_resolve_status() -> dict[str, Any]:
 # ------------------------------------------------------------------ ai
 
 
-def tier2_installed() -> bool:
+def tier2_status(enabled: bool, job: str | None) -> dict[str, Any]:
+    """The optional model as Settings shows it: the offered one, or the earlier one on a Mac that can't run that."""
+    from ai import models
     from ai.backends import tier2_python
+    from ai.tasks import FINDS_LINES
 
-    if not tier2_python().exists():
-        return False
-    snap = Path.home() / ".cache/huggingface/hub" / f"models--{TIER2_MODEL.replace('/', '--')}" / "snapshots"
-    return any(p.exists() for p in snap.glob("*/model.safetensors"))
+    runs = tier2_python().exists()
+    using = models.in_use()
+    shown = models.OFFERED if models.fits(models.OFFERED) else using
+    return {
+        "enabled": enabled,
+        "available": runs and models.downloaded(shown.id),
+        "supported": models.fits(shown),
+        "name": shown.name,
+        "size_gb": shown.size_gb,
+        "needs_gb": shown.needs_gb,
+        "finds_parts": shown.id in FINDS_LINES,
+        "using": using.name if runs and models.downloaded(using.id) else None,
+        "install_job": job,
+    }
 
 
 _TIER1: dict[str, bool] = {}
@@ -117,13 +128,7 @@ def ai_status(engine: Engine, settings: Settings) -> dict[str, Any]:
             "install_job": speech[0].id if speech else None,
         },
         "tier1": {"enabled": s["tier1"], "available": tier1_available(), "name": "Apple on-device model"},
-        "tier2": {
-            "enabled": s["tier2"],
-            "available": tier2_installed(),
-            "name": "Qwen3.5 2B",
-            "size_gb": TIER2_GB,
-            "install_job": installing[0].id if installing else None,
-        },
+        "tier2": tier2_status(s["tier2"], installing[0].id if installing else None),
         "tier3": {"enabled": False, "available": False, "name": "Cloud model"},
     }
 
@@ -155,10 +160,22 @@ def run_install_speech(ctx: JobContext) -> dict[str, Any]:
     return {"installed": speech_installed(), "model": SPEECH_MODEL, "path": str(path)}
 
 
+def can_install_tier2() -> None:
+    from ai import models
+
+    m = models.OFFERED
+    if not models.fits(m):
+        raise ValueError(
+            f"{m.name} needs a Mac with {m.needs_gb} GB of memory, and this one has {models.memory_gb():.0f}"
+        )
+
+
 def run_install_tier2(ctx: JobContext) -> dict[str, Any]:
-    """Create the Tier 2 env and download the model (the user asked for it in the panel; ADR 0007)."""
+    """Create the Tier 2 env and download the model (the user asked for it in the panel; ADR 0007, 0050)."""
+    from ai import models
     from ai.backends import tier2_python
 
+    can_install_tier2()
     py = tier2_python()
     venv = py.parent.parent
     uv = find_uv()
@@ -167,14 +184,14 @@ def run_install_tier2(ctx: JobContext) -> dict[str, Any]:
     steps: list[tuple[str, float, list[str]]] = [
         # on this interpreter (the installer's bundled Python, or the dev venv's), so uv fetches no Python
         ("tier2:env", 0.05, [uv, "venv", "-q", "--allow-existing", "-p", sys.executable, str(venv)]),
-        ("tier2:packages", 0.15, [uv, "pip", "install", "-q", "-p", str(py), "mlx-vlm", "pydantic", "pillow"]),
-        ("tier2:model", 0.45, [str(py), "-I", "-c", f"from mlx_vlm import load; load({TIER2_MODEL!r})"]),
+        ("tier2:packages", 0.15, [uv, "pip", "install", "-q", "-p", str(py), models.RUNTIME, "pydantic", "pillow"]),
+        ("tier2:model", 0.45, [str(py), "-I", "-c", f"from mlx_vlm import load; load({models.OFFERED.id!r})"]),
     ]
     for stage, frac, cmd in steps:
         ctx.progress(stage, frac)
         _run_cancellable(cmd, ctx)
     ctx.progress("tier2:done", 0.99)
-    return {"installed": tier2_installed(), "model": TIER2_MODEL}
+    return {"installed": py.exists() and models.downloaded(models.OFFERED.id), "model": models.OFFERED.id}
 
 
 def _run_cancellable(cmd: list[str], ctx: JobContext) -> None:
@@ -897,6 +914,7 @@ def register(
     def submit_tier2(_: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
 
+        can_install_tier2()
         return _job(engine.queue.submit("tier2.install", {}, dedupe_key="tier2.install"))
 
     def submit_speech(_: dict[str, Any]) -> dict[str, Any]:

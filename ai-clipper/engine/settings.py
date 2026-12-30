@@ -20,7 +20,6 @@ NO_STYLE = "none"  # edits go by what the user says (docs/CHAT_UI_SPEC.md §4)
 DEFAULTS: dict[str, Any] = {
     "schema": SCHEMA,
     "first_run_done": False,
-    "headless": False,  # the user chose to keep going without Resolve during first run
     "resource_mode": "balanced",
     "pause_while_live": True,
     "paused_by_hand": False,  # the "I'm streaming" switch (§4 "pauses on request"; the menu-bar app, M7.2)
@@ -116,13 +115,14 @@ class Settings:
 
 def ai_config(root: Path | None = None) -> Any:
     """The router config the user's AI model switches ask for (Rules/Tier 0 always stays last)."""
+    from ai.models import in_use
     from ai.router import AIConfig, Tier
     from index.paths import data_root
 
     r = root or data_root()
     on = Settings(r).get()["ai"]
     order: list[Tier] = [t for t in ("tier1", "tier2") if on[t]]
-    return AIConfig(order=(*order, "tier0"), cache_path=r / "ai_cache.sqlite")
+    return AIConfig(order=(*order, "tier0"), tier2_model=in_use().id, cache_path=r / "ai_cache.sqlite")
 
 
 class ModelRouter:
@@ -135,16 +135,17 @@ class ModelRouter:
         self._settings = settings
         self._root = root
         self._lock = threading.Lock()
-        self._made: tuple[Any, Any] | None = None  # (the switches it was made for, the router)
+        self._made: tuple[Any, Any] | None = None  # (the switches and the model it was made for, the router)
 
     @classmethod
     def of(cls, settings: Settings, root: Path) -> ModelRouter:
         return cls._all.setdefault(root, cls(settings, root))
 
     def __call__(self) -> Any:
+        from ai.models import in_use
         from ai.router import Router
 
-        on = self._settings.get()["ai"]
+        on = {**self._settings.get()["ai"], "model": in_use().id}
         with self._lock:
             if self._made is None or self._made[0] != on:
                 cfg = ai_config(self._root)
