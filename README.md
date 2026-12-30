@@ -1,11 +1,12 @@
 # Content Automator
 
-An on-device video editor for streamers. It turns a stream VOD into finished long-form YouTube videos
-and short-form clips. The edits are built directly inside **DaVinci Resolve Studio** on macOS (Apple
-Silicon), and they follow **style presets** learned from reference videos you like.
+An on-device video editor for streamers. Say what you want in a sentence and it turns a stream recording into
+finished shorts and long YouTube videos. You ask for changes the same way. Edits play right in the app, and are
+built as normal timelines inside **DaVinci Resolve Studio** when it's open. It runs on Macs with Apple Silicon, and can
+learn **a style** from reference videos you like.
 
-> **Status: the v2 spec is built.** All seven phases are done and merged (December 2026). Next comes
-> real-world testing on actual streams ([`docs/HUMAN_TEST_PLAN.md`](docs/HUMAN_TEST_PLAN.md)). Branding
+> **Status: built, and waiting for its final test.** All seven phases of the spec and the chat (phase 8) are done
+> (December 2026). Next is a test on real streams ([`docs/HUMAN_TEST_PLAN.md`](docs/HUMAN_TEST_PLAN.md)). Branding
 > is still deliberately minimal. The full spec is [`docs/MASTER_PROMPT.md`](docs/MASTER_PROMPT.md).
 
 ## The idea
@@ -17,7 +18,7 @@ would, and leaves the result as a normal Resolve timeline you can keep editing.
 What makes it different:
 
 - **It runs on your Mac, for free.** No AI subscription. The default setup makes zero network AI
-  calls: it uses Apple's on-device model, an optional local Qwen model, and plain code. Cloud models are
+  calls: it uses Apple's on-device model, an optional local model (Qwen3.5 9B), and plain code. Cloud models are
   an opt-in extra you'd bring your own key for, and nothing requires them.
 - **Code does the work; AI only makes small choices.** Measuring, cutting, timing and layout are
   deterministic code. The model only picks from options code prepared ("which of these two cuts?",
@@ -32,9 +33,8 @@ What makes it different:
 - **External media, safely.** Memes, pictures and clips come from your own library first, then from
   opt-in free sources (Wikimedia Commons, Pexels, Freesound) or links you paste. When it isn't confident
   about an insert, it leaves a marked slot for you to fill rather than guessing.
-- **Polish, not redo.** Select a time range in Resolve and ask for a change in chat ("no zoom here,
-  make the captions bigger"). Only that range changes, and every change is a new timeline version you
-  can revert.
+- **Changes, not redos.** "Bigger captions from 0:04 to 0:09 and no zoom at 0:15" shows a plan first. Apply it, leave
+  out a line, or drop it. Only that part changes, and you can go back to any version.
 - **Non-destructive.** It never modifies your source media or your own timelines.
 
 ## How it works
@@ -47,7 +47,7 @@ flowchart LR
     F --> P[Plan & assemble<br/>editor passes → Edit IR]
     P --> R[Resolve timeline]
     P --> M[FFmpeg render]
-    R --> X[Polish<br/>range-scoped chat edits]
+    R --> X[Polish<br/>changes, by asking]
 ```
 
 1. **Index** (once per VOD): proxy, word-level transcript, audio events and loudness, shots, on-screen
@@ -85,45 +85,47 @@ flowchart LR
    when unsure. Repeated fixes turn into a suggested preset update.
 
 The engine is a local Python daemon with a job queue. It starts at login (a launchd agent), and the
-Resolve panel, the menu-bar app and the CLI are all clients of it. Jobs keep running with the panel
+chat and the CLI are both clients of it. Edits keep going with the panel
 closed, Resolve can be driven headless, and you get a macOS notification when a build finishes. An
 "I'm streaming" switch (or going live in OBS) pauses jobs so the stream gets the whole Mac.
 
-## The Resolve panel
+## The chat
 
-A Workflow Integration plugin inside Resolve (React + TypeScript), built from the design system in
-[`design/system-v2/`](design/system-v2/). It works at 360 px wide. Main actions come first and finer settings
-are folded away ("Fine-tune", "More settings"); see
-[`design/proposals/SimplerPanel.md`](design/proposals/SimplerPanel.md).
+Everything happens in one small panel. While Resolve is open it sits on Resolve's right edge and moves with it.
+Without Resolve it's a window of its own, and everything but the timeline work still does the same.
 
-**New edit** is the front door (ADR 0040). Pick a style or drop reference videos, drop your footage,
-and say how to edit it in a sentence. It reads the sentence back before it runs, then learns, finds the
-part, edits, and checks the result against the style. The other tabs are for finer work.
-
-| New edit | Working | Done |
+| Ask | It works | Done |
 |---|---|---|
-| ![New edit](docs/images/panel-edit-360.png) | ![New edit, working](docs/images/panel-edit-working-360.png) | ![New edit, done](docs/images/panel-edit-done-360.png) |
+| ![The panel asks what to edit](docs/images/chat-home.png) | ![The steps of an edit, with the time left](docs/images/chat-working.png) | ![A finished edit with other moments to use](docs/images/chat-done.png) |
 
-Screenshots from the panel's own tests:
+| Ask for a change | Pick from the best moments |
+|---|---|
+| ![A plan with two changes to apply or leave out](docs/images/chat-plan.png) | ![Clips with a picture, the time and why each stood out](docs/images/chat-clips.png) |
 
-| Jobs | Clips (review detected clips) | Segments (long-form) |
-|---|---|---|
-| ![Jobs tab](docs/images/panel-jobs-360.png) | ![Clips tab](docs/images/panel-clips-360.png) | ![Segments view](docs/images/panel-segments-360.png) |
+Things to say:
 
-| Presets (learned styles) | Polish (chat edits on a range) | Settings |
-|---|---|---|
-| ![Presets tab](docs/images/panel-presets-360.png) | ![Polish tab](docs/images/panel-polish-360.png) | ![Settings](docs/images/panel-settings-360.png) |
+- "a 60 second short of where I lose to the bot, big captions"
+- "show me the best moments from last night"
+- "remove the silence and cut the first 5 seconds", with a Twitch clip link or a video
+- "make the captions bigger", "undo that", "now a square one"
+- "what did I say about the bridge?"
+- "from now on, no zooms"
 
-## The menu-bar app
+Drop in videos, or paste a link to one whose style you like. Whole streams are never downloaded: it works from the
+recordings on your Mac.
 
-A small Tauri app (`Content Automator.app`, about 5 MB) for when Resolve is closed or you're away from
-the desk. It uses the same screens: start a New edit, see what's running, index a VOD, review clips in the full window,
-play finished renders, and pause for a stream. It follows the Mac's light or dark appearance, and it can
-open at login.
+| Settings | A style | On its own, dark | Light | First run |
+|---|---|---|---|---|
+| ![Settings](docs/images/settings.png) | ![What a style includes and learned from](docs/images/style.png) | ![The window without Resolve, dark](docs/images/free-dark.png) | ![The same, light](docs/images/free-light.png) | ![First run asks for a style](docs/images/first-run.png) |
 
-| Dark | Light | First run |
-|---|---|---|
-| ![Menu-bar popover, dark](docs/images/panel-menubar-dark-360.png) | ![Menu-bar popover, light](docs/images/panel-menubar-light-360.png) | ![First run](docs/images/panel-firstrun-model-360.png) |
+The panel is a small Mac app (Tauri, about 5 MB) with an icon in the menu bar. Right-click the icon for "I'm streaming",
+which pauses edits so the stream gets the whole Mac, and to open it at login. Resolve's own menu opens the same panel
+(Workspace › Workflow Integrations). The design system is in [`design/system-v2/`](design/system-v2/), and what every
+message does is in [`docs/CHAT_UI_SPEC.md`](docs/CHAT_UI_SPEC.md).
+
+**Models.** Speech to text (1.5 GB) is needed for every edit. Qwen3.5 9B (6.8 GB) is optional, for Macs with 24 GB of memory
+or more: it finds the part you describe ("cut out the part where I talk about food") far more often than the words alone
+do. Everything else works without it.
 
 ## Progress
 
@@ -137,7 +139,7 @@ open at login.
 | 5 | Media library and inserts (local first, opt-in Commons, Pexels, Freesound, links), callbacks | Done |
 | 6 | Polish: range-scoped chat edits, versions, undo, drift, preset suggestions | Done |
 | 7 | Installer and login agent, menu-bar app, OTIO and Premiere XML export | Done |
-| + | New edit: references, footage and a sentence on one screen (ADR 0040) | Built; your test is next |
+| 8 | The chat: one panel for everything, with or without Resolve (ADRs 0041 to 0051) | Built; the final test is next |
 
 Not done yet, and recorded in their ADRs:
 - **Signing and notarization:** the installer is unsigned until there's a Developer ID (ADR 0035).
@@ -161,8 +163,8 @@ cd ai-clipper && uv sync
 uv run python -m installer.build          # → dist/ContentAutomator-<version>.pkg (add --no-menubar to skip Rust)
 ```
 
-Double-click the `.pkg`. It's unsigned for now, so macOS asks for your password. On first run the panel
-offers the speech model and the optional local Qwen model.
+Double-click the `.pkg`. It's unsigned for now, so macOS asks for your password. On first run it
+offers the speech model and, on Macs that can run it, the optional Qwen model.
 
 **From source** (needs [uv](https://docs.astral.sh/uv/) and Homebrew `ffmpeg`):
 
@@ -187,7 +189,7 @@ uv run python -m engine daemon start                                  # or: agen
 ```
 
 The panel lives in `panel/`: run `pnpm install && pnpm package`, then the generated `install.sh`, and
-restart Resolve. The menu-bar app builds with `pnpm exec tauri build` (needs Rust). See
+restart Resolve. The Mac app builds with `pnpm exec tauri build` (needs Rust). See
 [`panel/README.md`](panel/README.md).
 
 Development commands (tests, lint, types) are in [`CLAUDE.md`](CLAUDE.md).
@@ -204,12 +206,14 @@ ai-clipper/          the engine (Python, uv)
   ai/                  model router: Apple on-device, local Qwen, rules; opt-in cloud
   styles/              style packs, Learn Style, style check
   media/               media library, search, opt-in sources, links
-  polish/              range-scoped chat edits and versions
+  chat/                what a message means, the answers, and saved chats
+  polish/              changes to an edit, and its versions
   twitch/              Twitch ingest
   installer/           the macOS .pkg
   transcription/ cutting/ analysis/   the v1 layers, still in use
-panel/               the Resolve panel (React + TypeScript)
-  src-tauri/           the menu-bar app (Rust, Tauri)
+panel/               the panel (React + TypeScript)
+  src-tauri/           the Mac app around it (Rust, Tauri)
+  plugin/              the Resolve plugin
 design/              design system (read-only) and proposals
 docs/                spec, ADRs, audit, test plan, reviews
 ```

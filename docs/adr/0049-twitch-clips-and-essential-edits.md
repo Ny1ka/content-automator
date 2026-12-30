@@ -1,6 +1,6 @@
 # ADR 0049: Twitch clips, not streams, and the edits people ask for most
 
-**Status:** accepted, 2026-12-29 (phase 8). Which optional model to offer is open: see "The models".
+**Status:** accepted, 2026-12-29 (phase 8). The model to offer was decided in ADR 0050: Qwen3.5 9B.
 
 ## Why
 
@@ -41,7 +41,7 @@ asked for and nothing else. *Wrong*: something nobody asked for. `eval/essential
 | **Rules only** | 68% | 57% | 12 | none | none | none |
 | Rules and Qwen3.5 4B | 86% | 74% | 18 | 2.2 s | 3.2 GB | 3.1 GB |
 | Rules and Qwen3.5 9B | 93% | 81% | 13 | 4.1 s | 5.8 GB | 6.0 GB |
-| Rules and Qwen3.5 2B (what Settings offers) | 63% | not run | 34 in practice | 1.1 s | 1.7 GB | 1.6 GB |
+| Rules and Qwen3.5 2B (what Settings offered then) | 63% | not run | 34 in practice | 1.1 s | 1.7 GB | 1.6 GB |
 | Rules and Apple's model | 55 to 68% | not run | 31 to 45 in practice | 0.4 to 1.1 s | in macOS | none |
 
 - **Half of the held-out messages need no model:** silence, the first or last seconds, filler words, quoted words, captions,
@@ -55,6 +55,6 @@ asked for and nothing else. *Wrong*: something nobody asked for. `eval/essential
 
 - An end trim stops at the next word. That cost two held-out messages (59% to 57%), whose expected times were a little later.
 - Nothing has to be downloaded, and nobody waits for a model, for the edits that are asked for most.
-- Until a better model than the 2B is offered in Settings, "the part about…" is found by its words, or not at all.
+- Without the optional model (ADR 0050), "the part about…" is found by its words, or not at all.
 - `twitch.stream` is gone. `twitch.clip`, `twitch.haveClip` and `polish.essentials` are new.
 - Twitch clips have uneven frame rates. The trim pass now ends a clip on its last frame, whatever rounding says.

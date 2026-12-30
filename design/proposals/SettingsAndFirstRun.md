@@ -2,6 +2,8 @@
 
 **Status: approved by Nyika at CHECKPOINT 2a (2026-12-19), with the defaults below. Built in M2.5 (ADR 0014).**
 
+**Replaced in phase 8.** Settings are pages now (ADR 0048), and first run is the first chat (ADR 0051). Kept as a record.
+
 Static mockups of the two screens §7.10 lists as unmocked. They're built only from `design/system`
 (tokens.css, bundle.css, bundle.js). Open them in a browser, no server needed:
 

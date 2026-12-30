@@ -115,7 +115,7 @@ until a spike or integration test proves it works on the installed version.
 ┌─────────────── DaVinci Resolve Studio ────────────────┐
 │  Timeline(s)  ◄── compiled from Edit IR (versioned)    │
 │  Workflow Integration panel (React/Electron)           │
-│   • Jobs • Presets • Detect Clips • Polish chat        │
+│   • One chat, and Settings                             │
 └──────────────┬────────────────────────────────────────┘
                │ localhost JSON-RPC / WebSocket (token-authenticated)
 ┌──────────────▼────────────────────────────────────────┐
@@ -436,54 +436,39 @@ Each pass is a pure function `(IR, context, style) -> IR` with unit tests and pr
 
 ### 7.10 UI & design system
 
+The panel is one chat (phase 8). **`docs/CHAT_UI_SPEC.md` is the spec for it**: what each kind of message does,
+the window, the states and the copy. This section only says how the UI is built.
+
 The design system lives in `design/system-v2/` and is the UI's source of truth. **Read
 `design/system-v2/README.md` first**, then each component's `components/<Comp>/README.md` before you
 build it. It contains:
 
-- `tokens.json` (colors in a `dark` and a `light` theme, type styles, spacing, radius, shadow,
-  control sizes, timing) and `tokens.css` (the same as CSS variables).
-- `components/bundle.css` + `bundle.js` (a reference React implementation on `window.CA`) +
-  `index.d.ts` (props). Each component folder has a `README.md` (rules, what the consumer provides) and
-  a `preview.html` (open it to see the component live).
-- Screen mockups: `ScreenJobs`, `ScreenClips`, `ScreenPresets`, `ScreenPolish`. These fix layout,
-  order, copy tone and states for each tab.
+- `tokens.json`: colors in a `dark` and a `light` theme, type styles, spacing, radius, glass, timing.
+- `components/`: a `README.md` (rules, what the consumer provides) and a `preview.html` for each component, and
+  `bundle.js` + `bundle.css`, a reference React implementation on `window.CA`.
+- The clickable prototype and its screens are in `design/proposals/mockups/chat/`.
 
 **Rules:**
 - **Port, don't import.** The panel re-implements the reference components as typed React
   modules (`panel/src/ui/<Component>.tsx`) with the **same names, props, `ca-` class names and CSS
-  variables**, plus unit tests. Copy `bundle.css` into the panel as the starting stylesheet and split it
-  per component. Generate the panel's `tokens.css` from `design/system-v2/tokens.json` at build time
-  (a small script) so values live in one place. Never paste hex values or pixel sizes into components;
-  use tokens.
-- **Dark theme in Resolve**, always (`data-theme="dark"`). The light theme exists for the standalone
-  app (Phase 7).
-- **Layout:** PanelHeader (connection status + settings) → Tabs (Jobs, Clips, Presets, Polish) →
-  screen body. Must work at 360px wide (`panel-min`) and cap content at 560px beyond ~600px.
+  variables**, plus unit tests. The panel's `tokens.css` is generated from `tokens.json` at build time, so values
+  live in one place. Never put hex values or token-valued pixel sizes into components; a test fails if you do.
+- **One window** (ADR 0041). Over Resolve it sits on the right edge and is always dark. Without Resolve it's a
+  small round window that follows the Mac's appearance, or the one picked in Settings.
+- **Three places, and no tabs:** the chat, Settings (pages that open from rows, ADR 0048) and first run, which is the
+  first chat and can be skipped. Something new is a sentence in the chat first, and a setting only if it's a lasting
+  choice. Don't add a screen for it.
+- **Layout:** it must work at 320×420, and content is capped at 560px.
 - **Content rules from the README:** sentence case, verb-first buttons, Resolve's own vocabulary
-  (In/Out points, markers, timeline, render), plain-language errors with a next step, mono timecodes.
-- **Accessibility:** keyboard-operable everything (tabs, chips, clip review with J/K/A/R/Space), visible
-  `focus` ring, ARIA roles as in the reference components, status never shown by color alone, all
-  motion off under Reduce Motion. Contrast is already verified for the token pairs; don't introduce
-  new pairs without checking them.
+  (In/Out points, markers, timeline, render), plain-language errors with a next step.
+- **Accessibility:** everything works by keyboard and with VoiceOver, with a visible focus ring. Status is never shown by
+  color alone, and all motion is off under Reduce Motion. Don't introduce new color pairs without checking their contrast.
 - **New UI needs:** if a screen needs a component the system doesn't have, first propose it (name,
-  props, states, which tokens) in `design/proposals/<Name>.md` and ask Nyika. Don't invent one-off
-  styles inline.
+  props, states, which tokens) in `design/proposals/<Name>.md` and ask Nyika. A screen without a mockup gets a static
+  one for Nyika first. Don't invent one-off styles inline.
 
-**Screens not mocked yet — design them from the system's components and rules, and show Nyika a
-static mockup (an HTML page using `tokens.css` + `bundle.css` + `bundle.js`) before building:**
-- **Settings** (opened from the header, a full-height sheet with a back button): model tiers and
-  order with an on-device status line ("Apple on-device model: available"), resource mode
-  (SegmentedControl: Background / Balanced / Fast), "Pause while I'm live" toggle, folders (VODs,
-  media library, renders), Twitch connection, media sources (each opt-in with its license note),
-  optional cloud key (off by default, clearly labeled as never required), storage used by caches with
-  a Clear button.
-- **First-run** (3 short steps, `control-lg` buttons): check Resolve Studio connection → choose
-  folders → optional model download (show size, explain it's one-time and stays on the Mac) → create
-  or import a first preset.
-- **Learn Style flow / style report** (inside Presets): paste links → job runs (appears in Jobs) →
-  report with example frames per learned rule, editable values in Fields/Sliders, Save.
-- **Long-form segments** (inside Clips, a second SegmentedControl view "Segments"): list of segments
-  from markers/timestamps/descriptions, each with a preset picker and a Build button.
+The first design system (four tabs: Jobs, Clips, Presets, Polish) is in `design/archive/system-v1/`. Its screens were
+removed in phase 8 once the chat could do all they did (ADR 0051).
 
 ### 7.11 Jobs, notifications, settings
 

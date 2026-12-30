@@ -4,7 +4,7 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 §8 of `CHAT_UI_SPEC.md`. Update it with each milestone.
 
 **Done** works in the chat and is tested by Claude; what only a person can check is in `HUMAN_TEST_PLAN.md`.
-**Partly** says what's missing. **Old screens** means it works today, but not in the chat yet.
+**Partly** says what's missing. The old screens are gone (M7): everything is in the chat or in Settings.
 
 ## Starting an edit
 
@@ -50,7 +50,7 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 | Comments on several sections, all worked through | Done (M3), as one plan. Real Resolve: human test |
 | The same on the finished video, Resolve closed | Done (M3) |
 | Captions, zooms, cuts, music, sound effects, memes | Mostly (M3 to M5): of long, loose messages nobody tuned for, 86% of the changes are found, and 1 in 8 lines of a plan is wrong. A wrong line can be left out with one press (ADR 0046) |
-| The essentials: "cut out …", "remove silence", trim the start or end, filler words, "only keep …" | Done (ADR 0049), in the first message or as a change. 87% right on messages nobody tuned for. "The part about …" is found by its words; a bigger optional model finds far more of them |
+| The essentials: "cut out …", "remove silence", trim the start or end, filler words, "only keep …" | Done (ADR 0049), in the first message or as a change. 87% right on messages nobody tuned for. "The part about …" is found by its words. With the optional Qwen3.5 9B (Macs with 24 GB, ADR 0050), 79% of all such messages come out right instead of 57% |
 | See the plan, apply or discard it | Done (M3) |
 | Undo, or go back to any version | Done (M3) |
 | Keep edits made by hand in Resolve | Done (M3). Real Resolve: human test |
@@ -71,7 +71,7 @@ Nyika's list (2026-12-29), and where the chat UI stands on each. This is the che
 
 | Use case | Status |
 | --- | --- |
-| Everything except timeline work with Resolve closed | Done for all that's in the chat so far (M4) |
+| Everything except timeline work with Resolve closed | Done (M4) |
 | Open a finished edit as a timeline | Done (M2, M4). Real Resolve: human test |
 | Finish as a video if Resolve closes partway | Done (M4). Real Resolve: human test |
 | Saved chats that can be reopened and continued | Done (M2, M3) |

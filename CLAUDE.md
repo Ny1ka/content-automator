@@ -10,11 +10,11 @@ Decisions are recorded in `docs/adr/`. The audit of the pre-v2 code is in `docs/
   - Legacy layers (keep working, evolve; don't rewrite): `transcription/`, `analysis/` (cloud Tier 3),
     `cutting/` (`keep_ranges.py` = Pass 1), `execution/` (backends + `resolve_scripts/`), `cli/`, `eval/`.
   - v2 packages land as top-level dirs here: `edit_ir/`, `ai/`, `index/`, `passes/`, `compile/`,
-    `resolve_api/`, `engine/`, `styles/`, `polish/`. Each one gets added to pyright's `include`.
+    `resolve_api/`, `engine/`, `styles/`, `polish/`, `chat/`. Each one gets added to pyright's `include`.
   - `tests/`: pytest. `spikes/`: throwaway probes, one ADR each.
 - `design/system-v2/`: the UI design system (**read-only**; propose changes in `design/proposals/`). The first
   one is in `design/archive/system-v1/`. The chat UI's spec is `docs/CHAT_UI_SPEC.md`.
-- `panel/` (Phase 2): the Resolve Workflow Integration plugin (React + TS, pnpm).
+- `panel/`: the chat panel (React + TS, pnpm), shown by the Mac app (`src-tauri/`) or Resolve's plugin (`plugin/`).
 - `docs/`: master prompt, audit, ADRs.
 
 ## Commands (from `ai-clipper/`)
@@ -90,6 +90,6 @@ Legacy CLIs still run as modules, e.g. `uv run python -m cli.transcribe_cli <vod
   320×420 and cap content at 560px. Use sentence
   case and verb-first buttons. Use Resolve's vocabulary. Status is never shown by color alone. All motion
   stops under Reduce Motion.
-- A screen with no mockup (Settings, first-run, Learn Style, Segments) gets a static HTML mockup for Nyika
+- The panel is the chat, Settings pages and first run; no tabs. A new screen gets a static HTML mockup for Nyika
   first. A missing component gets a proposal in `design/proposals/<Name>.md`.
 - Prototype stage: Nyika asked to keep logo/branding effort minimal until the core works.

@@ -18,7 +18,6 @@
     to copy, and a Twitch link brings that stream's chat.
   - **It keeps going** with every window closed and after a restart. A notification says when an edit is ready.
   - **Past edits** each have a chat, also those made before there were chats.
-  - The old screens are in Settings, under "Everything else", until the chat can do all of it.
 - **Change an edit by asking (ADR 0043).** "Bigger captions from 0:04 to 0:09 and no zoom at 0:15" gets one plan to
   apply or discard.
   - **Only one part:** use the In and Out range or the notes on Resolve's markers. With Resolve closed, pick the part
@@ -57,6 +56,13 @@
   - **If Resolve closes halfway,** the edit is finished as a video instead of failing.
   - **For another editor:** "export the timeline" saves files to import in Resolve and Premiere.
   - **A notification opens its chat** when you click it. macOS asks once if the app may show them.
+- **A bigger optional model (ADR 0050).** Qwen3.5 9B (6.8 GB, for Macs with 24 GB of memory or more) takes the place of the
+  2B. It finds "the part where I talk about…" far more often. Macs that have the 2B keep using it until then.
+- **The old screens are gone (ADR 0051).** Jobs, Clips, Presets, Polish and New edit are all in the chat and Settings.
+  - **First run is the first chat,** and can be skipped at once.
+  - **Downloads** show how far they are and can be stopped, where you start them.
+  - **A saved Twitch chat** (TwitchDownloader's file) can be added to a message with its stream.
+  - **Who to give credit to** is said with the edit, and saved in a text file next to the video.
 - **Plans survive a restart,** and applying one twice makes one version.
 - **A style is optional.** With "No style", your words decide. New installs start there; yours stays as it is.
 - **New RPCs:** `chat.list`, `get`, `send`, `act`, `stop`, `rename`, `delete`, `versions`, `use_version`, and

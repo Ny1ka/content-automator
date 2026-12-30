@@ -217,37 +217,41 @@ Closed is a normal way to use the app, not an error. Everything in this spec has
 
 Nothing gets deleted. This is the checklist for "done": each row has to work in the new UI before its old screen is removed.
 
-| Today | In the chat UI |
-| --- | --- |
-| New edit: style, footage, guidance | The Composer, the strip, the plus button |
-| New edit: "Understood" chips | The first sentence of the reply |
-| New edit: how many, and where it goes | Said in words. Settings, "DaVinci Resolve" |
-| New edit: "Use 48:12 instead" | Said in words, plus small buttons under the reply |
-| Jobs: progress, stages, time left | WorkSteps in the chat |
-| Jobs: Cancel | The stop button, or "stop" |
-| Jobs: Try again | A "Try again" button under the failure message |
-| Jobs: the queue | Each chat shows its own. A waiting one says "Waiting for another edit to finish" |
-| Jobs: index a VOD, with a Twitch link | "read last night's stream", or added footage with no other request |
-| Clips: list, reasons, approve, reject, build | ClipCards in a reply. "More" shows the next four |
-| Clips: J, K, A, R and Space keys | Up and Down move, Space picks, Enter builds |
-| Clips: preview in Resolve | Clicking the thumbnail plays it: in Resolve when open, in the panel when closed |
-| Segments: detected, markers, pasted times, described | "what did I do last night?", "use my markers", pasted times, "the Riot part" |
-| Presets: list, default, new, duplicate, rename, delete, import, export | Settings, "Usual style", then a style's page |
-| Presets: references, learn, re-learn, style report, measurements | The same style page |
-| Presets: what it does, Fine-tune | "What edits include" for the usual on and off switches. The style page for the rest |
-| Polish: range, plan, apply, discard | A `change` in the chat, with PlanPreview |
-| Polish: choosing items in the range | Said in words. If two things fit, it asks |
-| Polish: versions and revert | "undo that", Undo on the applied plan, and the edit's version list behind its title |
-| Polish: review notes from Resolve markers | "do my notes" plans each marker and shows one PlanPreview per note |
-| Polish: slots to fill | Said in the reply: "I left one spot empty at 0:34. What should go there?" |
-| Polish: suggested preset updates | One line after the third repeat: "You've made zooms smaller three times. Want that in Funny short?" |
-| Polish: hand edits found in Resolve | One line before the plan: "You changed this by hand, so I'll start from your version." |
-| Settings: folders, Twitch, media sources, keys, storage | The same rows, grouped as in the prototype |
-| Settings: AI models, resource mode, cloud key | Settings, "This Mac" |
-| Settings: Pause while I'm live | A switch on the first page |
-| Menu bar: Now, Ready, New edit, Review clips, Index a VOD | Clicking the icon opens the panel, which has all of it |
-| Menu bar: I'm streaming, Open at login, Quit | The icon's right-click menu |
-| First run | The same steps, as the first chat. It must be skippable |
+Checked row by row on 2026-12-29 (milestone 7, ADR 0051), and the old screens are gone. The last column names the test that
+would fail if a row broke. What needs a person or a real Resolve is in `HUMAN_TEST_PLAN.md`.
+
+| Before | In the chat UI | Checked by |
+| --- | --- | --- |
+| New edit: style, footage, guidance | The Composer, the strip, the plus button | `Chat.test`: footage, style, plus button |
+| New edit: "Understood" chips | The first sentence of the reply | `test_chat_answer`, `test_chat_service` |
+| New edit: how many, and where it goes | Said in words. Settings, "DaVinci Resolve" | `test_chat_service`, `test_chat_opening` |
+| New edit: "Use 48:12 instead" | Said in words, plus small buttons under the reply | `test_use_another_moment` |
+| Jobs: progress, stages, time left | WorkSteps in the chat | `test_the_steps_use_plain_words…` |
+| Jobs: Cancel | The stop button, or "stop" | `test_stop_ends_the_running_job…` |
+| Jobs: Try again | A "Try again" button under the failure message | `test_a_failure_is_plain_and_can_be_tried_again` |
+| Jobs: the queue | Each chat shows its own. A waiting one says "Waiting for another edit to finish" | `test_a_second_long_request_waits_its_turn` |
+| Jobs: index a VOD, with a Twitch link | "read last night's stream", or added footage with no other request | `test_reading_help_status…`, `test_chat_replay`. **Gap found:** the saved Twitch chat file. Added |
+| Clips: list, reasons, approve, reject, build | ClipCards in a reply. "More" shows the next four | `test_chat_clips` |
+| Clips: J, K, A, R and Space keys | Up and Down move, Space picks, Enter builds | `Chat.test`: works by keyboard |
+| Clips: preview in Resolve | Clicking the thumbnail plays it: in Resolve when open, in the panel when closed | `Chat.test`: plays a clip, both ways |
+| Segments: detected, markers, pasted times, described | "what did I do last night?", "use my markers", pasted times, "the Riot part" | `test_chat_clips`: what happened, markers |
+| Presets: list, default, new, duplicate, rename, delete, import, export | Settings, "Usual style", then a style's page | `SettingsView.test`, `test_chat_styles` |
+| Presets: references, learn, re-learn, style report, measurements | The same style page | `SettingsView.test` |
+| Presets: what it does, Fine-tune | "What edits include" for the usual on and off switches. The style page for the rest | `SettingsView.test` |
+| Polish: range, plan, apply, discard | A `change` in the chat, with PlanPreview | `test_chat_changes` |
+| Polish: choosing items in the range | Said in words. If two things fit, it asks | `test_chat_changes` |
+| Polish: versions and revert | "undo that", Undo on the applied plan, and the edit's version list behind its title | `test_undo_and_back_to_a_version` |
+| Polish: review notes from Resolve markers | "do my notes" plans each marker and shows one PlanPreview per note | `test_notes_from_the_timeline`, as one plan (ADR 0043) |
+| Polish: slots to fill | Said in the reply: "I left one spot empty at 0:34. What should go there?" | `test_an_empty_spot_is_asked_about_and_filled` |
+| Polish: suggested preset updates | One line after the third repeat: "You've made zooms smaller three times. Want that in Funny short?" | `test_the_third_same_change_is_offered_once` |
+| Polish: hand edits found in Resolve | One line before the plan: "You changed this by hand, so I'll start from your version." | `test_what_happened_to_hand_edits_is_said` |
+| Settings: folders, Twitch, media sources, keys, storage | The same rows, grouped as in the prototype | `App.test`, `SettingsView.test` |
+| Settings: AI models, resource mode, cloud key | Settings, "This Mac" | `SettingsView.test`. **Gap found:** a download's progress and Stop. Added |
+| Settings: Pause while I'm live | A switch on the first page | `SettingsView.test` |
+| Menu bar: Now, Ready, New edit, Review clips, Index a VOD | Clicking the icon opens the panel, which has all of it | ADR 0041 |
+| Menu bar: I'm streaming, Open at login, Quit | The icon's right-click menu | The Mac app's menu. By hand: human test |
+| First run | The same steps, as the first chat. It must be skippable | `App.test`: first run |
+| Edits with pictures: who to give credit to | The reply names them, and a text file next to the video | `test_chat_replay`. **Gap found:** the names were only on the old Jobs screen. Added |
 
 ## 9. Engine work
 

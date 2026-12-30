@@ -3,6 +3,9 @@
 Things Claude can't verify alone. Nyika tests them once, when the spec is finished. Each item says
 where it came from and what Claude already verified, so the human test is the last step only.
 
+Phases 2 to 6 were written for the old tabs. Their steps now say how to do the same in the chat. **Phase 8 is the
+place to start:** it covers the whole flow, and the earlier phases go deeper into one part each.
+
 ## Setup
 
 1. `cd ai-clipper && uv sync && uv run python -m engine daemon start`
@@ -19,17 +22,13 @@ where it came from and what Claude already verified, so the human test is the la
 
 ## Phase 2 (CHECKPOINT 2): Resolve panel
 
-- [ ] The panel opens inside Resolve and the header shows "Resolve connected".
-- [ ] First run: the Resolve check, the folder pickers (the macOS dialog via Electron), the model
-  step, and the preset.
-- [ ] Jobs: New job → index a VOD; Build shorts → Build. Watch the timeline appear live in the open
-  project, and the render finish. Show in Finder opens the render.
-- [ ] Review the panel at 360 px and around 560 px against the design system.
+- [ ] First run: the Resolve check, the folder pickers, the models and the style. Then again with "Skip setup".
+- [ ] Ask for a short of something in one of your streams, with Resolve open. The timeline appears in the open project
+  and the video plays.
 - [ ] A notification appears when a job finishes (macOS lists it under Script Editor; allow
   notifications for it if none appear).
-- [ ] Start an OBS recording or stream: the Jobs tab says "Paused while you're live", the running job
-  holds, and it resumes after you stop.
-- [ ] Decide on `design/proposals/ClipCard-rejected-contrast.md` (rejected cards fail AA contrast).
+- [ ] Start an OBS recording or stream: the chat says it's paused while you're live, the edit
+  holds, and it goes on after you stop.
 - *Claude verified:* everything above through the scripting API, a headless Resolve build+render, the
   built panel in Chrome (from file:// with the plugin host), Playwright screenshots and axe, and
   OBS log parsing against real OBS marker lines.
@@ -39,24 +38,19 @@ where it came from and what Claude already verified, so the human test is the la
 - [ ] Twitch: register an app at dev.twitch.tv/console (category Application Integration, client
   type Public, any OAuth redirect such as `http://localhost`). In Settings › Twitch, paste the client
   ID, Connect Twitch, enter the code on twitch.tv/activate. The panel says "Connected as <you>".
-- [ ] Index a VOD with its Twitch link and a TwitchDownloader chat export. Check that `twitch.json`
+- [ ] Add a stream, its Twitch link and the chat file TwitchDownloader saved, and say "read this". Check that `twitch.json`
   in the index folder lists your viewer clips and markers at the right times. Then check that Detect
   Clips ranks your viewer-clipped moments and chat spikes higher.
-- [ ] Clips: on an indexed VOD, Detect clips, then review in the Clips tab inside Resolve. Space
-  should put In/Out on a "CA review · <VOD>" timeline in your open project. Approve a few with A and
-  Build them. Judge whether the picks and titles are moments you'd clip.
 - [ ] Segments: put a few music tracks in your Library's `music/` folder (optionally a sidecar
-  `<track>.json` with `{"mood": ["chill"]}`). In Clips › Segments, pick a segment (Detected, Markers,
-  pasted timestamps, or Find), keep the Long-form preset and Build. Watch the render: are breaks cut,
+  `<track>.json` with `{"mood": ["chill"]}`). Ask "what did I do last night?" (or "use my markers",
+  or paste times), then ask for a YouTube video of one part. Watch it: are breaks cut,
   is the music level right, does it duck under your voice, and do the loops and fades sound OK?
   In Resolve, check the music sits on A3 and set its level and Fairlight sidechain by hand.
 - [ ] Clip review (CHECKPOINT 3): read `ai-clipper/eval/results/m35_stream_vod_2026-07-18.md` and the
   judgements in `ai-clipper/eval/judgements/`. Claude judged every returned clip from the transcript;
-  mark where you disagree. Then run Detect clips on a fully indexed VOD of yours (ideally with its chat
-  export) and approve or reject the top 15. Those picks become the labels for tuning Tier 0 and the
+  mark where you disagree. Then ask for the best moments of a stream of yours (ideally with its chat
+  file), press More until you've seen 15, and pick the ones you'd post. Those picks become the labels for tuning Tier 0 and the
   Twitch weights.
-- [ ] Decide on `design/proposals/PanelHeader-offline-copy.md` ("Resolve not found" shows when
-  Resolve is merely closed).
 - *Claude verified:* recorded Helix responses (paging, rate limit, expired token), the device flow,
   a live Keychain round trip, and a live index with a chat file. Not verified: real Twitch data.
 - *Claude verified (M3.4):* a 6.3 min long-form build of the ranking VOD with a synthetic test tone as
@@ -65,26 +59,25 @@ where it came from and what Claude already verified, so the human test is the la
 
 ## Phase 4 (CHECKPOINT 4): style packs
 
-- [ ] Presets tab: make a preset from Vertical short, change a few values, add two reference files,
-  duplicate it, export it as a `.zip` and import it back. Set it as the default for new shorts and build
-  a short with it.
-- [ ] Sound events: on a VOD you know well, Detect clips and check the "Laughing ×N" / "Screaming"
-  badges against what happens. The precision numbers in `ai-clipper/eval/results/sounds_ranking.md`
+- [ ] In Settings, Usual style: copy Vertical short, change a few values under Fine-tune, add two videos to learn from,
+  export it as a `.zip` and import it back. Make it your usual style and make a short with it.
+- [ ] Sound events: on a VOD you know well, ask for the best moments and check the reasons that
+  mention laughing or screaming against what happens. The precision numbers in `ai-clipper/eval/results/sounds_ranking.md`
   are Claude's judgement from transcripts, not yours.
 - [ ] Inserts: measure 2–3 shorts that cut in memes, screenshots or clips (`engine measure <files…>`).
   Check that the inserts found match what you see (start, end, kind, full screen or part of it). Look at
   the keyframes in the index's `inserts/` folder and at the line before each.
 - [ ] Creator preset: add 10+ clips of one creator to a preset and measure them. The values the summary
   marks as the creator's signature should be what you'd say they always do.
-- [ ] Learn Style: in a preset with 2–3 reference files, run Learn style (panel, or
+- [ ] Learn Style: learn a style from 2 or 3 files (drop them in the chat, or
   `engine learn <preset>`). Read `style.md` and open `report.html` in the preset folder. Do the rules
   match the references? Is what's marked "Always" what you'd say the style always does? Build a short
   with the preset and compare it with a reference.
-- [ ] Style check: build 3–4 shorts with a learned preset and look at each style score (Jobs, and
-  Presets for the latest). Do higher scores look more like the references to you? Note any short that
+- [ ] Style check: build 3–4 shorts with a learned preset and look at each score (the style's
+  page, "Last check"). Do higher scores look more like the references to you? Note any short that
   scores high but looks off, or the other way round: that's what tunes the tolerances.
-- [ ] Spelling flags: on a build that names people or places, check that "Check the spelling of"
-  lists the names the captions got wrong, and not ordinary words.
+- [ ] Spelling flags: on a build that names people or places, check that the reply's list of
+  names to check has the ones the captions got wrong, and not ordinary words.
 - [ ] Caption pop: build a Vertical short and watch a few caption cards appear: they should grow in
   quickly (about a tenth of a second), in the FFmpeg render and in Resolve.
 - [ ] Measuring references: download 2–3 shorts in a style you'd like to copy (any creator's; links are
@@ -118,10 +111,10 @@ where it came from and what Claude already verified, so the human test is the la
   `engine library search "<what's in one>"` for a few. Is the right file first? Try it with and without
   the picture-search model (`engine models get clip --yes`).
 - [ ] Online sources: turn on Wikimedia Commons, and Pexels/Freesound with your own free keys. Build a
-  short where you name a famous place or person. Was the right picture used? Open the `.credits.txt` next
-  to the render and check the credit and licence against the file's Commons or Pexels page.
+  short where you name a famous place or person. Was the right picture used? Does the reply say who to give
+  credit to? Open the `.credits.txt` next to the video and check the credit and licence against the file's Commons or Pexels page.
 - [ ] Links as references: add 2–3 YouTube Shorts / TikTok / Instagram links to a preset and run Learn
-  style. They should download (Settings › Storage › Reference downloads), measure and appear in the
+  style. They should download, measure and appear in the
   report like files do.
 - [ ] Inserts in a build: make a preset from one with inserts in its references (or set
   `inserts.enabled`) and build 3–4 shorts from a VOD where you name things. For each insert ask:
@@ -143,34 +136,27 @@ where it came from and what Claude already verified, so the human test is the la
   - **Instant replays:** does a replay after a scream show what you screamed at, framed like the
     gameplay?
   - **Never shown:** a link, or a message you didn't read out or answer.
-- [ ] Simpler panel (design/proposals/SimplerPanel.md): open each tab cold, as a new user would.
-  - Is the main thing to do obvious without scrolling?
-  - Can you still find every setting you'd want? (Fine-tune, What it learned, All N measurements,
-    More settings.)
-  - Note anything you had to hunt for, and anything folded that you change often.
-
 ## Phase 6 (CHECKPOINT 6): polish
 
 - [ ] Polish in Resolve, end to end: build a short, open it in Resolve and set In/Out over a moment.
-  - In the Polish tab, choose Read selection, then try:
+  - In the chat, press the plus button, "Use the range in Resolve", then try:
     - "no zoom here";
     - "make the captions bigger";
     - "black and white for this bit";
     - "cut the pause".
   - Each should make a new `_v{n}` timeline in about a second. The old timeline should be unchanged, and
     nothing outside your range should move except for what a cut ripples.
-- [ ] Undo: revert to an earlier version in the version list. Resolve should switch to that timeline.
-  Polish again: the new version should build on the one you reverted to.
+- [ ] Undo: pick an earlier version in the list behind the chat's title. Resolve should switch to that timeline.
+  Ask for a change: the new version should build on the one you went back to.
 - [ ] Hand edits (ADR 0034, and the ADR 0003 check):
   - **Trivial:** trim a caption and drag a sound effect in Resolve, then polish something else. The trim
     and the move should still be there in the new version.
   - **Footage:** trim a V1 clip by hand, then polish. You should get a fresh timeline and a warning, and
     your edited timeline should be unchanged.
-- [ ] Review markers: add two noted duration markers ("swap the meme", "too long"). Read selection
-  should list each one with its note.
-- [ ] Preset suggestions: shrink zooms three times on different shorts made with one preset. The Polish
-  tab should offer to make that preset's zooms smaller. It must not change the preset until you choose
-  Update.
+- [ ] Review markers: add two noted duration markers ("swap the meme", "too long") and say "do my notes".
+  The plan should have a line for each.
+- [ ] Preset suggestions: shrink zooms three times on different shorts made with one preset. The chat
+  should ask if you want smaller zooms in that style. It must not change the style until you say yes.
 - [ ] Wording: ask for changes the way you'd naturally say them. Note any request it misread or refused
   when it shouldn't have.
 
@@ -182,7 +168,6 @@ Claude installed the .pkg on 2026-12-26 (your password, four times) and checked:
   runs on its bundled Python.
 - **A real job:** index → detect → build → OTIO export on a test video, through the login agent.
 - **Resilience:** launchd restarts a killed engine in about 2 s, and an upgrade restarts the menu-bar app.
-- **The popover:** it reconnects, Build the best moment works, and Play opens the render.
 
 That found and fixed three bugs that only an installed copy hits (Homebrew PATH, a write into the
 read-only engine folder, the old app staying open on upgrade), plus a slow style check. What's left for
@@ -195,8 +180,8 @@ you below: logging out and in, and the Resolve panel inside Resolve.
   - **Panel:** restart Resolve. The panel should connect without you starting anything in Terminal.
   - **Menu-bar app:** it should open by itself after the install, from `/Applications`.
   - **After a restart:** log out and back in. The engine and the menu-bar icon should both be back.
-- [ ] First run on the installed copy: download the speech model and Qwen from the Models step. Then index
-  a VOD: it shouldn't stop to download anything.
+- [ ] First run on the installed copy: download the speech model there. On a Mac with 24 GB of memory or more,
+  download Qwen3.5 9B too (6.8 GB). Then make an edit: it shouldn't stop to download anything.
 - [ ] OTIO export (M7.3). Run `uv run python -m engine export otio --job <job> --deliverable <d>`, then
   import `Renders/<job>/<timeline>_otio/<timeline>.otio` from that folder:
   - **Free DaVinci Resolve:** File › Import › Timeline. Nothing should be offline. Captions should be on
@@ -207,46 +192,13 @@ you below: logging out and in, and the Resolve panel inside Resolve.
 - [ ] Menu-bar app (M7.2). Build it (`cd panel && pnpm exec tauri build`), then open
   `panel/src-tauri/target/release/bundle/macos/Content Automator.app`. It has no Dock icon, only one in the
   menu bar (⌘-drag it out from behind the notch if your menu bar is full).
-  - **Popover:** click the icon. Index a VOD should open a file picker, and Play on a ready render should
-    play it.
-  - **I'm streaming:** turn it on. The icon should change to pause bars.
-  - **Window and Quit:** Open the full window, close it (the icon stays), then Quit.
+  - **I'm streaming:** right-click the icon and turn it on. The icon should change to pause bars.
+  - **Window and Quit:** click the icon to open the panel, close it (the icon stays), then Quit.
   - **Open at login:** right-click the icon and tick it. Log out and in: the icon should come back. Untick it,
     and it shouldn't come back the next time.
 - [ ] Windows (M7.4, ADR 0038): only a spike so far, so there's nothing to install. If you have a Windows PC
   with Resolve Studio, note its GPU (NVIDIA, Intel or AMD). That decides the video encoder the port
   targets first.
-
-## New edit
-
-Claude tested the engine side on a real index (2026-12-26): a new style from one reference, a saved
-style, an explicit window and style changes all finished with a style score. The screens are tested with
-a fake engine at 360 and 560 px, with axe. Claude also installed the build: the installed engine made a
-New edit, and the popover's New edit button opens the window. Your install hasn't done its first-run
-setup yet, so that comes up first. What needs you:
-
-- [ ] **The whole flow, with your own videos.** Open the menu-bar app and click New edit. Then:
-  - drop one or two reference videos (or paste a link) and name the style;
-  - drop a VOD and write a sentence, e.g. "a 60-second funny short of the part where I lose, big
-    captions";
-  - check the chips say what you meant, then click Edit video.
-
-  It should end with an edit you'd post after small fixes. Note anything it got wrong, and in which step.
-- [ ] **A folder of VODs.** Click "Use your recordings folder" (or Choose folder), describe a part you know
-  is in one of them, and click Edit video. It should edit that part from the right video. The first time,
-  it reads each new video (a few minutes an hour of footage); a second edit of the same folder should
-  start in about a minute.
-- [ ] **Dragging from Finder.** Drop a video on each drop zone, in both places:
-  - the Resolve panel (Workspace › Workflow Integrations);
-  - the menu-bar window.
-
-  Both should take the file. If one says "Dropping doesn't work here", the Choose file button still
-  should.
-- [ ] **Open in Resolve.** With Resolve open on a project, click Open in Resolve on a finished edit. The
-  timeline should appear in that project and become the current one.
-- [ ] **Use … instead.** Click one of the other moments. It should make a new edit of that part, in the
-  same style, without learning the style again.
-
 
 ## Phase 8: the chat UI
 
@@ -347,3 +299,12 @@ setup yet, so that comes up first. What needs you:
 - [ ] **Something that isn't in the video:** it says so, and the edit stays as it was.
 - [ ] **With Resolve open and "Open edits in Resolve" on,** a new edit with "cut the first 5 seconds" arrives as a timeline,
       already cut.
+
+### The bigger model, and what the last milestone added (ADR 0050, 0051)
+
+- [ ] **"Cut out the part where I talk about…"** with Qwen3.5 9B downloaded, five times on videos you know. Is it the
+      whole part, and nothing else? It takes some seconds to think.
+- [ ] **First run** as someone new would see it: is it clear what each step is for, and that you can skip it?
+- [ ] **A chat file from TwitchDownloader** with its stream: drop both, ask for the best moments. Do the reasons
+      mention chat?
+- [ ] **Something you used to do in a tab** and can't find how to do now. Note it.
