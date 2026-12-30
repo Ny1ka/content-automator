@@ -38,7 +38,7 @@ export function basename(p: string): string {
 
 /** The first line of an engine error, without the exception class name. */
 export function plainError(e: string | null | undefined): string {
-  if (!e) return 'Something went wrong. See the job log.';
+  if (!e) return 'Something went wrong.';
   const line = e.split('\n')[0] ?? e;
   return line.replace(/^[A-Za-z_.]*(Error|Exception|Unavailable|Failed)?: /, '');
 }

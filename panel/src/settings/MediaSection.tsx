@@ -3,6 +3,7 @@ import type { KeyedSource, Settings, SettingsPatch } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { plainError } from '../app/format';
 import { Badge, Banner, Button, Field, SettingRow, SettingsSection, TextField, Toggle } from '../ui';
+import { Download } from './Download';
 
 const FOLDER_NAMES: Record<string, string> = {
   memes: 'memes',
@@ -22,11 +23,10 @@ const KEY_SITE: Record<KeyedSource, string> = {
 export interface MediaSectionProps {
   settings: Settings;
   onSettings: (patch: SettingsPatch) => void;
-  onShowJobs: () => void;
 }
 
 /** The media library, the picture-search model and the opt-in online sources (ADR 0027, ADR 0028). */
-export function MediaSection({ settings, onSettings, onShowJobs }: MediaSectionProps) {
+export function MediaSection({ settings, onSettings }: MediaSectionProps) {
   const { client } = useDaemon();
   const st = useRpc('media.status', undefined, { onEvents: true });
   const [error, setError] = useState<string>();
@@ -50,45 +50,34 @@ export function MediaSection({ settings, onSettings, onShowJobs }: MediaSectionP
     : [];
   const libHint = !lib ? 'Checking' : lib.files === 0 ? 'Empty. Put memes, reactions and images in its folders.' : parts.join(' · ');
 
-  let clipHint = 'Checking';
-  let clipControl = <Badge>Checking</Badge>;
-  if (m?.clip.installed) {
-    clipHint = 'Downloaded · finds pictures by what’s in them, not only by name';
-    clipControl = <Badge tone="signal" icon="check">On</Badge>;
-  } else if (m?.clip.install_job) {
-    clipHint = `Downloading ${m.clip.size_mb} MB`;
-    clipControl = (
-      <Button size="sm" variant="ghost" onClick={onShowJobs}>
-        Show job
-      </Button>
-    );
-  } else if (m) {
-    clipHint = `Not downloaded · ${m.clip.size_mb} MB · without it, pictures are found by name and the text in them`;
-    clipControl = (
-      <Button size="sm" icon="download" onClick={() => run(() => client.call('media.installClip'))}>
-        Download
-      </Button>
-    );
-  }
-
   return (
     <SettingsSection hint="Your library comes first. Online sources stay off until you turn one on.">
       <SettingRow
         label={lib ? `Library: ${lib.files} ${lib.files === 1 ? 'file' : 'files'}` : 'Library'}
         hint={libHint}
         control={
-          lib?.scan_job ? (
-            <Button size="sm" variant="ghost" onClick={onShowJobs}>
-              Show job
-            </Button>
-          ) : (
-            <Button size="sm" icon="refresh" disabled={!lib} onClick={() => run(() => client.call('media.scan'))}>
-              Rescan
-            </Button>
-          )
+          <Button size="sm" icon="refresh" disabled={!lib} loading={!!lib?.scan_job} onClick={() => run(() => client.call('media.scan'))}>
+            {lib?.scan_job ? 'Looking' : 'Rescan'}
+          </Button>
         }
       />
-      <SettingRow label="Picture search" hint={clipHint} control={clipControl} />
+      {m ? (
+        <Download
+          label="Picture search"
+          hint={m.clip.installed ? 'Finds pictures by what’s in them, not only by name' : 'Without it, pictures are found by name and the text in them'}
+          size={`${m.clip.size_mb} MB`}
+          here={m.clip.installed}
+          kind="clip.install"
+          method="media.installClip"
+          onChange={st.reload}
+        >
+          <Badge tone="signal" icon="check">
+            On
+          </Badge>
+        </Download>
+      ) : (
+        <SettingRow label="Picture search" hint="Checking" />
+      )}
       <SettingRow
         label="Wikimedia Commons"
         hint="The real picture, flag or map of a named place, person or thing. Credits are saved."

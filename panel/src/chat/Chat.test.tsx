@@ -7,7 +7,7 @@ import { App } from '../app/App';
 import { ago } from '../app/format';
 import { ASKED, UNDERSTOOD, clips, fakeState, fakeWebSocketClass, learnedPreset, mockupChats, plan, polishRange, result, say, thread, work, worked, type FakeState } from '../../tests/fakeDaemon';
 import { fromResolve, rangeLabel, rangesLabel } from './ranges';
-import { addedLabel, asAttachment, fromPaste, isFootage, withAdded } from './attach';
+import { addedLabel, asAttachment, fromPaste, fromPath, isFootage, withAdded } from './attach';
 import type { ChatEvent, ChatMessageData, ChatPart } from './types';
 
 beforeEach(() => {
@@ -394,6 +394,14 @@ describe('what goes with a message', () => {
       expect(addedLabel([{ kind: 'clip', value: clip }])).toBe('The clip you added');
     }
     expect(fromPaste('https://www.twitch.tv/videos/123?t=1h')).toEqual({ kind: 'twitch', value: 'https://www.twitch.tv/videos/123?t=1h' });
+    for (const f of ['/v/chat 2241.json', '~/Downloads/chat.jsonl']) {
+      expect(fromPaste(f)).toEqual({ kind: 'replay', value: f });
+      expect(fromPath(f)).toEqual({ kind: 'replay', value: f });
+    }
+    expect(asAttachment({ kind: 'replay', value: '/v/chat 2241.json' })).toEqual({ name: 'chat 2241.json', meta: 'Chat from this stream', icon: 'chat' });
+    expect(addedLabel([{ kind: 'replay', value: '/v/chat.json' }])).toBeNull(); // it isn't footage
+    expect(withAdded([{ kind: 'replay', value: 'a' }], [{ kind: 'replay', value: 'b' }]).map((a) => a.value)).toEqual(['b']);
+    expect(fromPath('/v/notes.txt')).toBeNull();
     expect(fromPaste('see https://youtu.be/x')).toBeNull();
     expect(fromPaste('/not a video.txt')).toBeNull();
     expect(fromPaste('and/or')).toBeNull();

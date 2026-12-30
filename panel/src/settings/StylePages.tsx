@@ -3,9 +3,9 @@ import { host } from '../api/host';
 import type { PresetDetail, Settings, SettingsPatch, StylePatch, StyleValues } from '../api/types';
 import { useDaemon, useRpc } from '../app/daemon';
 import { basename, plainError } from '../app/format';
-import { metricRows } from '../presets/check';
-import { MAX_REFS, refLabel, shortDate } from '../presets/format';
-import { insertRules, learnedRows, refStatus, type LearnedRow } from '../presets/learned';
+import { metricRows } from './check';
+import { MAX_REFS, refLabel, shortDate } from './refs';
+import { insertRules, learnedRows, refStatus, type LearnedRow } from './learned';
 import { Badge, Banner, Button, Field, IconButton, MetricRow, Progress, SegmentedControl, SettingRow, SettingsSection, Slider, type SliderProps, TextField, Toggle } from '../ui';
 import './StylePages.css';
 

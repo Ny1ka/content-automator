@@ -23,7 +23,7 @@ export interface CaHost {
   chooseFootage?(defaultPath?: string): Promise<string[]>;
   /** Which shell: Resolve's Workflow Integration plugin, or the menu-bar app (M7.2). */
   kind?: 'resolve' | 'menubar';
-  /** Mac app only: open a file in its default app, open the panel, quit */
+  /** Mac app only: open a file in its default app, quit */
   openPath?(path: string): Promise<void>;
   /** Where the page can play a video file from. Only media files, one at a time. */
   videoUrl?(path: string): Promise<string>;
@@ -32,7 +32,6 @@ export interface CaHost {
   notify?(n: { title: string; body: string; thread: string | null }): Promise<void>;
   /** A notification was clicked: the chat it was about. */
   onOpenChat?(cb: (thread: string) => void): () => void;
-  openWindow?(tab?: string): Promise<void>;
   quit?(): Promise<void>;
   /** menu-bar app only: the tray icon follows the engine */
   setStatus?(state: TrayState): Promise<void>;

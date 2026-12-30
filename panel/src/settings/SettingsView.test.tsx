@@ -4,11 +4,13 @@ import { fakeState, fakeWebSocketClass, job, learnedPreset, type FakeState } fro
 import { RpcClient } from '../api/rpc';
 import { App } from '../app/App';
 
+const clientFor = (st: FakeState, WS = fakeWebSocketClass(st)) =>
+  new RpcClient(async () => ({ url: 'ws://127.0.0.1:1', token: 't' }), { WebSocket: WS as unknown as typeof WebSocket });
+
 function mount(st: FakeState) {
   window.location.hash = '#/window'; // free, so Appearance counts
   const WS = fakeWebSocketClass(st);
-  const client = new RpcClient(async () => ({ url: 'ws://127.0.0.1:1', token: 't' }), { WebSocket: WS as unknown as typeof WebSocket });
-  render(<App client={client} />);
+  render(<App client={clientFor(st, WS)} />);
   return WS;
 }
 
@@ -104,6 +106,26 @@ describe('settings', () => {
     await press(/^DaVinci Resolve/);
     await flip('Build in Resolve anyway');
     expect(st.settings.resolve.build_anyway).toBe(true);
+  });
+
+  it('offers the bigger model only where it can run, and says what runs until then', async () => {
+    const st = fakeState();
+    Object.assign(st.ai.tier2, { available: false, using: 'Qwen3.5 2B' });
+    const { unmount } = render(<App client={clientFor(st)} />);
+    await press('Settings');
+    await press(/^This Mac/);
+    expect(await screen.findByText('6.8 GB · Finds the part you describe. Using Qwen3.5 2B for now')).toBeInTheDocument();
+    await press('Download Qwen3.5 9B');
+    expect(calls(st, 'ai.installTier2')).toHaveLength(1);
+    unmount();
+
+    const small = fakeState();
+    Object.assign(small.ai.tier2, { available: false, supported: false, using: null });
+    mount(small);
+    await press('Settings');
+    await press(/^This Mac/);
+    expect(await screen.findByText('Needs a Mac with 24 GB of memory')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download Qwen3.5 9B' })).toBeNull();
   });
 
   it('changes how the panel looks', async () => {

@@ -10,7 +10,7 @@ html[data-window="vibrant"] body { background: transparent; }
 .ca-window .ca-lights { width: 52px; }
 /* The tab's window is exactly the tab. */
 [data-window="vibrant"] .ca-edge { inset: 0; width: auto; }
-/* The old screens, inside the new window (phase 8, until milestone 7). */
+/* Settings pages scroll inside the window. */
 .ca-window > .ca-app { flex: 1; min-height: 0; overflow-y: auto; }
 /* The same for the plugin's own window (Electron). */
 .ca-bar.is-windowed { -webkit-app-region: drag; }

@@ -46,6 +46,7 @@ ipcMain.handle('ca:resolveStatus', async () => {
 });
 
 const VIDEO_EXT = ['mp4', 'mov', 'mkv', 'flv', 'ts', 'm4v'];
+const CHAT_EXT = ['json', 'jsonl']; // a stream's chat, saved by TwitchDownloader
 const expand = (p) => (typeof p === 'string' && p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);
 
 ipcMain.handle('ca:chooseFolder', async (event, defaultPath) => {
@@ -70,7 +71,7 @@ ipcMain.handle('ca:chooseFootage', async (event, defaultPath) => {
   const r = await dialog.showOpenDialog(win, {
     properties: ['openFile', 'openDirectory', 'multiSelections'],
     defaultPath: expand(defaultPath),
-    filters: [{ name: 'Videos', extensions: VIDEO_EXT }],
+    filters: [{ name: 'Videos and saved chats', extensions: [...VIDEO_EXT, ...CHAT_EXT] }],
   });
   return r.canceled ? [] : r.filePaths;
 });

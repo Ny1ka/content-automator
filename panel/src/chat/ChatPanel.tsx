@@ -5,7 +5,7 @@ import { useDaemon, useRpc } from '../app/daemon';
 import { ago, plainError } from '../app/format';
 import { usePanel } from '../app/Panel';
 import { Banner, Composer, ContextStrip, EditList, PanelBar, Thinking, VersionList, type PlusMenuItem } from '../ui';
-import { addedLabel, asAttachment, fromPaste, isFootage, withAdded, type Added } from './attach';
+import { addedLabel, asAttachment, fromPaste, fromPath, withAdded, type Added } from './attach';
 import { Message, isOpen, planOpen, unanswered } from './Message';
 import { PartPicker } from './PartPicker';
 import { NO_RANGE, fromResolve, rangeRows, rangesLabel } from './ranges';
@@ -97,8 +97,8 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
   }, [id, at]);
 
   const over = useDrop((paths) => {
-    const ok = paths.filter((p) => p && isFootage(p));
-    if (ok.length) add(ok.map((value) => ({ kind: 'footage', value })));
+    const ok = paths.flatMap((p) => (p && fromPath(p)) || []);
+    if (ok.length) add(ok);
     setProblem(
       ok.length === paths.length ? undefined
       : paths.some((p) => !p) ? 'Dropping doesn’t work here. Use the plus button instead.'
@@ -150,7 +150,7 @@ export function ChatPanel({ settings, view, onView, onSettings, drafts, onDrafts
         return;
       }
       const got = h.chooseFootage ? await h.chooseFootage(settings.folders.vods) : [await h.chooseFile(settings.folders.vods)];
-      add(got.flatMap((value) => (value ? [{ kind: 'footage' as const, value }] : [])));
+      add(got.flatMap((value) => (value && fromPath(value)) || []));
     } catch {
       setProblem('Couldn’t open the file picker. Drop the video on the panel instead.');
     }

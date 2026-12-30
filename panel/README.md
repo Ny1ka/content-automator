@@ -9,13 +9,14 @@ pnpm install
 pnpm dev            # http://localhost:5178 (the gallery is at #/gallery)
 pnpm test           # unit tests + token guard (regenerates src/styles/tokens.css first)
 pnpm typecheck
-pnpm e2e            # build, then Playwright in the installed Chrome: screenshots at 360/560, axe, keyboard, reduced motion
+pnpm e2e            # build, then Playwright in the installed Chrome: screenshots from 320 to 560 px, axe, keyboard, reduced motion
 pnpm e2e:update     # re-baseline screenshots (review the PNGs in e2e/__screenshots__ before committing)
 pnpm package        # build/com.contentautomator.panel; then run its install.sh (admin) and restart Resolve
 ```
 
-- `src/api/`: the JSON-RPC client and daemon discovery. `src/app/`: the shell and `useRpc`.
-  `src/jobs`, `src/settings`, `src/firstrun`: the screens.
+- `src/api/`: the JSON-RPC client and daemon discovery. `src/app/`: the window, the shell and `useRpc`.
+  `src/chat`, `src/settings`, `src/firstrun`: everything there is to see.
+- `src-tauri/`: the Mac app around it. `plugin/`: the Resolve plugin, which opens the Mac app's panel when it's there.
 - `tests/fakeDaemon.ts`: an in-memory daemon shared by vitest and Playwright.
 - `src/ui/`: ports of `design/system-v2` components (same names, props, `ca-` classes, CSS variables).
 - `src/styles/tokens.css` is generated from `design/system-v2/tokens.json`; never edit it.

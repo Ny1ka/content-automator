@@ -38,10 +38,6 @@ fn tray_png(state: &str) -> Image<'static> {
     Image::from_bytes(bytes).expect("tray icons are valid PNGs")
 }
 
-fn panel(app: &AppHandle) -> Option<WebviewWindow> {
-    app.get_webview_window(PANEL)
-}
-
 /// Tells Resolve's plugin (panel/plugin/handoff.js) that this app shows the panel. Written again each time the
 /// panel is asked for: the plugin only believes an answer that's newer than its question.
 #[cfg(target_os = "macos")]
@@ -128,7 +124,7 @@ async fn choose_footage(app: AppHandle, default_path: Option<String>) -> Vec<Str
     #[cfg(target_os = "macos")]
     {
         let (tx, rx) = std::sync::mpsc::channel();
-        let shown = app.run_on_main_thread(move || native::choose_footage(dir, host::VIDEO, tx));
+        let shown = app.run_on_main_thread(move || native::choose_footage(dir, host::FOOTAGE, tx));
         if shown.is_err() {
             return Vec::new();
         }
@@ -202,17 +198,6 @@ fn take_chat() -> Option<String> {
     None
 }
 
-#[tauri::command]
-fn open_window(app: AppHandle, tab: Option<String>) -> Result<(), String> {
-    if let (Some(w), Some(tab)) = (panel(&app), tab) {
-        let route = host::window_route(Some(&tab));
-        w.eval(format!("window.location.hash = {}", json!(route)))
-            .map_err(|e| e.to_string())?;
-    }
-    open_panel(&app);
-    Ok(())
-}
-
 /// How the panel sits now: `{mode: "attached" | "free", minimized, width}`. Changes come as `ca-shell` events.
 #[tauri::command]
 fn shell_state(app: AppHandle) -> Value {
@@ -283,11 +268,10 @@ fn quit(app: AppHandle) {
 // ------------------------------------------------------------------ app
 
 fn build_panel(app: &tauri::App) -> tauri::Result<WebviewWindow> {
-    let route = host::window_route(None);
     let b = WebviewWindowBuilder::new(
         app,
         PANEL,
-        WebviewUrl::App(format!("index.html{route}").into()),
+        WebviewUrl::App(format!("index.html{}", host::ROUTE).into()),
     )
     .title("Content Automator")
     .inner_size(shell::FREE_SIZE.0, shell::FREE_SIZE.1)
@@ -342,7 +326,6 @@ pub fn run() {
             can_notify,
             show_notification,
             take_chat,
-            open_window,
             shell_state,
             minimize,
             set_width,

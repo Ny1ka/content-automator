@@ -14,7 +14,6 @@ import {
   ClipCard,
   Composer,
   ContextStrip,
-  Disclosure,
   EdgeTab,
   EditList,
   EditResult,
@@ -193,22 +192,6 @@ describe('quality', () => {
     rerender(<MetricRow label="Zooms" value={0} min={1} max={4} unit="/min" />);
     expect(screen.getByText('Low')).toBeInTheDocument();
     expect(screen.getByText('References 1–4/min')).toBeInTheDocument();
-  });
-});
-
-describe('Disclosure', () => {
-  it('starts closed, names itself, and opens', async () => {
-    render(
-      <Disclosure title="Fine-tune" hint="Zoom size, caption size">
-        <p>inside</p>
-      </Disclosure>,
-    );
-    const summary = screen.getByText('Fine-tune').closest('summary')!;
-    const details = summary.parentElement as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(screen.getByText('Zoom size, caption size')).toBeInTheDocument();
-    await userEvent.click(summary); // keyboard opening is native <details>, checked in the e2e run
-    expect(details.open).toBe(true);
   });
 });
 

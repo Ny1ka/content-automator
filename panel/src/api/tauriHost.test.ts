@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inTauri, installTauriHost, tauriHost, toFileDrop, type DragDropPayload } from './tauriHost';
-import { windowTab } from '../app/App';
 import { host, type ShellState } from './host';
 
 afterEach(() => {
@@ -17,8 +16,6 @@ describe('menu-bar app host', () => {
     await h.chooseFile?.('~/Movies');
     await h.chooseFolder?.();
     await h.openPath?.('/r/short.mp4');
-    await h.openWindow?.('clips');
-    await h.openWindow?.();
     await h.setStatus?.('working');
     await h.minimize?.(true);
     await h.setWidth?.(412);
@@ -30,8 +27,6 @@ describe('menu-bar app host', () => {
       ['choose_file', { defaultPath: '~/Movies' }],
       ['choose_folder', { defaultPath: null }],
       ['open_path', { path: '/r/short.mp4' }],
-      ['open_window', { tab: 'clips' }],
-      ['open_window', { tab: null }],
       ['set_status', { state: 'working' }],
       ['minimize', { on: true }],
       ['set_width', { width: 412 }],
@@ -53,15 +48,6 @@ describe('menu-bar app host', () => {
     window.caHost = undefined;
     installTauriHost();
     expect(host()?.kind).toBe('menubar');
-  });
-
-  it('opens the full window on a real tab only', () => {
-    expect(windowTab('#/window/clips')).toBe('clips');
-    expect(windowTab('#/window/polish')).toBe('polish');
-    expect(windowTab('#/window/edit')).toBe('edit');
-    expect(windowTab('#/window/nope')).toBeNull();
-    expect(windowTab('#/window')).toBeNull();
-    expect(windowTab('#/menubar')).toBeNull();
   });
 
   it('says how the panel sits, first when asked and then on every change', async () => {

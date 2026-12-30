@@ -6,6 +6,7 @@ import { fmtBytes, plainError } from '../app/format';
 import { Badge, Banner, Button, PanelBar, type PanelBarProps, SegmentedControl, SettingRow, SettingsSection, Toggle } from '../ui';
 import { MediaSection } from './MediaSection';
 import { CheckPage, FineTunePage, IncludeSwitches, LearnedPage, StylePage, StylesPage } from './StylePages';
+import { BigModel, SpeechModel, useAi } from './models';
 import { TwitchSection } from './TwitchSection';
 
 export interface SettingsViewProps {
@@ -14,12 +15,9 @@ export interface SettingsViewProps {
   onBack: () => void;
   /** Videos picked to learn a style from: the chat does it, and says how it goes. */
   onLearn: (refs: string[]) => void;
-  onShowJobs: () => void;
   /** What went wrong the last time something was saved. */
   problem?: string;
   bar: Pick<PanelBarProps, 'windowed' | 'onMinimize'>;
-  /** Under the first page: the screens that haven't moved into the chat yet. */
-  children?: ReactNode;
 }
 
 /** Where Settings is: a page, and for a style's own pages which one. The last is on show. */
@@ -42,7 +40,7 @@ const TITLES: Record<string, string> = {
 const LOOKS: Record<Settings['appearance'], string> = { system: 'Same as this Mac', dark: 'Dark', light: 'Light' };
 
 /** Settings as pages: nine rows first, each naming a thing and showing its value (design/system-v2, prototype). */
-export function SettingsView({ settings, onSettings, onBack, onLearn, onShowJobs, problem, bar, children }: SettingsViewProps) {
+export function SettingsView({ settings, onSettings, onBack, onLearn, problem, bar }: SettingsViewProps) {
   const [path, setPath] = useState<Page[]>([{ id: 'root' }]);
   const [name, setName] = useState('');
   const page = path[path.length - 1] ?? { id: 'root' };
@@ -52,12 +50,7 @@ export function SettingsView({ settings, onSettings, onBack, onLearn, onShowJobs
   const toStyles = () => setPath((p) => p.slice(0, p.findIndex((x) => x.id === 'styles') + 1));
   const slug = page.slug ?? '';
   const pages: Record<string, () => ReactNode> = {
-    root: () => (
-      <>
-        <Root settings={settings} onSettings={onSettings} go={go} />
-        {children}
-      </>
-    ),
+    root: () => <Root settings={settings} onSettings={onSettings} go={go} />,
     styles: () => <StylesPage settings={settings} onSettings={onSettings} onOpen={(s) => go('style', s)} onLearn={onLearn} />,
     style: () => <StylePage key={slug} slug={slug} settings={settings} onSettings={onSettings} go={go} onName={setName} onGone={toStyles} />,
     learned: () => <LearnedPage slug={slug} />,
@@ -65,11 +58,11 @@ export function SettingsView({ settings, onSettings, onBack, onLearn, onShowJobs
     check: () => <CheckPage slug={slug} />,
     include: () => <Include settings={settings} onSettings={onSettings} />,
     folders: () => <Folders settings={settings} onSettings={onSettings} />,
-    media: () => <MediaSection settings={settings} onSettings={(p) => void onSettings(p)} onShowJobs={onShowJobs} />,
+    media: () => <MediaSection settings={settings} onSettings={(p) => void onSettings(p)} />,
     twitch: () => <TwitchSection />,
     resolve: () => <Resolve settings={settings} onSettings={onSettings} />,
     look: () => <Look settings={settings} onSettings={onSettings} />,
-    mac: () => <ThisMac settings={settings} onSettings={onSettings} onShowJobs={onShowJobs} />,
+    mac: () => <ThisMac settings={settings} onSettings={onSettings} />,
   };
   return (
     <>
@@ -190,10 +183,10 @@ const MODE_HINT: Record<string, string> = {
   fast: 'Two jobs at once. Best when you’re not streaming or editing.',
 };
 
-function ThisMac({ settings, onSettings, onShowJobs }: PageProps & { onShowJobs: () => void }) {
+function ThisMac({ settings, onSettings }: PageProps) {
   return (
     <>
-      <Models settings={settings} onSettings={onSettings} onShowJobs={onShowJobs} />
+      <Models settings={settings} onSettings={onSettings} />
       <SettingsSection title="Speed">
         <SegmentedControl label="Speed" options={MODES} value={settings.resource_mode} onChange={(v) => void onSettings({ resource_mode: v as Settings['resource_mode'] })} />
         <p className="caption ca-muted ca-app__note">{MODE_HINT[settings.resource_mode]}</p>
@@ -203,41 +196,9 @@ function ThisMac({ settings, onSettings, onShowJobs }: PageProps & { onShowJobs:
   );
 }
 
-function Models({ settings, onSettings, onShowJobs }: PageProps & { onShowJobs: () => void }) {
-  const { client } = useDaemon();
-  const ai = useRpc('ai.status', undefined, { onEvents: true });
-  const [error, setError] = useState<string>();
+function Models({ settings, onSettings }: PageProps) {
+  const ai = useAi();
   const small = ai.data?.tier1;
-  const big = ai.data?.tier2;
-  const size = `${big?.size_gb ?? 2.4} GB`;
-  let hint = `Not downloaded · ${size} · reads what’s on screen`;
-  let control = (
-    <Button
-      size="sm"
-      icon="download"
-      onClick={async () => {
-        try {
-          await client.call('ai.installTier2');
-          ai.reload();
-        } catch (e) {
-          setError(plainError(e instanceof Error ? e.message : String(e)));
-        }
-      }}
-    >
-      Download
-    </Button>
-  );
-  if (big?.available) {
-    hint = `Downloaded · ${size} · reads what’s on screen`;
-    control = <Toggle checked={settings.ai.tier2} onChange={(v) => void onSettings({ ai: { tier2: v } })} />;
-  } else if (big?.install_job) {
-    hint = `Downloading ${size}`;
-    control = (
-      <Button size="sm" variant="ghost" onClick={onShowJobs}>
-        Show job
-      </Button>
-    );
-  }
   return (
     <SettingsSection title="AI models" hint="These run on this Mac. What they read and hear isn’t sent anywhere.">
       <SettingRow
@@ -245,13 +206,13 @@ function Models({ settings, onSettings, onShowJobs }: PageProps & { onShowJobs: 
         hint={small ? (small.available ? 'Comes with this Mac' : 'This Mac needs Apple Intelligence for it') : 'Checking'}
         control={<Toggle checked={!!small?.available && settings.ai.tier1} disabled={!small?.available} onChange={(v) => void onSettings({ ai: { tier1: v } })} />}
       />
-      <SettingRow label="Qwen3.5 2B" hint={hint} control={control} />
-      <SettingRow label="Use a cloud model" hint="Not available yet. It will need your own key" control={<Badge>Off</Badge>} />
-      {error ? (
-        <Banner tone="danger" icon="alert" compact>
-          {error}
-        </Banner>
+      {ai.data ? (
+        <>
+          <SpeechModel ai={ai.data} onChange={ai.reload} />
+          <BigModel ai={ai.data} settings={settings} onSettings={onSettings} onChange={ai.reload} />
+        </>
       ) : null}
+      <SettingRow label="Use a cloud model" hint="Not available yet. It will need your own key" control={<Badge>Off</Badge>} />
     </SettingsSection>
   );
 }

@@ -1,259 +1,123 @@
 import { useState, type ReactNode } from 'react';
-import type { Job, Settings, SettingsPatch } from '../api/types';
+import type { ResolveStatus, Settings, SettingsPatch } from '../api/types';
 import { FolderField } from '../app/FolderField';
-import { useDaemon, useRpc } from '../app/daemon';
-import { fmtEta, plainError } from '../app/format';
-import { Badge, Banner, Button, PresetCard, Progress, Stages, type Stage } from '../legacy';
-
-const STEPS = ['Resolve', 'Folders', 'Models'];
+import { useRpc } from '../app/daemon';
+import { useAi, BigModel, SpeechModel } from '../settings/models';
+import { Banner, Button, ChatMessage, SettingRow, SettingsSection } from '../ui';
 
 export interface FirstRunProps {
   settings: Settings;
   onSettings: (patch: SettingsPatch) => Promise<void> | void;
+  problem?: string;
 }
 
-/** Shown once in place of the tabs: Resolve → folders → optional model, then a preset to start from. */
-export function FirstRun({ settings, onSettings }: FirstRunProps) {
-  const [step, setStep] = useState(0);
-  const next = () => setStep((s) => s + 1);
-  const back = () => setStep((s) => Math.max(0, s - 1));
-  return (
-    <div className="ca-fr">
-      {step < STEPS.length ? <Counter step={step} /> : null}
-      {step === 0 ? <ResolveStep onNext={next} onHeadless={async () => { await onSettings({ headless: true }); next(); }} /> : null}
-      {step === 1 ? <FoldersStep settings={settings} onSettings={onSettings} onBack={back} onNext={next} /> : null}
-      {step === 2 ? <ModelStep onNext={next} /> : null}
-      {step === 3 ? <PresetStep settings={settings} onSettings={onSettings} /> : null}
-    </div>
-  );
-}
-
-function Counter({ step }: { step: number }) {
-  const stages: Stage[] = STEPS.map((name, i) => ({ name, status: i < step ? 'done' : i === step ? 'active' : 'pending' }));
-  return (
-    <div className="ca-fr__counter">
-      <span className="caption ca-muted">{`Step ${step + 1} of ${STEPS.length}`}</span>
-      <Stages stages={stages} />
-    </div>
-  );
-}
-
-function ResolveStep({ onNext, onHeadless }: { onNext: () => void; onHeadless: () => void }) {
-  const st = useRpc('resolve.status', undefined, { intervalMs: 3000 });
-  const s = st.data;
-  return (
-    <>
-      <h1 className="title">Connect to DaVinci Resolve</h1>
-      <p className="body ca-muted">Content Automator builds your edits as Resolve timelines, in the project you have open.</p>
-      {s?.state === 'connected' ? (
-        <>
-          <div className="ca-card ca-cardpad">
-            <div className="ca-row">
-              <Badge tone="signal" icon="check">
-                Connected
-              </Badge>
-              <span className="body">{`${s.product ?? 'DaVinci Resolve'} ${s.version ?? ''}`.trim()}</span>
-            </div>
-            <span className="caption ca-muted">{s.project ? `Scripting is on. Project: ${s.project}` : 'Scripting is on. Open or create a project to build into.'}</span>
-          </div>
-          <div className="ca-actions">
-            <Button variant="primary" size="lg" onClick={onNext}>
-              Continue
-            </Button>
-          </div>
-        </>
-      ) : s ? (
-        <>
-          <Banner tone="danger" icon="alert" title={s.state === 'missing' ? 'DaVinci Resolve Studio isn’t installed' : 'Can’t reach DaVinci Resolve'}>
-            {s.state === 'missing'
-              ? 'Install Resolve Studio 21.1 or later. Or keep going headless: jobs still run and you can build timelines later.'
-              : 'Open Resolve Studio 21.1 or later and check that Preferences › System › General › External scripting is set to Local. Or keep going headless: jobs still run and you can build timelines later.'}
-          </Banner>
-          <div className="ca-actions">
-            <Button variant="primary" size="lg" icon="refresh" loading={st.loading} onClick={st.reload}>
-              Check again
-            </Button>
-            <Button size="lg" variant="ghost" onClick={onHeadless}>
-              Keep going headless
-            </Button>
-          </div>
-        </>
-      ) : (
-        <p className="caption ca-muted">Checking for Resolve…</p>
-      )}
-    </>
-  );
-}
-
-function FoldersStep({ settings, onSettings, onBack, onNext }: FirstRunProps & { onBack: () => void; onNext: () => void }) {
-  const vods = useRpc('folders.inspect', { path: settings.folders.vods });
-  const found = vods.data
-    ? vods.data.exists
-      ? `Found ${vods.data.videos} recording${vods.data.videos === 1 ? '' : 's'} here`
-      : 'This folder doesn’t exist yet'
-    : undefined;
-  return (
-    <>
-      <h1 className="title">Choose your folders</h1>
-      <p className="body ca-muted">You can change these later in Settings.</p>
-      <div className="ca-stack">
-        <FolderField id="fr-vods" label="VODs" hint={found} value={settings.folders.vods} onChange={(p) => onSettings({ folders: { vods: p } })} />
-        <FolderField id="fr-lib" label="Media library" hint="Your SFX, images and music for edits" value={settings.folders.library} onChange={(p) => onSettings({ folders: { library: p } })} />
-        <FolderField id="fr-out" label="Renders" value={settings.folders.renders} onChange={(p) => onSettings({ folders: { renders: p } })} />
-      </div>
-      <div className="ca-actions">
-        <Button size="lg" variant="ghost" onClick={onBack}>
-          Back
-        </Button>
-        <Button variant="primary" size="lg" onClick={onNext}>
-          Continue
-        </Button>
-      </div>
-    </>
-  );
-}
-
-function ModelStep({ onNext }: { onNext: () => void }) {
-  const ai = useRpc('ai.status', undefined, { onEvents: true });
-  const jobs = useRpc('jobs.list', { limit: 20 }, { onEvents: true });
-  const t1 = ai.data?.tier1;
-  const running = (kind: string) => jobs.data?.find((j) => j.kind === kind && (j.state === 'running' || j.state === 'queued'));
-  const busy = !!running('speech.install') || !!running('tier2.install');
-  const allIn = !!ai.data?.speech?.available && !!ai.data?.tier2.available;
-  const reload = () => {
-    jobs.reload();
-    ai.reload();
-  };
-  return (
-    <>
-      <h1 className="title">Download the models</h1>
-      {t1 ? (
-        t1.available ? (
-          <Banner tone="signal" icon="check" compact>
-            Apple on-device model: available. Most tasks already work.
-          </Banner>
-        ) : (
-          <Banner tone="neutral" icon="info" compact>
-            The Apple on-device model isn’t available on this Mac, so the Qwen download does more of the work.
-          </Banner>
-        )
-      ) : null}
-      {ai.data?.speech ? (
-        <ModelCard
-          name={ai.data.speech.name}
-          sizeGb={ai.data.speech.size_gb ?? 1.5}
-          available={ai.data.speech.available}
-          kind="speech.install"
-          method="ai.installSpeech"
-          jobs={jobs.data}
-          onChange={reload}
-        >
-          Turns what you say into text, for finding moments and for captions. Without it, it downloads during your first index.
-        </ModelCard>
-      ) : null}
-      <ModelCard
-        name="Qwen3.5 2B"
-        sizeGb={ai.data?.tier2.size_gb ?? 2.4}
-        available={!!ai.data?.tier2.available}
-        kind="tier2.install"
-        method="ai.installTier2"
-        jobs={jobs.data}
-        onChange={reload}
-      >
-        Lets the editor read video frames and screenshots, and backs up the Apple model.
-      </ModelCard>
-      <p className="caption ca-muted">One-time downloads. They stay on this Mac and never send your video anywhere.</p>
-      <div className="ca-actions">
-        <Button variant={allIn || busy ? 'primary' : 'ghost'} size="lg" onClick={onNext}>
-          {allIn ? 'Continue' : busy ? 'Continue in background' : 'Skip for now'}
-        </Button>
-      </div>
-    </>
-  );
-}
-
-function ModelCard({ name, sizeGb, available, kind, method, jobs, onChange, children }: {
-  name: string;
-  sizeGb: number;
-  available: boolean;
-  kind: string;
-  method: 'ai.installSpeech' | 'ai.installTier2';
-  jobs: Job[] | undefined;
-  onChange: () => void;
-  children: ReactNode;
-}) {
-  const { client } = useDaemon();
-  const [error, setError] = useState<string>();
-  const job = jobs?.find((j) => j.kind === kind && (j.state === 'running' || j.state === 'queued'));
-  const failed = !job ? jobs?.find((j) => j.kind === kind && j.state === 'failed' && j.updated_at * 1000 > Date.now() - 600_000) : undefined;
-  const size = `${sizeGb} GB`;
-  async function download() {
-    setError(undefined);
-    try {
-      await client.call(method);
-      onChange();
-    } catch (e) {
-      setError(plainError(e instanceof Error ? e.message : String(e)));
-    }
-  }
-  return (
-    <section className="ca-card ca-cardpad" aria-label={name}>
-      <div className="ca-row">
-        <span className="heading">{name}</span>
-        <span className="ca-spacer" />
-        <span className="timecode">{size}</span>
-      </div>
-      <span className="body ca-muted">{children}</span>
-      {available ? (
-        <Badge tone="signal" icon="check">
-          Downloaded
-        </Badge>
-      ) : job ? (
-        <>
-          <Progress value={Math.round(job.progress * 100)} label="Downloading" detail={fmtEta(job.eta_s) ?? 'This can take a few minutes'} />
-          <div className="ca-row">
-            <Button size="sm" variant="ghost" onClick={() => void client.call('jobs.cancel', { id: job.id }).then(onChange)}>
-              Cancel download
-            </Button>
-          </div>
-        </>
-      ) : (
-        <div className="ca-row">
-          <Button icon="download" onClick={() => void download()}>
-            {`Download ${size}`}
-          </Button>
-        </div>
-      )}
-      {failed || error ? (
-        <Banner tone="danger" icon="alert" compact>
-          {`The download stopped: ${error ?? plainError(failed?.error)}. Try again, or skip and download it later in Settings.`}
-        </Banner>
-      ) : null}
-    </section>
-  );
-}
-
-const PRESETS = [
-  { id: 'shorts_9x16', name: 'Vertical short', aspect: '9:16' },
-  { id: 'shorts_1x1', name: 'Square short', aspect: '1:1' },
+const LAST = 3;
+const STYLES = [
+  { slug: 'none', name: 'No style', hint: 'Your words decide' },
+  { slug: 'shorts_9x16', name: 'Vertical short', aspect: '9:16' },
+  { slug: 'shorts_1x1', name: 'Square short', aspect: '1:1' },
 ] as const;
 
-function PresetStep({ settings, onSettings }: FirstRunProps) {
-  const [pick, setPick] = useState<Settings['default_preset']>(settings.default_preset);
-  const chosen = PRESETS.find((p) => p.id === pick);
+function aboutResolve(s: ResolveStatus | undefined): string {
+  if (!s) return 'Looking for DaVinci Resolve.';
+  if (s.state === 'connected') return `DaVinci Resolve is open${s.project ? `, on the project ${s.project}` : ''}. Edits can go straight onto a timeline there.`;
+  const without = 'You don’t need it: edits are saved as videos, and can go onto a timeline later.';
+  if (s.state === 'missing') return `DaVinci Resolve Studio isn’t on this Mac. ${without}`;
+  return `I can’t reach DaVinci Resolve. ${without} To connect it, open Resolve Studio, and in Preferences, System, General, set External scripting to Local. I’ll notice when it’s there.`;
+}
+
+const folder = (path: string) => path.replace(/\/+$/, '').split('/').pop() || path;
+
+/** Shown once: the first chat. Every step can be passed over, and so can all of them. */
+export function FirstRun({ settings, onSettings, problem }: FirstRunProps) {
+  const [step, setStep] = useState(0);
+  const [style, setStyle] = useState<string>(settings.default_preset);
+  const resolve = useRpc('resolve.status', undefined, { intervalMs: 3000 });
+  const vods = useRpc('folders.inspect', { path: settings.folders.vods });
+  const ai = useAi();
+  const found =
+    !vods.data ? undefined
+    : !vods.data.exists ? 'This folder doesn’t exist yet'
+    : `${vods.data.videos} ${vods.data.videos === 1 ? 'recording' : 'recordings'} in it`;
+  const finish = (patch: SettingsPatch = {}) => void onSettings({ ...patch, first_run_done: true });
+
+  const steps: { say: string; after?: string; body?: ReactNode }[] = [
+    { say: aboutResolve(resolve.data) },
+    {
+      say: 'Where are your recordings?',
+      after: `I’ll look for your streams in ${folder(settings.folders.vods)}, and save edits in ${folder(settings.folders.renders)}.`,
+      body: (
+        <div className="ca-stack">
+          <FolderField id="fr-vods" label="Recordings" hint={found} value={settings.folders.vods} onChange={(p) => onSettings({ folders: { vods: p } })} />
+          <FolderField id="fr-out" label="Finished edits" value={settings.folders.renders} onChange={(p) => onSettings({ folders: { renders: p } })} />
+          <FolderField id="fr-lib" label="Media library" hint="Memes, pictures and sounds for your edits" value={settings.folders.library} onChange={(p) => onSettings({ folders: { library: p } })} />
+        </div>
+      ),
+    },
+    {
+      say: 'I work on this Mac, so I need a model to hear what you say. Get it now, or it comes with your first edit.',
+      after: 'You can download models any time in Settings, under This Mac.',
+      body: ai.data ? (
+        <SettingsSection hint="They stay on this Mac, and never send your videos anywhere.">
+          <SpeechModel ai={ai.data} onChange={ai.reload} />
+          {ai.data.tier2.supported !== false || ai.data.tier2.available ? <BigModel ai={ai.data} settings={settings} onSettings={onSettings} onChange={ai.reload} /> : null}
+        </SettingsSection>
+      ) : null,
+    },
+    {
+      say: 'Do you want edits to start from a style? What you write always comes first, and you can teach me your own style later from videos you like.',
+      body: (
+        <SettingsSection>
+          {STYLES.map((s) => (
+            <SettingRow
+              key={s.slug}
+              kind="pick"
+              label={s.name}
+              {...('aspect' in s ? { aspect: s.aspect } : { icon: 'chat' as const, hint: s.hint })}
+              checked={style === s.slug}
+              onClick={() => setStyle(s.slug)}
+            />
+          ))}
+        </SettingsSection>
+      ),
+    },
+  ];
+  const now = steps[step]!;
   return (
     <>
-      <h1 className="title">Make your first preset</h1>
-      <p className="body ca-muted">A preset is a style for your edits: aspect, zooms, captions, pacing. You don’t need one: with none picked, your words decide. Or start from a built-in one; learning a style from videos you like comes in a later version.</p>
-      <div className="ca-list" role="group" aria-label="Built-in presets">
-        {PRESETS.map((p) => (
-          <PresetCard key={p.id} name={p.name} aspect={p.aspect} refs={0} learned="Built in" selected={pick === p.id} onClick={() => setPick(p.id)} />
-        ))}
-      </div>
-      <div className="ca-actions">
-        <Button variant="primary" size="lg" onClick={() => void onSettings({ default_preset: pick, first_run_done: true })}>
-          {chosen ? `Use ${chosen.name}` : 'Start with no style'}
-        </Button>
+      <main className="ca-panel__view">
+        <div className="ca-panel__scroll" tabIndex={0} role="log" aria-label="Setting up">
+          <div className="ca-panel__chat">
+            <h1 className="ca-visually-hidden">Set up Content Automator</h1>
+            <ChatMessage role="editor" text="Before your first edit, a few things to set up. You can skip any of them, and change them later in Settings." />
+            {steps.slice(0, step).map((s, i) => (
+              <ChatMessage key={i} role="editor" text={s.after ?? s.say} />
+            ))}
+            <ChatMessage key={`now-${step}`} role="editor" text={now.say} enter />
+            {now.body}
+          </div>
+        </div>
+      </main>
+      <div className="ca-panel__dock">
+        {problem ? (
+          <div className="ca-panel__alert">
+            <Banner tone="danger" icon="alert">
+              {problem}
+            </Banner>
+          </div>
+        ) : null}
+        <div className="ca-row">
+          <Button variant="ghost" onClick={() => finish()}>
+            Skip setup
+          </Button>
+          <span className="ca-spacer" />
+          {step ? (
+            <Button onClick={() => setStep(step - 1)}>Back</Button>
+          ) : null}
+          <Button variant="primary" onClick={() => (step < LAST ? setStep(step + 1) : finish({ default_preset: style as Settings['default_preset'] }))}>
+            {step < LAST ? 'Continue' : 'Start'}
+          </Button>
+        </div>
       </div>
     </>
   );

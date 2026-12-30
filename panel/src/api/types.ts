@@ -34,7 +34,6 @@ export type ResourceMode = 'background' | 'balanced' | 'fast';
 export interface Settings {
   schema: number;
   first_run_done: boolean;
-  headless: boolean;
   resource_mode: ResourceMode;
   pause_while_live: boolean;
   /** the "I'm streaming" switch: hold jobs until it's off (M7.2) */
@@ -72,6 +71,13 @@ export interface TierStatus {
   name: string;
   size_gb?: number;
   install_job?: string | null;
+  /** tier2: whether this Mac has the memory for it, and how much it needs */
+  supported?: boolean;
+  needs_gb?: number;
+  /** tier2: the model that runs today, which can be an earlier one until this one is downloaded */
+  using?: string | null;
+  /** tier2: whether it’s good enough to find “the part about…” (ADR 0049) */
+  finds_parts?: boolean;
 }
 
 export interface AiStatus {

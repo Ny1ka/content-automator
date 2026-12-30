@@ -451,7 +451,6 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
     settings: {
       schema: 1,
       first_run_done: true,
-      headless: false,
       resource_mode: 'balanced',
       pause_while_live: true,
       paused_by_hand: false,
@@ -469,7 +468,7 @@ export function fakeState(over: Partial<FakeState> = {}): FakeState {
     ai: {
       speech: { enabled: true, available: false, name: 'Speech to text (Whisper medium)', size_gb: 1.5, install_job: null },
       tier1: { enabled: true, available: true, name: 'Apple on-device model' },
-      tier2: { enabled: true, available: true, name: 'Qwen3.5 2B', size_gb: 2.4, install_job: null },
+      tier2: { enabled: true, available: true, name: 'Qwen3.5 9B', size_gb: 6.8, install_job: null, supported: true, needs_gb: 24, using: 'Qwen3.5 9B' },
       tier3: { enabled: false, available: false, name: 'Cloud model' },
     },
     storage: {

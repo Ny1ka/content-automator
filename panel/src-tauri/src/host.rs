@@ -1,5 +1,5 @@
 //! What the page may ask of the shell (panel/src/api/host.ts), and nothing more: where the engine is,
-//! pick a file or folder, open a media file, open the full window, set the tray state, quit.
+//! pick a file or folder, open a media file, set the tray state, quit.
 //! The checks live in plain functions so they're unit-tested without a window.
 
 use std::path::{Path, PathBuf};
@@ -12,10 +12,12 @@ pub const OPENABLE: &[&str] = &[
     "mp4", "mov", "m4v", "mkv", "webm", "avi", "mp3", "wav", "m4a", "aac", "flac", "png", "jpg",
     "jpeg", "gif", "webp", "heic",
 ];
-/// What "Index a VOD" offers (the same list as the Resolve plugin's picker).
+/// A video to choose (the same list as the Resolve plugin's picker).
 pub const VIDEO: &[&str] = &["mp4", "mov", "mkv", "flv", "ts", "m4v"];
-/// Tabs of the panel (panel/src/app/App.tsx).
-pub const TABS: &[&str] = &["edit", "jobs", "clips", "presets", "polish"];
+/// What "Add footage" offers: a video, or the stream's chat that TwitchDownloader saved.
+pub const FOOTAGE: &[&str] = &["mp4", "mov", "mkv", "flv", "ts", "m4v", "json", "jsonl"];
+/// The page to open.
+pub const ROUTE: &str = "#/window";
 /// Tray states, each with its own icon.
 pub const STATES: &[&str] = &["idle", "working", "paused"];
 
@@ -106,14 +108,6 @@ pub fn expand(path: &str) -> PathBuf {
     }
 }
 
-/// The panel's route for a tab; an unknown tab opens the default one.
-pub fn window_route(tab: Option<&str>) -> String {
-    match tab.filter(|t| TABS.contains(t)) {
-        Some(t) => format!("#/window/{t}"),
-        None => "#/window".into(),
-    }
-}
-
 pub fn valid_state(state: &str) -> bool {
     STATES.contains(&state)
 }
@@ -201,10 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn window_routes_and_states_are_allowlisted() {
-        assert_eq!(window_route(Some("clips")), "#/window/clips");
-        assert_eq!(window_route(Some("../../etc")), "#/window");
-        assert_eq!(window_route(None), "#/window");
+    fn states_are_allowlisted() {
         assert!(valid_state("working") && !valid_state("rm -rf"));
     }
 }

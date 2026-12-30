@@ -6,32 +6,24 @@ import {
   ChatMessage,
   Chip,
   ClipCard,
-  Composer,
-  EmptyState,
   Field,
   ICON_NAMES,
   Icon,
   IconButton,
-  JobRow,
   MetricRow,
-  PanelHeader,
-  PlanPreview,
-  PresetCard,
+  PanelBar,
   Progress,
-  RangeTimeline,
   SegmentedControl,
   SettingRow,
   SettingsSection,
   Slider,
   StatusBadge,
-  StyleScore,
-  Tabs,
   TextArea,
   TextField,
   Timecode,
   Toggle,
   VersionList,
-} from '../legacy';
+} from '../ui';
 import './Gallery.css';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -49,19 +41,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function Gallery() {
   return (
     <div className="ca-gallery">
-      <PanelHeader connection="connected" actions={<IconButton icon="sliders" label="Settings" />} />
-      <PanelHeader connection="offline" actions={<Button size="sm" icon="refresh">Retry</Button>} />
-      <PanelHeader connection="headless" />
-      <PanelHeader title="Settings" onBack={() => undefined} />
-      <Tabs
-        items={[
-          { id: 'jobs', label: 'Jobs', count: 2 },
-          { id: 'clips', label: 'Clips', count: 14 },
-          { id: 'presets', label: 'Presets' },
-          { id: 'polish', label: 'Polish' },
-        ]}
-        defaultValue="clips"
-      />
+      <PanelBar title="Content Automator" onSettings={() => undefined} onNew={() => undefined} />
       <main className="ca-gallery__body">
         <h1 className="title">Components</h1>
 
@@ -105,7 +85,7 @@ export function Gallery() {
           <Progress label="Preparing" />
           <Progress value={30} label="Render failed" tone="danger" />
           <Banner tone="danger" title="Can't reach DaVinci Resolve." action={<Button size="sm">Retry</Button>}>
-            Open Resolve Studio 21.1 or later, or keep going headless.
+            Open Resolve Studio 21.1 or later.
           </Banner>
           <Banner tone="signal" title="Built in Resolve as shorts_9x16_v2" />
           <Banner tone="warn" compact title="Two captions overlap the facecam." />
@@ -140,88 +120,27 @@ export function Gallery() {
           <SettingsSection title="AI models" hint="The editor tries these in order.">
             <SettingRow label="Rules" hint="Silence, loudness and layout rules" control={<Badge>Always on</Badge>} />
             <SettingRow label="Apple on-device model" hint="Available on this Mac" control={<Toggle defaultChecked />} />
-            <SettingRow label="Qwen3.5 2B (local)" hint="Not downloaded · 2.4 GB" control={<Button size="sm" icon="download">Download</Button>} />
+            <SettingRow label="Qwen3.5 9B (local)" hint="Not downloaded · 6.8 GB" control={<Button size="sm" icon="download">Download</Button>} />
           </SettingsSection>
         </Section>
 
         <Section title="Editing">
           <div className="ca-row">
-            <Chip kind="zoom" meta="1.25×">
-              Zoom
-            </Chip>
-            <Chip kind="caption" selected onClick={() => undefined}>
-              Captions
-            </Chip>
-            <Chip kind="sfx" locked>
-              Whoosh
-            </Chip>
+            <Chip kind="zoom" label="Zoom" />
+            <Chip kind="caption" label="Captions" onClick={() => undefined} />
+            <Chip kind="range" label="0:42 to 1:10" onRemove={() => undefined} />
             <Timecode>01:00:42:12</Timecode>
           </div>
-          <RangeTimeline
-            start={0}
-            end={30}
-            range={[8, 20]}
-            playhead={12}
-            selectedIds={['z1']}
-            lanes={[
-              { name: 'V1', items: [{ id: 'c1', start: 0, end: 14, label: 'clip_0001' }, { id: 'c2', start: 14, end: 30, label: 'clip_0002' }] },
-              { name: 'Zoom', items: [{ id: 'z1', start: 9, end: 13, label: 'zoom 1.2×' }, { id: 'z2', start: 22, end: 26, label: 'zoom 1.2×' }] },
-              { name: 'Captions', items: [{ id: 'k1', start: 2, end: 6, label: 'no way' }, { id: 'k2', start: 10, end: 15, label: 'he did that' }] },
-            ]}
-          />
         </Section>
 
         <Section title="Cards">
-          <JobRow
-            title="Index · RANKING STREAMERS"
-            meta="2 h 22 min · 60 fps"
-            status="running"
-            stages={[
-              { name: 'Proxy', status: 'done' },
-              { name: 'Transcript', status: 'done' },
-              { name: 'Vision', status: 'active' },
-              { name: 'Layout', status: 'pending' },
-            ]}
-            progress={64}
-            stage="Vision"
-            eta="2 min left"
-            actions={<Button size="sm" variant="ghost" icon="pause">Pause</Button>}
-          />
-          <JobRow title="Render · c02 shorts 9:16" meta="26.7 s" status="failed" progress={30} stage="Render" eta="Stopped" />
-          <ClipCard
-            title="Sketch is funny, he's there I think"
-            type="Funny"
-            preset="Shorts 9:16"
-            score="0.91"
-            start="1:52:53"
-            end="1:53:20"
-            duration="0:27"
-            signals={[
-              { icon: 'laugh', label: 'Laughter' },
-              { icon: 'messages', label: 'Chat spike' },
-            ]}
-            status="approved"
-            selected
-          />
-          <ClipCard title="Timmy's street clip" type="Funny" start="1:46:14" end="1:46:54" duration="0:40" status="rejected" />
-          <PresetCard name="Shorts 9:16" aspect="9:16" refs={3} learned="learned today" score={92} selected />
-          <PresetCard name="Shorts 1:1" aspect="1:1" refs={1} />
+          <ClipCard title="Sketch is funny, he's there I think" why="1:52:53. Laughter and a chat spike" duration="0:27" status="approved" onToggle={() => undefined} />
+          <ClipCard title="Timmy's street clip" why="1:46:14. Laughter" duration="0:40" onToggle={() => undefined} />
         </Section>
 
-        <Section title="Polish">
-          <ChatMessage role="user">Make the captions bigger and yellow between the In and Out points.</ChatMessage>
-          <ChatMessage role="editor" meta="on this Mac">
-            Two changes, both inside the range. Nothing else in the short moves.
-          </ChatMessage>
-          <PlanPreview
-            range="00:42–01:10"
-            version="v4"
-            ops={[
-              { verb: 'Set', target: 'caption_0007.size', detail: '72 → 88 px' },
-              { verb: 'Set', target: 'caption_0007.fill', detail: 'white → yellow' },
-            ]}
-          />
-          <PlanPreview range="00:42–01:10" version="v3" status="applied" ops={[{ verb: 'Remove', target: 'zoom_0003' }]} />
+        <Section title="Changes">
+          <ChatMessage role="user">Make the captions bigger and yellow.</ChatMessage>
+          <ChatMessage role="editor">Two changes, both in that part. Nothing else moves.</ChatMessage>
           <VersionList
             versions={[
               { id: 'v3', note: 'Removed the second zoom', time: '2 min ago', current: true },
@@ -229,19 +148,11 @@ export function Gallery() {
               { id: 'v1', note: 'First build', time: '1 h ago' },
             ]}
           />
-          <Composer context={<Chip kind="range">00:42–01:10</Chip>} />
         </Section>
 
         <Section title="Quality">
-          <StyleScore score={92} />
           <MetricRow label="Cuts per minute" value={14} min={10} max={18} />
           <MetricRow label="Zooms per minute" value={7} min={1} max={4} />
-        </Section>
-
-        <Section title="Empty">
-          <EmptyState title="No clips yet" icon="search" action={<Button variant="primary">Detect clips</Button>}>
-            Set In and Out points on the VOD timeline, then run Detect clips.
-          </EmptyState>
         </Section>
 
         <Section title="Icons">

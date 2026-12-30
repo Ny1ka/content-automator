@@ -66,7 +66,6 @@ export function tauriHost(call: Invoke = invoke, dragDrop: DragDropListen = list
       listening.then(take, take); // the click may be what started the app
       return later(listening);
     },
-    openWindow: (tab) => call<void>('open_window', { tab: tab ?? null }),
     setStatus: (state: TrayState) => call<void>('set_status', { state }),
     onShell: (cb) => {
       let heard = false; // an event that beats the first answer is newer than it
