@@ -133,6 +133,8 @@ def stage_runtime(dest: Path) -> None:
                 shutil.copytree(item, to, symlinks=True, dirs_exist_ok=True)
             else:
                 shutil.copy2(item, to)
+    for p in (dest / "lib").glob("python3.*/_sysconfigdata_*.py"):  # it says where uv put Python on this Mac
+        p.write_text(p.read_text().replace(str(home), f"/{APP_SUPPORT}/runtime/python"))
     for p in (dest / "lib").glob("python3.*/test"):  # CPython's own test suite
         shutil.rmtree(p, ignore_errors=True)
 
