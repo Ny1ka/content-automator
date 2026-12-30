@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+import threading
 import time
-from collections.abc import Callable, Mapping
+from collections import defaultdict
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -97,7 +101,10 @@ class Engine:
         chat_path: str | None = None,
     ) -> Job:
         params = index_params(vod, transcript=transcript, twitch_vod=twitch_vod, chat_path=chat_path, root=self.root)
-        return self.queue.submit("index", params, dedupe_key=f"index:{vod_hash(params['vod'])}")
+        about = json.dumps(
+            {k: v for k, v in params.items() if k != "vod"}, sort_keys=True
+        )  # with its chat: another job
+        return self.queue.submit("index", params, dedupe_key=f"index:{vod_hash(params['vod'])}:{about}")
 
     def _job_index(self, ctx: JobContext) -> dict[str, Any]:
         return run_index(ctx.job.params, ctx.progress, root=self.root / "index")
@@ -131,6 +138,22 @@ def eta_from_rate(elapsed_s: float, frac: float) -> float | None:
     return round(elapsed_s * (1 - frac) / frac, 1)
 
 
+_READING: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
+
+
+@contextmanager
+def _alone(vod: str, waiting: Callable[[], None]) -> Generator[None]:
+    """One job at a time reads a video: two would write the same files (Fast runs two jobs at once).
+    `waiting` is called while it waits, and may raise to give up."""
+    lock = _READING[vod_hash(Path(vod).expanduser())]
+    while not lock.acquire(timeout=0.5):
+        waiting()
+    try:
+        yield
+    finally:
+        lock.release()
+
+
 def run_index(
     params: Mapping[str, Any],
     progress: Callable[[str, float, float | None], None],
@@ -158,7 +181,8 @@ def run_index(
         progress(f"index:{stage}", min(0.99, total), eta_from_rate(time.monotonic() - t0, total))
 
     extra = {k: v for k, v in params.items() if k != "vod"}
-    vod, out, recs = index_vod(str(params["vod"]), params=extra, only=only, progress=on_stage, root=root)
+    with _alone(str(params["vod"]), lambda: progress("index:wait", 0.0, None)):
+        vod, out, recs = index_vod(str(params["vod"]), params=extra, only=only, progress=on_stage, root=root)
     return {
         "vod_hash": vod.hash,
         "dir": str(out),

@@ -384,6 +384,34 @@ def test_edits_from_before_the_chat_get_one_each_and_only_once(chat: Chat) -> No
     assert len(chat.parts(row["id"], "result")) == 1
 
 
+def test_a_clip_built_before_the_chat_gets_one_too(chat: Chat) -> None:
+    v = chat.vod("a.mp4")
+    ir = f"{chat.tmp}/data/edits/job_1/c01_the_raid/v1.ir.json"
+    made = {"deliverables": [{"name": "c01_the_raid", "ir": ir, "video": None, "title": "The raid"}]}
+    chat.engine.register("build", lambda ctx: made)
+    chat.engine.queue.submit("build", {"vod": str(v), "candidate": 1})
+    chat.work()
+    chat.svc.resume()
+    [row] = chat.call("chat.list")["threads"]
+    [part] = chat.parts(row["id"], "result")
+    assert (row["title"], part["job"], part["deliverable"]) == ("The raid", "job_1", "c01_the_raid")
+
+
+@pytest.mark.parametrize("kind", ["edit", "build"])
+def test_one_still_being_made_at_the_update_is_followed(chat: Chat, kind: str) -> None:
+    v = chat.vod("a.mp4")
+    ir = f"{chat.tmp}/data/edits/job_1/c01_the_raid/v1.ir.json"
+    chat.engine.queue.submit(kind, {"footage": [str(v)], "vod": str(v), "guidance": "the raid"})
+    chat.boot()
+    made = {"deliverables": [{"name": "c01_the_raid", "ir": ir, "video": None, "title": "The raid"}]}
+    chat.engine.register("build", lambda ctx: made)
+    chat.svc.resume()
+    [row] = chat.call("chat.list")["threads"]
+    assert row["working"] and len(chat.parts(row["id"], "work")) == 1
+    chat.work()
+    assert len(chat.parts(row["id"], "result")) == 1 and not chat.call("chat.list")["threads"][0]["working"]
+
+
 def test_rename_sticks_and_delete_keeps_the_edit(chat: Chat) -> None:
     chat.vod("a.mp4")
     t = chat.send(ASK)

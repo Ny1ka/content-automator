@@ -620,23 +620,33 @@ class ChatService:
                     self.say(t.id, answer.RESTARTED)
 
     def _adopt_old_edits(self) -> None:
-        """The first time the chat runs: a chat for each edit made before there were chats."""
+        """The first time the chat runs: a chat for each edit and clip made before there were chats, and for the
+        ones still being made."""
         if self.store.get_meta("adopted_edits"):
             return
-        from .edits import finished_parts
+        from .edits import finished_parts, from_build
 
-        jobs: list[dict[str, Any]] = self.call("jobs.list", {"states": ["done"], "limit": 100_000})
-        for job in reversed([j for j in jobs if j["kind"] == "edit"]):
-            result: dict[str, Any] = job.get("result") or {}
+        jobs: list[dict[str, Any]] = self.call("jobs.list", {"limit": 100_000})
+        for job in reversed([j for j in jobs if j["kind"] in ("edit", "build")]):
+            active = job["state"] in ACTIVE
+            result = from_build(job)
             made: list[dict[str, Any]] = result.get("deliverables") or []
-            if not made:
+            if not active and not (job["state"] == "done" and made):
                 continue
-            asked = str(job["params"].get("guidance") or "").strip()
-            title = str(made[0].get("title") or "") or answer.title_from(asked)
-            used = _strings(job["params"].get("footage"))
-            t = self.store.create_thread(title, style=result.get("style"), footage=used, created_at=job["created_at"])
+            p: dict[str, Any] = job["params"]
+            asked = str(p.get("guidance") or "").strip()
+            title = "" if active else str(made[0].get("title") or "")
+            used = _strings(p.get("footage")) or _strings([p.get("footage") or p.get("vod") or ""])
+            t = self.store.create_thread(title or answer.title_from(asked), style=result.get("style"), footage=used,
+                                         created_at=job["created_at"])  # fmt: skip
             self.store.add_message(t.id, "user", [{"type": "text", "text": asked or "Make an edit"}],
                                    created_at=job["created_at"])  # fmt: skip
+            if active:  # `resume` follows it from here, like one that was started in a chat
+                method = "edit.start" if job["kind"] == "edit" else "build.submit"
+                work: Part = {"type": "work", "method": method, "params": p, "say": {}, "job_id": job["id"]}
+                self.store.add_message(t.id, "editor", [work], created_at=job["created_at"])
+                self.state(t.id, touch=False, job=job["id"])
+                continue
             parts, current = finished_parts(result)
             self.store.add_message(t.id, "editor", [{"type": "text", "text": answer.done(result)}, *parts],
                                    created_at=job["updated_at"])  # fmt: skip

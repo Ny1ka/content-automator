@@ -254,6 +254,10 @@ def not_a_chat(name: str) -> str:
             "format.")  # fmt: skip
 
 
+def chat_unread(name: str) -> str:
+    return f"I couldn't read the chat in {name}, so I left it out. Save it again and add it, and I'll use it."
+
+
 def unreadable(result: dict[str, Any]) -> list[str]:
     rows: list[dict[str, Any]] = result.get("unreadable") or []
     bad = [str(x["path"]).rsplit("/", 1)[-1] for x in rows]

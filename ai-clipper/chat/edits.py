@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Sequence
@@ -302,6 +303,20 @@ def _subject(clause: str) -> list[str]:
     return [_style_chip(clause).kind]
 
 
+def from_build(job: dict[str, Any]) -> dict[str, Any]:
+    """The result of a clip built the way it was done before there were chats, in the shape of an edit's."""
+    result: dict[str, Any] = job.get("result") or {}
+    if job["kind"] != "build":
+        return result
+    made: list[dict[str, Any]] = result.get("deliverables") or []
+    rows = [d | {"job": Path(str(d["ir"])).parent.parent.name, "footage": job["params"].get("vod")} for d in made]
+    return result | {"deliverables": rows, "style": job["params"].get("preset")}
+
+
+def end_build(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str, Any]) -> None:
+    end_edit(svc, t, m, part, job | {"result": from_build(job)})
+
+
 def finished_parts(result: dict[str, Any]) -> tuple[list[Part], dict[str, Any] | None]:
     """(a part for each edit made, the one the chat is now on)."""
     parts: list[Part] = []
@@ -363,7 +378,7 @@ def end_edit(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str,
         tail.append({"type": "text", "text": answer.saved_style(result["style_name"]),
                      "actions": [{"id": "rename_style", "label": "Rename", "args": {"slug": result["style"],
                                   "name": result["style_name"]}}]})  # fmt: skip
-    svc.say(t.id, answer.done(result), *parts, *tail)
+    svc.say(t.id, " ".join(x for x in (answer.done(result), chat_unread(svc, part)) if x), *parts, *tail)
     if current and len(parts) == 1:
         made: list[dict[str, Any]] = result["deliverables"]
         ask_slot(svc, t, current, list(made[0].get("slots") or []))
@@ -406,10 +421,30 @@ def do_read(svc: ChatService, turn: Turn) -> None:
 READY = "Ask me what happened, or tell me what to make from it."
 
 
+def chat_unread(svc: ChatService, part: Part) -> str:
+    """What to say when the saved chat that was added couldn't be read, though the video could."""
+    from index.vod import vod_hash
+
+    params = part["params"]
+    if not (file := params.get("chat_path")):
+        return ""
+    vod = params.get("vod") or (params.get("footage") or [""])[0]
+    try:
+        at = svc.facts.root / "index" / vod_hash(Path(str(vod))) / "manifest.json"
+        rec: dict[str, Any] = json.loads(at.read_text())["stages"]["twitch"]
+    except (OSError, ValueError, KeyError):
+        return ""
+    if rec.get("status") != "failed" or "ChatUnreadable" not in str(rec.get("error")):
+        return ""
+    return answer.chat_unread(Path(str(file)).name)
+
+
 def end_index(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str, Any]) -> None:
     from . import stream
 
     del job
+    if unread := chat_unread(svc, part):
+        svc.say(t.id, unread)
     if not stream.after_reading(svc, t, m, part) and not t.state.get("waiting"):
         svc.say(t.id, f"I've read {part['say'].get('source') or 'it'}. {READY}")
 

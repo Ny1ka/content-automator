@@ -43,20 +43,39 @@ def categorize(msg: ChatMessage) -> set[str]:
     return cats
 
 
+class ChatUnreadable(ValueError):
+    """The saved chat isn't one, or part of it is missing."""
+
+
 def is_chat(path: Path) -> bool:
-    """Whether a file looks like a saved chat, from its start: a whole one can be a hundred MB."""
+    """Whether a file looks like a whole saved chat, from its start and its end: it can be a hundred MB."""
     try:
-        with path.open(errors="replace") as f:
-            head = f.read(20_000).lstrip()
+        if not path.is_file():  # a pipe would never answer
+            return False
+        with path.open("rb") as f:
+            head = f.read(20_000).decode(errors="replace").lstrip()
+            f.seek(max(0, path.stat().st_size - 20_000))
+            tail = f.read().decode(errors="replace").rstrip()
     except OSError:
         return False
     if head.startswith("{") and '"comments"' in head:
-        return True
+        return tail.endswith("}")
     try:
         first: Any = json.loads(head.splitlines()[0])
+        json.loads(tail.splitlines()[-1])
     except (IndexError, ValueError):
         return False
     return isinstance(first, dict) and any(k in first for k in ("t", "offset", "content_offset_seconds"))
+
+
+def read_chat(path: Path) -> list[ChatMessage]:
+    """`parse_chat`, with one kind of error for whatever is wrong with the file."""
+    if not path.is_file():
+        raise ChatUnreadable(f"no chat file at {path}")
+    try:
+        return parse_chat(path)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
+        raise ChatUnreadable(f"{type(err).__name__}: {err}") from err
 
 
 def parse_chat(path: Path) -> list[ChatMessage]:

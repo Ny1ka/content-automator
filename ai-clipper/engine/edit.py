@@ -850,7 +850,7 @@ def render_version(ctx: Any, *, svc: Any, renders: Path) -> dict[str, Any]:
     if not video.is_file():
         ctx.progress("render", 0.1)
         compile_ffmpeg(ir, video, work_dir=renders / job / ".work" / f"{deliv}_render" / ir.timeline.name)
-        write_credits(ir, video)
+    write_credits(ir, video)  # also for a video that was there: stopped right after it, there's no file yet
     ctx.progress("render", 1.0)
     return {"job": job, "deliverable": deliv, "version": int(version), "video": str(video)}
 

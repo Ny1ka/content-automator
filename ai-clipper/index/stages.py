@@ -761,9 +761,9 @@ def stage_twitch(ctx: StageContext) -> dict[str, Any]:
         except Exception as err:  # noqa: BLE001 - the chat file doesn't need Twitch: it's kept, then this is reported
             failed = err
     if chat_path:
-        from twitch.chat import chat_signals, parse_chat
+        from twitch.chat import chat_signals, read_chat
 
-        msgs = parse_chat(Path(str(chat_path)))
+        msgs = read_chat(Path(str(chat_path)))
         if late:
             msgs = [replace(m, t=m.t + late) for m in msgs if 0 <= m.t + late <= ctx.vod.duration_s]
         _write_json(ctx.path("chat.json"), chat_signals(msgs, ctx.vod.duration_s))

@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -13,9 +17,10 @@ from engine.build import credits, write_credits
 from engine.edit import validate as validate_edit
 from engine.moments import validate as validate_clips
 from eval.polish_fixture import ir as fixture_ir
+from index.vod import vod_hash
 from tests.test_chat_service import Chat
 from tests.test_chat_service import chat as chat  # the fixture
-from twitch.chat import is_chat
+from twitch.chat import ChatUnreadable, is_chat, read_chat
 
 
 @pytest.fixture
@@ -86,3 +91,103 @@ def test_who_to_name_is_said_and_saved_with_the_video(tmp_path: Path) -> None:
     assert answer.done({"deliverables": [{"credits": credits(ir)}]}) == said
     assert answer.changed({"credits": credits(ir)}, []) == said
     assert answer.credit([str(i) for i in range(7)]).endswith("0; 1; 2; 3; 4; and two more.")
+
+
+def test_a_chat_thats_cut_short_or_a_pipe_isnt_one(tmp_path: Path, replay: Path) -> None:
+    cut = tmp_path / "cut.json"
+    cut.write_bytes(replay.read_bytes()[:-20])
+    lines = tmp_path / "cut.jsonl"
+    lines.write_text('{"t": 1.5, "user": "a", "text": "LUL"}\n{"t": 2.5, "us')
+    pipe = tmp_path / "pipe.json"
+    os.mkfifo(pipe)
+    (tmp_path / "link.json").symlink_to(pipe)
+    for f in (cut, lines, pipe, tmp_path / "link.json"):
+        assert not is_chat(f), f.name
+        with pytest.raises(ChatUnreadable):
+            read_chat(f)
+
+
+def _index(chat: Chat, vod: Path, error: str) -> None:
+    d = chat.engine.root / "index" / vod_hash(vod)
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"stages": {"twitch": {"status": "failed", "error": error}}}))
+
+
+@pytest.mark.parametrize("ask", ["read this", "make a short of my best moment"])
+def test_a_chat_that_couldnt_be_read_is_said(chat: Chat, replay: Path, ask: str) -> None:
+    vod = chat.vod("2026-12-28 21-04-11.mkv")
+    t = chat.send(ask, footage=[str(vod)], refs=[str(replay)])
+    _index(chat, vod, "ChatUnreadable: KeyError: 'content_offset_seconds'")
+    chat.work()
+    assert f"I couldn't read the chat in {replay.name}, so I left it out." in " ".join(chat.says(t))
+
+
+def test_twitch_being_away_isnt_blamed_on_the_file(chat: Chat, replay: Path) -> None:
+    vod = chat.vod("2026-12-28 21-04-11.mkv")
+    t = chat.send("read this", footage=[str(vod)], refs=[str(replay)])
+    _index(chat, vod, "URLError: no route to host")
+    chat.work()
+    assert "couldn't read the chat" not in " ".join(chat.says(t))
+
+
+def test_a_stream_already_being_read_is_read_again_with_its_chat(chat: Chat, replay: Path) -> None:
+    vod = str(chat.vod("2026-12-28 21-04-11.mkv"))
+    chat.send("read this", footage=[vod])
+    chat.send("read this", footage=[vod], refs=[str(replay)])
+    chat.send("read this", footage=[vod], refs=[str(replay)])
+    assert [j.params.get("chat_path") for j in chat.jobs("index")] == [None, str(replay)]
+
+
+def test_two_jobs_never_read_one_video_at_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from engine import api
+
+    vod = tmp_path / "a.mp4"
+    vod.write_bytes(b"x" * 100)
+    inside, most, waited = [0], [0], threading.Event()
+
+    class Vod:
+        hash = "h"
+
+    def index_vod(*_: Any, **__: Any) -> Any:
+        inside[0] += 1
+        most[0] = max(most[0], inside[0])
+        waited.wait(5)
+        inside[0] -= 1
+        return Vod(), tmp_path, {}
+
+    monkeypatch.setattr("index.pipeline.index_vod", index_vod)
+
+    def progress(stage: str, _f: float, _eta: float | None) -> None:
+        if stage == "index:wait":
+            waited.set()
+
+    both = [threading.Thread(target=api.run_index, args=({"vod": str(vod)}, progress)) for _ in range(2)]
+    for r in both:
+        r.start()
+    for r in both:
+        r.join(10)
+    assert waited.is_set() and most == [1] and inside == [0]
+
+
+def test_the_names_are_saved_for_a_video_that_was_already_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from engine.edit import render_version
+
+    ir = fixture_ir()
+    media = MediaInsert(id="media_1", record=Range(start=60, duration=30), provenance=Provenance(pass_name="test"),
+                        asset="/x.png", source="commons", license="CC BY 4.0", credit="Ann, CC BY 4.0")  # fmt: skip
+    ir = ir.model_copy(update={"items": [*ir.items, media]})
+
+    def never(*_: object, **__: object) -> None:
+        raise AssertionError("it was rendered already")
+
+    monkeypatch.setattr("compile.ffmpeg.compile_ffmpeg", never)
+    video = tmp_path / ir.job / f"{ir.timeline.name}.mp4"
+    video.parent.mkdir()
+    video.touch()
+    svc, ctx = MagicMock(), MagicMock()
+    svc.store.load.return_value = ir
+    ctx.job.params = {"job": ir.job, "deliverable": ir.deliverable, "version": 1}
+    render_version(ctx, svc=svc, renders=tmp_path)
+    assert "- Ann, CC BY 4.0" in video.with_suffix(".credits.txt").read_text()

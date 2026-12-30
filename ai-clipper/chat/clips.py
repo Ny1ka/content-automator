@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from engine.edit import understand
 
 from . import answer
-from .edits import SHAPE_WORDS, chat_style, hours_to_read, its_chat, pick_footage, pick_style
+from .edits import SHAPE_WORDS, chat_style, chat_unread, hours_to_read, its_chat, pick_footage, pick_style
 from .refer import NUM, for_edit, norm, picks
 from .store import Message, Part, Thread
 from .stream import topic
@@ -71,7 +71,7 @@ def end_clips(svc: ChatService, t: Thread, m: Message, part: Part, job: dict[str
     found = [*of_kind, *(c for c in found if c not in of_kind)]
     odd = answer.none_of_kind(str(kind)) if kind and not of_kind else ""
     says = [answer.clips_found(len(found), min(ROUND, len(found)), str(say.get("what") or "")), odd]
-    says += answer.unreadable(result)
+    says += [*answer.unreadable(result), chat_unread(svc, part)]
     _show(svc, t, " ".join(x for x in says if x), found, picked=PICKED, several=len(part["params"]["footage"]) > 1)
 
 

@@ -37,6 +37,7 @@ HANDLERS: dict[str, Handler] = {
 }
 ENDERS: dict[str, Ender] = {
     "edit": edits.end_edit,
+    "build": edits.end_build,
     "index": edits.end_index,
     "chat.clips": clips.end_clips,
     "polish.apply": changes.end_change,
