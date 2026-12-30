@@ -35,7 +35,6 @@
   and why each stood out. Play them, tick the ones you want, and it builds them all.
   - **By what happens:** "clips where I talk about the bridge". When nothing matches, it says so.
   - **Several at once:** "three shorts from Friday's stream".
-  - **A Twitch link** finds the recording of that stream on your Mac.
 - **Ask about a stream (ADR 0047).** "What did I say about the bridge?", "what happened at 1:20:00?", "how many times did I
   say no way?". Answers come with times and quotes, from what's on this Mac.
 - **Styles by asking (ADR 0048).** "From now on, bigger captions" or "never use zooms" changes your usual style, with an
@@ -47,6 +46,12 @@
   - **What edits include:** switch captions, zooms, sounds, pictures and music on or off for every edit.
   - **DaVinci Resolve:** choose if edits open there, or are built there while it's closed.
   - **Appearance:** dark, light, or the same as your Mac.
+- **Twitch clip links (ADR 0049).** Paste a link to a Twitch clip and say what you want: "remove the silence and cut the
+  first 5 seconds". It gets the clip and edits it, with your style or without one. Up to five at once.
+  - **Whole streams are never downloaded.** Add the recording, or say which day's stream you mean.
+- **The edits people ask for most (ADR 0049):** "cut out the part where…", "remove the silence", "trim the last 10 seconds",
+  "end it right after I say gg", "cut the ums", "only keep the part about…". They work in the first message and as a change
+  to an edit, with a style or without. When a part isn't in the video it says so and cuts nothing.
 - **Without Resolve (ADR 0044).** Everything in the chat works with Resolve closed.
   - **Edits play in the panel.** "Where's the file?" shows it in Finder.
   - **If Resolve closes halfway,** the edit is finished as a video instead of failing.
@@ -55,10 +60,12 @@
 - **Plans survive a restart,** and applying one twice makes one version.
 - **A style is optional.** With "No style", your words decide. New installs start there; yours stays as it is.
 - **New RPCs:** `chat.list`, `get`, `send`, `act`, `stop`, `rename`, `delete`, `versions`, `use_version`, and
-  `chat.event`. `clips.find`, `clips.video` and `twitch.stream` find and play moments. `polish.request` takes several `parts`. `edit.render` makes the video of a version that has none,
+  `chat.event`. `clips.find` and `clips.video` find and play moments. `twitch.clip` and `twitch.haveClip` get a clip, and `polish.essentials` places cuts. `polish.request` takes several `parts`. `edit.render` makes the video of a version that has none,
   and `notify.here` lets a window show the notifications itself.
 - **New:** `presets.values`, `presets.putBack` and `settings.event`; `settings.set` takes `include`, `resolve` and `appearance`.
 - **Fixed:** Twitch clips and markers are lined up with your own recording when OBS started before or after the stream.
+- **Fixed:** a video with an odd frame rate, like many Twitch clips, couldn't be edited from its first to its last frame.
+- **Fixed:** switching the on-device AI off in Settings only reached changes to an edit after a restart.
 - **Fixed:** two clips with the same title no longer become versions of one edit.
 - **Fixed:** with a plan open, "make the zoom sooner at 0:16" applied that plan instead of changing the zoom.
 - **Fixed:** quitting Resolve during an automatic build could start it again in the background.

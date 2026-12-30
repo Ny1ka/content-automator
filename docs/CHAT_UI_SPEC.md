@@ -83,7 +83,7 @@ Sending from Home or from the full list starts a new chat. Sending in a chat con
 | Copy a video's style | Takes a file or a pasted link, and learns a style from it as part of this edit |
 | Use the range in Resolve, or Pick a part of this edit | Limits the next change to a range. See section 7 |
 
-Pasting a YouTube, TikTok or Instagram link into the box offers it as a style to copy. Pasting a Twitch VOD link offers it as chat data for the footage, as `index.submit` accepts today.
+Pasting a YouTube, TikTok or Instagram link into the box offers it as a style to copy. Pasting a Twitch VOD link offers it as chat data for the footage, as `index.submit` accepts today. Pasting a Twitch clip link downloads the clip and edits it. Whole streams are never downloaded (ADR 0049).
 
 **Never add** tabs, a status badge, a mode switch, suggestion cards, or a third thing in the Composer's bar. If something can be said, it doesn't need a control. If it's a preference, it goes in Settings.
 

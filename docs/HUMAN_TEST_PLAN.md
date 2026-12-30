@@ -320,7 +320,6 @@ setup yet, so that comes up first. What needs you:
 - [ ] **"Clips where I talk about…"** something you remember, and something that never happened.
 - [ ] **Play a clip** with Resolve open (on its timeline) and closed (in the panel, with sound).
 - [ ] **Tick three and build.** Three videos arrive, and "make the second one shorter" changes the right one.
-- [ ] **Paste a Twitch link** to a stream you recorded, and to one you didn't.
 - [ ] **Five questions about a stream** you remember well. Are the times and quotes right?
 - [ ] **VoiceOver:** each clip reads its title, time and reason, and says when it's picked.
 
@@ -336,3 +335,13 @@ setup yet, so that comes up first. What needs you:
 - [ ] **A Twitch link with markers,** for a stream where OBS started a few minutes before or after. Are the markers in
       the right place?
 - [ ] **VoiceOver:** in the list of styles, each one says if it's picked, and its arrow says "Open" and the name.
+
+### Twitch clips and essential edits (ADR 0049)
+
+- [ ] **Paste a link to one of your own Twitch clips** with "remove the silence and make it vertical", once with your
+      usual style and once with "No style". Is it the clip, and does the edit feel right?
+- [ ] **Two or three clip links in one message.** Each becomes its own edit.
+- [ ] **A link to a whole stream.** It says it doesn't download those, and what to do instead.
+- [ ] **Listen to the cuts:** "cut out the part where I…", "cut the ums", "end it right after I say…". No word is
+      clipped and nothing you wanted is gone.
+- [ ] **Something that isn't in the video:** it says so, and the edit stays as it was.
