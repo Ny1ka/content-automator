@@ -49,13 +49,17 @@ def trim(ir: EditIR, ctx: PassContext) -> EditIR:
     diag = cast(dict[str, Any], res["_diagnostics"])
     ids = IdAllocator(i.id for i in ir.items)
     src_fps, tl_fps = ctx.src_fps, ir.timeline.fps
+    last = ir.sources[SOURCE_ID].duration_frames
     cursor = 0
     clips: list[Clip] = []
     for r in keep:
         a, b = seconds_to_frames(r["start"], src_fps), seconds_to_frames(r["end"], src_fps)
+        b = min(b, last)  # a clip used whole ends on its last frame, whatever the rounding says
         if b <= a:
             continue
         dur = rescale(b - a, src_fps, tl_fps)
+        while dur > 0 and a + rescale(dur, tl_fps, src_fps) > last:
+            dur -= 1
         if dur <= 0:
             continue
         clips.append(

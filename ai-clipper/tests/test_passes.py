@@ -129,6 +129,27 @@ def test_trim_tightens_pauses_and_keeps_order(tmp_path: Path, synth_vod: Path) -
     assert all(c.provenance.pass_name == "trim" for c in v1)
 
 
+@pytest.mark.parametrize(("fps", "dur"), [("960000/32099", 32.099), ("5888000/98053", 19.16347), ("30000/1001", 20.0)])
+def test_a_clip_used_whole_ends_on_its_last_frame(tmp_path: Path, synth_vod: Path, fps: str, dur: float) -> None:
+    """Twitch clips have odd frame rates (these are real ones), and rounding asked for one frame too many."""
+    view = make_index(tmp_path, synth_vod, dur=dur)
+    view.manifest["vod"]["fps"] = fps
+    view.silences["voice"] = []
+    words = json.loads((view.dir / "transcript.json").read_text())
+    words["words"].append(["bye", dur - 0.4, dur, 0.9])
+    (view.dir / "transcript.json").write_text(json.dumps(words))
+    style, folder = load_pack("shorts_9x16")
+    for kept in ("tighten", "silence"):
+        s = style.model_copy(update={"pacing": style.pacing.model_copy(update={"pause_mode": kept})})
+        ctx = PassContext(view=IndexView(view.dir), style=s, style_dir=folder, window=(0.0, dur))
+        ctx.view.manifest["vod"]["fps"] = fps
+        ir = PHASE1_PASSES[0][1](empty_ir(ctx, job="j", deliverable="d"), ctx)
+        src = ir.sources["src_vod"]
+        last = [i for i in ir.items if isinstance(i, Clip)][-1]
+        end = last.source_out(ir.timeline.fps, src.fps)
+        assert src.duration_frames - 3 <= end <= src.duration_frames
+
+
 def test_full_build_9x16(tmp_path: Path, synth_vod: Path) -> None:
     ir = _run(make_index(tmp_path, synth_vod))
     v1 = [i for i in ir.items if isinstance(i, Clip) and i.track == "V1"]
