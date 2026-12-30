@@ -404,6 +404,9 @@ def test_a_whole_stream_is_never_downloaded(night: Chat) -> None:
     t = night.send("find the best clips from last night https://www.twitch.tv/videos/123456")  # a recording they have
     [job] = night.jobs("chat.clips")
     assert job.params["twitch_vod"] == "123456" and job.params["footage"][0].endswith("2026-12-20 21-04-11.mp4")
+    night.work()
+    night.send("find the best clips https://www.twitch.tv/videos/999", t)  # another stream isn't this chat's recording
+    assert night.says(t)[-1].startswith("I don't download whole streams") and len(night.jobs("chat.clips")) == 1
 
 
 def test_where_a_recording_and_a_stream_line_up() -> None:

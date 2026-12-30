@@ -230,8 +230,9 @@ def read(text: str, named: Named | None = None) -> Reading:
             continue
         full = re.sub(_TAIL, "", re.sub(_POLITE.replace("|now|just|", "|now|"), "", said)).strip(" ,.!?")
         got = _only(full, said) or _clause(c, said, out)
-        if got and any(not _ours(e, named, rest) for e in got):
-            got = None
+        if got:
+            mine = [x for e in got if (x := _ours(e, named, rest)) is not None]
+            got = mine if len(mine) == len(got) else None
         if got is None:
             rest.append(_plainly(c, said))
         else:
@@ -240,15 +241,23 @@ def read(text: str, named: Named | None = None) -> Reading:
     return out
 
 
-def _ours(e: Essential, named: Named | None, before: Sequence[str]) -> bool:
+_THERE = ("captions", "zoom", "sfx", "media", "music")
+_FROM_TO = re.compile(rf"\b(?:from |between )?{_T} ?(?:-|–|to|and|until|till|through|thru) ?{_T}(?: {_SEC})?(?!\w)")
+
+
+def _ours(e: Essential, named: Named | None, before: Sequence[str]) -> Essential | None:
+    """The edit as it's meant, or None when it's for the readers after this one."""
     if e.kind == "silence":  # "from 0:12 to 0:18 I take forever, just tighten the pauses": only there
-        return not any(_TIMED.search(x) for x in before[-1:])
+        return None if any(_TIMED.search(x) for x in before[-1:]) else e
     if e.kind not in ("cut", "keep") or e.edge is not None or e.about.startswith('"'):
-        return True
-    if _TIMED.search(e.whole):
-        return False
+        return e
+    there = named is not None and named(e.whole) in _THERE
+    if _TIMED.search(e.whole):  # "the menu bit between 0:22 and 0:26" is that time
+        m = None if there else _FROM_TO.search(e.whole)
+        edge = _time(m.group(0).strip()) if m else None
+        return replace(e, about="", whole="", edge=edge) if edge else None
     part = re.search(rf"\b(?:{_PART}|where|when|about|talking)\b", e.whole)
-    return bool(part) or named is None or named(e.whole) not in ("captions", "zoom", "sfx", "media", "music")
+    return e if part or not there else None
 
 
 def _plainly(c: str, said: str) -> str:
@@ -326,6 +335,9 @@ def _object(c: str) -> str | None:
     return None
 
 
+_UM_WORD = re.compile(r"(?:u+[hm]+|er+m*|a+h+|h+m+)$")
+
+
 def _taken_out(obj: str, said: str) -> list[Essential] | None:
     t = re.sub(rf"^{_THE}", "", obj + " ").strip()
     out: list[Essential] = []
@@ -333,6 +345,12 @@ def _taken_out(obj: str, said: str) -> list[Essential] | None:
     timed = re.search(rf"\b(?:at|around|near|from|between|after|before) (?:the )?{_T}|\b\d+:\d\d\b", t)
     if timed and re.search(rf"\b(?:{_SILENCE}|{_ANY_NOUN})\b", t):
         return None
+    if (
+        (word := _a_word(t))
+        and re.match(r"(?:words?|phrases?|expression|term)\b|[\"']", t)
+        and not _UM_WORD.match(word)
+    ):
+        return [Essential("word", said, word)]  # the word "like" is that one, not every filler word
     left = t
     for kind, rx in (("silence", _SILENCE), ("fillers", rf"{_FILLERS}|{_LIKES}"), ("swearing", _SWEARS)):
         if m := re.search(rf"\b(?:{rx})(?!\w)" if kind != "fillers" else rf"(?<!\w)(?:{rx})(?!\w)", left):

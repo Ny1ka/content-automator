@@ -6,7 +6,7 @@ import re
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from media.links import clip_slug
+from media.links import MAX_CLIP_LINKS, clip_slug
 
 from . import answer
 from .refer import norm
@@ -20,7 +20,9 @@ NEEDS = frozenset({"edit", "clips", "read", "ask_stream"})  # what uses footage
 _COPY = re.compile(
     r"\b(?:like (?:this|that|these|those|the) (?:clip|video|one|link|edit)|"
     r"(?:edit(?:ed)?|look|looks|looking|feel) like (?:this|that|these|it)\b|"
-    r"(?:this|that|its|the same|same|their) (?:style|look|vibe)|styles? (?:of|from) (?:this|that|these)|"
+    r"(?:this|that|its|their) (?:style|look|vibe)|"
+    r"same (?:style|look|vibe) (?:as|like) (?:this|that|these|those|the (?:clip|video|one|link)(?! before| from))\b|"
+    r"styles? (?:of|from) (?:this|that|these)|"
     r"(?:copy|learn|steal|match|mimic) (?:this|that|the|these|its|their|how|from))\b"
 )
 
@@ -44,8 +46,13 @@ def here(svc: ChatService, turn: Turn) -> Turn:
 
 
 def fetch_first(svc: ChatService, turn: Turn) -> bool:
-    """Get the clips that aren't here yet, and answer the message after that. False: there's nothing to get."""
-    if not turn.clips or turn.route.intent not in NEEDS:
+    """Get the clips that aren't here yet, and answer the message after that. False: it can be answered now."""
+    if turn.route.intent not in NEEDS:
+        return False
+    if turn.linked > MAX_CLIP_LINKS:
+        svc.say(turn.thread.id, answer.TOO_MANY_CLIPS)
+        return True
+    if not turn.clips:
         return False
     r = turn.route
     then: dict[str, Any] = {"message": turn.message.id, "intent": r.intent, "args": r.args}

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import threading
 import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
@@ -31,9 +32,10 @@ MAX_BYTES = 500_000_000
 MAX_DURATION_S = 20 * 60  # longer than a reference or an insert should ever be
 DIRECT = re.compile(r"\.(jpe?g|png|webp|gif|mp4|mov|m4v|webm)$", re.I)
 MAX_CLIP_S = 60.0  # what Twitch allows
+MAX_CLIP_LINKS = 5  # at once
 TWITCH_CLIPS = "twitch_clips"  # in the data folder: clips people pasted a link to
 CLIP = re.compile(
-    r"^https?://(?:clips\.twitch\.tv/(?:embed\?clip=)?|(?:www\.|m\.)?twitch\.tv/(?:[\w-]+/)?clip/)(?P<slug>[\w-]+)",
+    r"^https?://(?:clips\.twitch\.tv/(?:embed\?clip=|[\w-]+/(?=[\w-]))?|(?:www\.|m\.)?twitch\.tv/(?:[\w-]+/)?clip/)(?P<slug>[\w-]+)",
     re.I,
 )
 UNKNOWN_LICENSE = "unknown: you're responsible for the rights"
@@ -153,8 +155,14 @@ def download_clip(
     slug = clip_slug(url)
     if slug is None:
         raise LinkError("that isn't a link to a Twitch clip")
-    if (got := clip_file(url, folder)) is not None:
-        return got
+    with _FETCHING.setdefault(slug, threading.Lock()):  # two messages with the same clip: the second one waits
+        return clip_file(url, folder) or _fetch_clip(slug, folder, progress, ytdlp)
+
+
+_FETCHING: dict[str, threading.Lock] = {}
+
+
+def _fetch_clip(slug: str, folder: Path, progress: Callable[[float], None] | None, ytdlp: Downloader) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     stem = folder / f".{slug}"
     for old in folder.glob(f".{slug}.*"):  # from a download that was stopped

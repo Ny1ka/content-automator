@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from chat.answer import plain_error
+from chat.changes import open_plan
 from edit_ir import EditIR
 from engine.edit import LONG_S, understand
 from engine.polish import Selection
@@ -129,3 +130,27 @@ def test_a_fault_in_the_build_is_not_called_a_download() -> None:
     fault = "1 validation error for EditIR ... see https://errors.pydantic.dev/2.14/v/value_error"
     assert "download" not in plain_error(fault)
     assert "couldn't download" in plain_error("yt-dlp: HTTP Error 403: Forbidden")
+
+
+def test_what_should_stay_leaves_the_open_plan(edit: Edit) -> None:
+    edit.send("cut out the part about the wall and make the captions bigger", edit.t)
+    edit.send("don't cut the part about the wall", edit.t)
+    assert labels(edit) == ["Bigger captions"] and "Okay, that stays in." in edit.new()[-1]
+
+
+def test_nothing_is_left_of_a_plan_when_its_only_cut_should_stay(edit: Edit) -> None:
+    edit.send("cut out the part about the wall", edit.t)
+    assert open_plan(edit.svc, edit.svc.store.thread(edit.t))
+    edit.send("don't cut the part about the wall", edit.t)
+    assert edit.new()[-1] == "Okay, that stays in."
+    assert open_plan(edit.svc, edit.svc.store.thread(edit.t)) is None
+
+
+def test_a_cut_is_still_a_plan_when_music_is_asked_for_too(edit: Edit) -> None:
+    edit.send("remove the music", edit.t)
+    edit.press("apply")
+    edit.work()
+    made = len(edit.jobs())
+    edit.send("trim the first 2 seconds and add music", edit.t)
+    assert labels(edit) == ["Cut 2 seconds"] and len(edit.jobs()) == made
+    assert "This edit was made without music." in edit.new()[-1]

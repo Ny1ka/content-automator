@@ -141,25 +141,38 @@ def do_change(svc: ChatService, turn: Turn) -> None:
             svc.say(turn.thread.id, answer.past_the_end(t, duration))
             return
     found = essentials(svc, turn, cur)
-    if found["adds"] and turn.thread.current and turn.thread.current.get("footage"):
+    more = bool(found["asked"] or str(found["rest"]).strip())
+    if found["adds"] and not more and turn.thread.current and turn.thread.current.get("footage"):
         from .edits import do_same_moment  # what an edit doesn't have at all comes from making it again
 
         do_same_moment(svc, turn)
         return
-    rest = str(found["rest"]) if found["asked"] else turn.text
+    rest = str(found["rest"]) if found["asked"] or found["adds"] else turn.text
     asks: list[AskJson] = [*found["parts"], *asks_in(rest, turn.ranges, duration, svc.store.wording())]
     vague = [a for a in asks if a["in_s"] is None and _cuts_all(a)]
     asks = [a for a in asks if a not in vague]
     notes = answer.not_there(found["missing"], too_much=bool(found["too_much"]), vague=[str(a["said"]) for a in vague])
+    if found["adds"]:
+        notes.append(answer.made_without(found["adds"]))
+    before = open_plan(svc, turn.thread)
+    was: list[AskJson] = (before[1].get("asks") or []) if before and _where(before[1]) == _where(cur) else []
+    spared = _spared(was, found["stay"])
+    if not asks and len(spared) < len(was):  # "don't cut the wall", with that cut in the open plan
+        if spared:
+            plan(svc, turn, cur, spared, notes=[answer.STAYS_IN, *notes])
+        else:
+            drop_plan(svc, turn.thread)
+            svc.say(turn.thread.id, " ".join([answer.STAYS_IN, *notes]))
+        return
     if not notes and not asks and found["asked"]:  # "don't cut the part where I scream"
         svc.say(turn.thread.id, answer.STAYS_IN)
         return
     if notes and not asks:
-        svc.say(turn.thread.id, " ".join([*notes, answer.HOW_TO_POINT]))
+        point = [answer.HOW_TO_POINT] if found["missing"] or found["too_much"] or vague else []
+        svc.say(turn.thread.id, " ".join([*notes, *point]))
         return
-    before = open_plan(svc, turn.thread) if turn.args.get("replan") else None
-    if before is not None and _where(before[1]) == _where(cur):
-        asks = [*_kept(before[1].get("asks") or [], asks), *asks]
+    if turn.args.get("replan"):
+        asks = [*_kept(spared, asks), *asks]
     plan(svc, turn, cur, asks, notes=notes)
 
 
@@ -168,7 +181,7 @@ def essentials(svc: ChatService, turn: Turn, cur: dict[str, Any]) -> dict[str, A
     to look."""
     within = [[float(r["in_s"]), float(r["out_s"])] for r in turn.ranges if not str(r.get("note") or "").strip()]
     if not turn.text.strip():
-        return {"parts": [], "missing": [], "adds": [], "rest": "", "asked": False, "too_much": False}
+        return {"parts": [], "missing": [], "stay": [], "adds": [], "rest": "", "asked": False, "too_much": False}
     got = svc.call("polish.essentials", {**_where(cur), "text": turn.text, "within": within})
     parts = [{**p, "group": f"{turn.message.id}:{p['group']}"} if "group" in p else p for p in got["parts"]]
     return {**got, "parts": parts}
@@ -209,6 +222,16 @@ def _kept(before: Sequence[AskJson], now: Sequence[AskJson]) -> list[AskJson]:
         return a["in_s"] < b["out_s"] and b["in_s"] < a["out_s"]
 
     return [a for a in before if not any(about(a) & about(b) and meet(a, b) for b in now)]
+
+
+def _spared(asks: Sequence[AskJson], stay: Sequence[Sequence[float]]) -> list[AskJson]:
+    """The plan without the cuts that would touch what has to stay. A change of several cuts goes as one."""
+
+    def hit(a: AskJson) -> bool:
+        return _cuts_all(a) and any(float(a["in_s"]) < s[1] and s[0] < float(a["out_s"]) for s in stay)
+
+    groups = {a["group"] for a in asks if a.get("group") and hit(a)}
+    return [a for a in asks if not hit(a) and a.get("group") not in groups]
 
 
 def _guessed(a: AskJson) -> bool:

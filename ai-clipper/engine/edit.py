@@ -361,8 +361,11 @@ def find_moments(views: Any, u: Understanding, fmt: str) -> tuple[list[Moment], 
     vs: list[Any] = list(views) if isinstance(views, list | tuple) else [views]  # pyright: ignore[reportUnknownArgumentType]
     short = fmt != "long"
     durs = [float(v.duration) for v in vs]
-    if whole(u, durs):
-        return [Moment(0.0, d, "", source=vi) for vi, d in enumerate(durs)][: max(u.count, len(vs))], []
+    from media.links import clip_title
+
+    # each clip that was linked gets its own edit; of a folder of short videos, only as many as were asked for
+    if whole(u, durs) and (len(vs) <= u.count or all(clip_title(str(v.manifest["vod"]["path"])) for v in vs)):
+        return [Moment(0.0, d, "", source=vi) for vi, d in enumerate(durs)], []
     hits: list[dict[str, Any]] = []
     if u.which:
         try:
@@ -763,6 +766,9 @@ def run_edit(
             if restyle:
                 report("restyle", base + (1 - base) * 0.65)
                 d |= restyle_and_render(polish(), r, u, settings, store, slug, adjust)
+                if resolve:
+                    report("resolve", base + (1 - base) * 0.9)
+                    d |= timeline_of(polish(), d, settings, launch=target == "resolve")
             if plain and d.get("style"):  # nothing was picked, so there's nothing to match or score
                 d["style"] = {k: v for k, v in d["style"].items() if k in ("measured", "issues", "warnings")}
             d["moment"] = m.to_json()
@@ -901,6 +907,27 @@ def _deliverable(r: Any) -> dict[str, Any]:
         # places a picture was needed and none was found: {id, query, line, start_s}
         "slots": pictures.get("slots") or [],
     }
+
+
+def timeline_of(svc: Any, d: Mapping[str, Any], settings: Any, *, launch: bool) -> dict[str, Any]:
+    """The finished version as a timeline too, when edits open in Resolve. Its video is there already, so nothing is
+    lost if Resolve closes."""
+    from .build import resolve_gone, to_resolve
+    from .worker import Cancelled
+
+    ir = svc.store.load(d["job"], d["name"], d["version"])
+    map_path = svc.store.root / ir.job / str(d["name"]) / f"v{ir.version}.map.json"
+    work = settings.folder("renders") / ir.job / ".work" / f"{ir.timeline.name}_resolve"
+    try:
+        built, _launched = to_resolve(ir, None, work, map_path, None, launch=launch)
+    except (Cancelled, InvalidTransition):
+        raise
+    except Exception as err:
+        if not resolve_gone(err):
+            raise
+        log.warning("resolve closed during a build", extra={"error": str(err)})
+        return {"resolve_closed": True}
+    return {"timeline": built.to_json().get("timeline")}
 
 
 def restyle_and_render(

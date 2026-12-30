@@ -345,3 +345,5 @@ setup yet, so that comes up first. What needs you:
 - [ ] **Listen to the cuts:** "cut out the part where I…", "cut the ums", "end it right after I say…". No word is
       clipped and nothing you wanted is gone.
 - [ ] **Something that isn't in the video:** it says so, and the edit stays as it was.
+- [ ] **With Resolve open and "Open edits in Resolve" on,** a new edit with "cut the first 5 seconds" arrives as a timeline,
+      already cut.

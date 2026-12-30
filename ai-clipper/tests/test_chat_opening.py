@@ -171,7 +171,7 @@ def test_a_build_whose_resolve_closes_becomes_a_video(
         del work_dir
         return SimpleNamespace(out=out, to_json=lambda: {"file": str(out)})
 
-    monkeypatch.setattr(build, "_to_resolve", halfway)
+    monkeypatch.setattr(build, "to_resolve", halfway)
     monkeypatch.setattr(ffmpeg, "compile_ffmpeg", render)
 
     def run() -> Any:
@@ -218,7 +218,7 @@ def test_automatic_never_starts_resolve_again(monkeypatch: pytest.MonkeyPatch, t
     ir: Any = SimpleNamespace()
     for launch in (False, True):
         with pytest.raises(Exception, match="not running"):
-            build._to_resolve(ir, None, tmp_path, tmp_path / "m.json", None, launch=launch)
+            build.to_resolve(ir, None, tmp_path, tmp_path / "m.json", None, launch=launch)
     assert asked == [False, True]
 
 

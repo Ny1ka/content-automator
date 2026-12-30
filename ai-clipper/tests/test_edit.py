@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -137,7 +139,6 @@ class _App:
 
 
 def test_open_in_resolve_switches_to_a_timeline_already_in_the_project(tmp_path: Path) -> None:
-    from types import SimpleNamespace
 
     from engine.edit import open_in_resolve
 
@@ -221,7 +222,6 @@ class _V:
 
 
 def _cand(rank: int, start: float, score: float) -> object:
-    from types import SimpleNamespace
 
     return SimpleNamespace(rank=rank, start=start, end=start + 30, score=score, snippet=f"moment {start:.0f}")
 
@@ -244,6 +244,24 @@ def test_find_moments_picks_across_videos(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(seg, "find_many", hits)
     picked, _ = find_moments(views, understand("a short of the part where i clutch"), "short")
     assert [(m.source, m.start) for m in picked] == [(0, 900)]
+
+
+def test_short_videos_are_used_whole_and_a_folder_of_them_isnt_all_made(monkeypatch: pytest.MonkeyPatch) -> None:
+    from engine import find as findmod
+    from engine.edit import find_moments
+
+    def clips(folder: str, n: int) -> list[Any]:
+        paths = [f"/{folder}/Title {i} [Slug{i}].mp4" for i in range(n)]
+        return [SimpleNamespace(duration=30.0, manifest={"vod": {"path": p}}) for p in paths]
+
+    def nothing(_v: Any, k: int = 30) -> list[Any]:
+        del k
+        return []
+
+    monkeypatch.setattr(findmod, "find_candidates", nothing)
+    for folder, n, made in (("twitch_clips", 3, 3), ("captures", 1, 1), ("captures", 20, 1)):
+        moments, _ = find_moments(clips(folder, n), understand("make one short"), "short")
+        assert len(moments) == made and moments[0].end == 30.0
 
 
 def test_a_twitch_page_goes_with_one_video(tmp_path: Path) -> None:

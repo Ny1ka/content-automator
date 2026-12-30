@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from chat.clip_links import split_links
+from chat.route import Context, route
 from media import links
 from tests.test_chat_service import Chat
 from tests.test_chat_service import chat as chat  # the fixture
@@ -100,6 +104,7 @@ def test_a_clip_to_copy_is_a_style_not_footage(chat: Chat, got: list[str]) -> No
         (TWO, "StormyThankful-Fox_1"),
         ("https://clips.twitch.tv/embed?clip=Abc", "Abc"),
         ("https://m.twitch.tv/clip/Abc", "Abc"),
+        ("https://clips.twitch.tv/kai/Abc-1?x=2", "Abc-1"),
         ("https://www.twitch.tv/videos/123456", None),
         ("https://www.twitch.tv/kai", None),
         ("https://evil.example/clips.twitch.tv/Abc", None),
@@ -130,3 +135,40 @@ def test_the_download_itself(tmp_path: Path) -> None:
     assert links.clip_title(tmp_path / "vods" / "My stream [final].mp4") == ""
     with pytest.raises(links.LinkError, match="no longer available"):
         links.download_clip(TWO, folder, ytdlp=boom)
+
+
+def test_too_many_clips_is_the_same_whether_they_are_here_or_not(chat: Chat, got: list[str]) -> None:
+    chat.send(f"make a short of {ONE}")
+    chat.work()
+    n = len(chat.jobs())
+    t = chat.send("edit these " + " ".join([ONE, *(f"https://clips.twitch.tv/Clip{i}" for i in range(5))]))
+    assert "up to five" in chat.says(t)[-1] and len(chat.jobs()) == n and got == [ONE]
+
+
+def test_the_style_from_before_isnt_the_clips() -> None:
+    assert split_links("edit this clip in the same style as before", [ONE]) == ([ONE], [])
+    assert split_links("make a short in the same style as this clip", [ONE]) == ([], [ONE])
+
+
+def test_two_messages_with_the_same_clip_fetch_it_once(tmp_path: Path) -> None:
+    folder = tmp_path / links.TWITCH_CLIPS
+    asked: list[str] = []
+
+    def ytdlp(url: str, opts: dict[str, Any]) -> dict[str, Any]:
+        asked.append(url)
+        time.sleep(0.05)
+        Path(str(opts["outtmpl"]).replace("%(ext)s", "mp4")).write_bytes(b"video")
+        return {"title": "One"}
+
+    def fetch(_: int) -> Path:
+        return links.download_clip(ONE, folder, ytdlp=ytdlp)
+
+    with ThreadPoolExecutor(4) as pool:
+        out = set(pool.map(fetch, range(4)))
+    assert len(out) == 1 and asked == [ONE]
+
+
+def test_a_time_with_a_clip_is_a_time_in_that_clip() -> None:
+    open_edit = Context(edit_open=True)
+    assert route("cut from 0:04 to 0:08", open_edit).intent == "change"
+    assert route("cut from 0:04 to 0:08", replace(open_edit, footage_added=True)).intent == "edit"

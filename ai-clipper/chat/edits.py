@@ -69,6 +69,12 @@ def usual_footage(svc: ChatService, t: Thread | None) -> Footage:
     return Footage(found, source_label(found, now=svc.now()), "film" if len(found) == 1 else "folder")
 
 
+_ITS_PAGE = re.compile(
+    r"\b(?:its|it'?s from|this is the|that'?s the|here'?s the|"
+    r"the (?:link|chat|markers|vod) (?:for|of|to)|chat|markers)\b"
+)
+
+
 def added_footage(svc: ChatService, turn: Turn) -> Footage | None:
     paths: list[str] = []
     for p in turn.footage:
@@ -94,7 +100,8 @@ def pick_footage(svc: ChatService, turn: Turn) -> Footage | None:
         if videos:
             return Footage(videos, source_label(videos, now=svc.now()), "film")
     w = when(turn.text, svc.now())
-    if turn.twitch and w is None and not turn.thread.footage:  # its page has the chat and markers, not the video
+    # its page has the chat and markers, not the video: only for footage that's known to be that stream
+    if turn.twitch and w is None and not (turn.thread.footage and _ITS_PAGE.search(turn.text.lower() or "its")):
         svc.say(turn.thread.id, answer.NO_WHOLE_STREAMS)
         return None
     if w is not None:

@@ -347,6 +347,9 @@ def _says_a_change(t: str) -> bool:
     )
 
 
+_PUT_IN = re.compile(r"\b(?:add|put|insert|use|throw|drop|stick|overlay|show|slap|place)\b")
+
+
 def _essential(t: str) -> bool:
     """One of the edits people ask for most: "cut out all the ums", "keep only the part where I win"."""
     from polish.essentials import read
@@ -423,6 +426,8 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
     if _about_styles(t, ctx):
         return Route("style", args={"learn": False})
     if ctx.edit_open and not ctx.has_range and not (ctx.plan_open and _APPLY_IT.search(t)) and _says_a_change(t):
+        if ctx.footage_added and not _PUT_IN.search(t):  # "cut from 0:04 to 0:08", with a clip: in that one
+            return Route("edit")
         return Route("change", args={"replan": True} if ctx.plan_open else {})
     about_plan = ctx.plan_open and _DISCARD.search(t)  # "toss these tweaks" isn't a cut
     if not question and not about_plan and (ctx.edit_open or ctx.footage_added) and _essential(t):

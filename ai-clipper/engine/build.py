@@ -180,7 +180,7 @@ def build(
         if resolve:
             report("resolve", base + 0.1 * span)
             try:
-                rb, launched = _to_resolve(
+                rb, launched = to_resolve(
                     ir, resolve_project, work, path.with_name(f"v{version}.map.json"),
                     out if (render and render_with == "resolve") else None,
                     lambda stage, f, base=base, span=span: report(stage, base + (0.1 + 0.85 * f) * span),
@@ -303,7 +303,7 @@ def record_score(styles_dir: Path, slug: str, check: dict[str, Any], video: str)
 HEADLESS_PROJECT = "Content Automator"
 
 
-def _to_resolve(
+def to_resolve(
     ir: EditIR,
     project_name: str | None,
     work: Path,

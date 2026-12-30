@@ -78,8 +78,7 @@ def places(e: Essential, words: Sequence[Heard], duration: float, find: Finder |
         got = _each(ws, lambda i: 1 if _SWEAR.match(_bare(ws[i].text)) else 0, duration)
         return got if got.cuts else Places(missing="any swearing")
     if e.kind == "word":
-        want = [_bare(x) for x in e.about.split()]
-        got = _each(ws, lambda i: len(want) if _phrase_at(ws, i, want) else 0, duration)
+        got = _each(ws, lambda i: _said_at(ws, i, e.about), duration)
         return got if got.cuts else Places(missing=f"“{e.about}”")
     if e.edge is not None:
         span, missing = _edge(e.edge, ws, duration, find)
@@ -111,13 +110,26 @@ def _filler(ws: Sequence[Heard], i: int, said: str) -> int:
     apart = i > 0 and (ws[i - 1].text.strip().endswith(",") or ws[i].start - ws[i - 1].end > 0.25)
     if w == "like" and (apart or i == 0) and (ws[i].text.strip().endswith(",") or "like" in said and apart):
         return 1
-    if w == "you" and _phrase_at(ws, i, ["you", "know"]) and ws[i + 1].text.strip().endswith(","):
+    if w == "you" and _said_at(ws, i, "you know") == 2 and ws[i + 1].text.strip().endswith(","):
         return 2
     return 0
 
 
-def _phrase_at(ws: Sequence[Heard], i: int, want: Sequence[str]) -> bool:
-    return bool(want) and [_bare(w.text) for w in ws[i : i + len(want)]] == list(want)
+def _letters(text: str) -> str:
+    return "".join(_bare(x) for x in text.split()).replace("'", "")
+
+
+def _said_at(ws: Sequence[Heard], i: int, phrase: str) -> int:
+    """How many words from here on say the phrase, 0 when they don't. Letter by letter, because what the transcript has as
+    "anti -tank" or "cant" is "anti-tank" and "can't" to whoever asks. It starts and ends at whole words."""
+    want, so_far = _letters(phrase), ""
+    if not want or not _letters(ws[i].text):
+        return 0
+    for n, w in enumerate(ws[i:], 1):
+        so_far += _letters(w.text)
+        if len(so_far) >= len(want) or not want.startswith(so_far):
+            return n if so_far == want else 0
+    return 0
 
 
 def _each(ws: Sequence[Heard], size: Callable[[int], int], duration: float) -> Places:
@@ -171,14 +183,15 @@ def _edge(edge: Edge, ws: Sequence[Heard], duration: float, find: Finder | None)
     found = _about(edge.phrase, ws, find, edge.whole)
     if not found:
         return None, _named(edge.phrase)
-    exact = _exact(edge.phrase.strip('"'), ws)
+    exact = _exact(edge.phrase, ws)
     if edge.side == "before":
         a, b = exact[0] if exact else found[0]
         a = next((x.start for x in lines(ws) if x.start <= a < x.end + 0.01), a) if not exact else a
         at = _after(b, ws, duration) if edge.through else max(0.0, a - AIR_S)
         return ((0.0, at), "") if at > 0.05 else (None, "anything before that")
     a, b = exact[-1] if exact else found[-1]
-    at = max(0.0, a - AIR_S) if edge.through else min(duration, b + 0.25)
+    after = next((w.start for w in ws if w.start >= b - 0.01), duration)
+    at = max(0.0, a - AIR_S) if edge.through else min(duration, b + 0.25, max(b, after))  # not into the next word
     return ((at, duration), "") if duration - at > 0.05 else (None, "anything after that")
 
 
@@ -215,8 +228,18 @@ def _same(a: str, b: str) -> bool:
 
 
 def _exact(phrase: str, ws: Sequence[Heard]) -> list[Span]:
+    """Where it's said: to the letter, or else, when it's quoted, with other endings ("I scream" for "I screamed")."""
+    quoted, phrase = phrase.startswith('"'), phrase.strip('"')
+    if hits := [(ws[i].start, ws[i + n - 1].end) for i in range(len(ws)) if (n := _said_at(ws, i, phrase))]:
+        return hits
+    if not quoted:
+        return []
     want = [x for x in (_bare(p) for p in phrase.split()) if x]
-    return [(ws[i].start, ws[i + len(want) - 1].end) for i in range(len(ws)) if _phrase_at(ws, i, want)]
+    return [
+        (ws[i].start, ws[i + len(want) - 1].end)
+        for i in range(len(ws) - len(want) + 1)
+        if want and all(_same(x, _bare(w.text)) for x, w in zip(want, ws[i:], strict=False))
+    ]
 
 
 def _about(about: str, ws: Sequence[Heard], find: Finder | None, whole: str = "") -> list[Span]:
@@ -224,7 +247,8 @@ def _about(about: str, ws: Sequence[Heard], find: Finder | None, whole: str = ""
     if not rows or not about:
         return []
     phrase = about.strip('"')
-    if about.startswith('"') and (hits := _exact(phrase, ws)):
+    if about.startswith('"'):  # words that were said. Never something like them: "game over" isn't "game"
+        hits = _exact(about, ws)
         return joined([(r.start, r.end) for r in rows if any(a < r.end and b > r.start for a, b in hits)], 0.0)
     if find is not None and (got := find(rows, whole or phrase)) is not None:
         return joined([(rows[a].start, rows[b].end) for a, b in _one_part(got, whole or phrase)], 0.0)
@@ -253,12 +277,12 @@ def _one_part(runs: Sequence[tuple[int, int]], asked: str) -> list[tuple[int, in
 def by_words(phrase: str, rows: Sequence[Line]) -> list[Span]:
     """Without a model: the lines that say most of the words looked for, and what's between two of them."""
     phrase = re.sub(r" (?:at|near|in|from) the (?:very )?(?:start|beginning|end|middle|top)$", "", phrase)
-    want = [x for x in dict.fromkeys(_bare(p) for p in phrase.split()) if x and x not in _SMALL]
+    want = [x for x in dict.fromkeys(_bare(p) for p in re.split(r"[\s-]+", phrase)) if x and x not in _SMALL]
     if not want:
         return []
 
     def says(r: Line) -> set[str]:
-        there = [_bare(x) for x in r.text.split()]
+        there = [_bare(x) for x in re.split(r"[\s-]+", r.text)]
         return {w for w in want if any(_same(w, x) for x in there)}
 
     held = [says(r) for r in rows]
@@ -337,6 +361,7 @@ class Located:
     silence: list[Span] = field(default_factory=lambda: list[Span]())  # where pauses go
     silence_said: str = ""
     missing: list[tuple[str, str]] = field(default_factory=lambda: list[tuple[str, str]]())  # (said, what's not there)
+    stay: list[Span] = field(default_factory=lambda: list[Span]())  # what was asked to stay
     too_much: bool = False  # it would take out everything, so nothing is cut
 
 
@@ -381,6 +406,7 @@ def locate(
         if p.missing:
             continue
         stay += _outside(p.cuts, duration)
+    out.stay = joined(stay, 0.0)
     free = _outside(stay, duration) if stay else [(0.0, duration)]
     if within:
         free = _overlap(free, joined(within, 0.0))
@@ -402,7 +428,9 @@ def locate(
         out.cuts += [Cut(a, b, len(out.labels), e.said) for a, b in left]
         out.labels.append(_label(e, Places(left, p.heard)))
     if out.cuts and not leaves_enough([(c.start, c.end) for c in out.cuts], duration):
-        return Located(silence=out.silence, silence_said=out.silence_said, missing=out.missing, too_much=True)
+        return Located(
+            silence=out.silence, silence_said=out.silence_said, missing=out.missing, stay=out.stay, too_much=True
+        )
     return out
 
 

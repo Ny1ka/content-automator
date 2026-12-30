@@ -53,6 +53,7 @@ class Turn:
     twitch: str | None = None
     ranges: list[dict[str, Any]] = field(default_factory=lambda: list[dict[str, Any]]())
     clips: list[str] = field(default_factory=lambda: list[str]())  # links to Twitch clips that aren't here yet
+    linked: int = 0  # how many clips were linked, those that are here too
 
     @property
     def args(self) -> dict[str, Any]:
@@ -280,7 +281,9 @@ class ChatService:
         more, link = _twitch(links)
         ranges: list[dict[str, Any]] = [r for x in m.parts if x["type"] == "range" for r in x["ranges"]]
         clips, refs = split_links(text, [*refs, *more])
-        turn = Turn(t, m, Route("help"), text, _strings(files.get("footage")), refs, twitch or link, ranges, clips)
+        turn = Turn(
+            t, m, Route("help"), text, _strings(files.get("footage")), refs, twitch or link, ranges, clips, len(clips)
+        )
         ctx = self.context(t, turn)
         r = redo or route(text, ctx)
         made: list[dict[str, Any]] = t.state.get("made") or []

@@ -134,3 +134,36 @@ def test_the_question_and_its_answer(tmp_path: Path) -> None:
     assert finder(router)(rows, "nothing recorded") is None
     assert finder(on("mlx-community/Qwen3.5-2B-4bit"))(rows, "lunch") is None  # it does worse than the words alone
     assert runs({"10": "yes", "9": "yes", "2": "no"}) == [(8, 9)]
+
+
+@pytest.mark.parametrize("asked", ["anti-tank grenade", "anti tank grenade", "antitank grenade"])
+def test_words_the_transcript_splits_differently_are_the_same_words(asked: str) -> None:
+    heard = "build and that was an anti -tank grenade he cant lose".split()
+    said = [Said(w, i * 0.5, i * 0.5 + 0.4) for i, w in enumerate(heard)]
+    r = read(f"start when he says {asked}")
+    assert [(c.start, round(c.end, 2)) for c in locate(r.asks, r.kept, said, 6.0).cuts] == [(0.0, 2.38)]
+    r = read("end it right after he says can't")
+    assert [round(c.start, 2) for c in locate(r.asks, r.kept, said, 6.0).cuts] == [5.0]
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("end it right after i say food fight", []),  # "food" is said, that isn't
+        ("cut out the menu bit between 0:04 and 0:06", [(4.0, 6.0)]),
+        ("cut out the part from 0:04 to 0:06", [(4.0, 6.0)]),
+    ],
+)
+def test_only_what_was_said_or_the_time_that_was_given(text: str, want: list[tuple[float, float]]) -> None:
+    assert cuts(text, says([(0, 0)])) == want
+
+
+def test_one_word_isnt_every_filler_word() -> None:
+    assert [(e.kind, e.about) for e in read('take out the word "like"').asks] == [("word", "like")]
+    assert [e.kind for e in read("take out the likes and ums").asks] == ["fillers"]
+
+
+def test_the_end_stops_before_the_next_word() -> None:
+    said = [Said("gg", 5.0, 5.3), Said("boys", 5.35, 5.8), Said("bye", 7.0, 7.4)]
+    r = read("end it right after i say gg")
+    assert [c.start for c in locate(r.asks, r.kept, said, 8.0).cuts] == [5.35]

@@ -319,6 +319,9 @@ NO_WHOLE_STREAMS = (
 )
 
 
+TOO_MANY_CLIPS = "That's a lot of clips at once. Send me up to five links, then the next ones."
+
+
 def getting_clips(n: int) -> str:
     return "I'll get that clip from Twitch first." if n == 1 else f"I'll get those {count(n)} clips from Twitch first."
 
@@ -587,6 +590,14 @@ def not_understood(asks: Sequence[str]) -> list[str]:
 
 
 STAYS_IN = "Okay, that stays in."
+
+
+def made_without(what: Sequence[str]) -> str:
+    """Asked for along with cuts, in an edit that was made without it."""
+    said = join(what)
+    return f"This edit was made without {said}. To get {said}, ask for just that and I'll make it again."
+
+
 HOW_TO_POINT = "Tell me a time or a few words you say there, or pick the part on the timeline."
 
 

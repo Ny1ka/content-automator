@@ -7,7 +7,7 @@
   [{in_s, out_s, text, targets?, answers?}], one plan for all of them (without in_s and out_s: the whole
   edit). `ai: false`: what the rules can't read is left out, for a caller that has already used its model call.
 - `polish.essentials`: the edits people ask for most (cut that part, no silence, no ums), read from a message and found
-  in the edit: {parts, missing, adds, rest}. The parts go to `polish.request`.
+  in the edit: {parts, missing, stay, adds, rest}. The parts go to `polish.request`.
 - `polish.apply`: a `polish.apply` job: the next version, patched into Resolve or rendered with FFmpeg.
 - `polish.discard`, `polish.versions`, `polish.revert`: the plan card's Discard, the VersionList, undo.
 - `polish.suggestions`, `polish.dismiss`: preset changes proposed from repeated corrections (M6.6).
@@ -116,6 +116,7 @@ def essentials(svc: PolishService, p: dict[str, Any]) -> dict[str, Any]:
         "parts": parts,
         "missing": [what for _, what in found.missing],
         "too_much": found.too_much,
+        "stay": [[a, b] for a, b in found.stay],
         "adds": [e.about for e in adds if e.about not in there],
         "rest": ", ".join([*(e.said for e in adds if e.about in there), *([got.rest] if got.rest else [])]),
         "asked": bool(cuts or got.kept),

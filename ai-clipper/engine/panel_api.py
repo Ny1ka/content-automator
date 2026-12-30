@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from media.links import TWITCH_CLIPS
+from media.links import MAX_CLIP_LINKS, TWITCH_CLIPS
 from styles.store import PresetStore
 
 from .api import Engine
@@ -136,7 +136,6 @@ def find_uv() -> str | None:
 
 SPEECH_MODEL = "medium"  # index/pipeline.py's whisper_model default
 SPEECH_GB = 1.5
-MAX_CLIP_LINKS = 5
 
 
 def speech_installed(model: str = SPEECH_MODEL) -> bool:

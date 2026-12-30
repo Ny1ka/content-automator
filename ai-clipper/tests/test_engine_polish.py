@@ -227,3 +227,30 @@ def test_built_in_preset_feedback_lives_in_the_user_styles_folder(tmp_path: Path
         "editable": False,
         "suggestions": [],
     }
+
+
+def test_an_edit_with_cuts_still_becomes_a_timeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from engine import build
+    from engine.edit import timeline_of
+
+    ir = fixture_ir()
+    svc = _svc(tmp_path, ir)
+    asked: list[tuple[int, bool]] = []
+
+    def built(ir: Any, *_: Any, launch: bool) -> tuple[Any, bool]:
+        asked.append((ir.version, launch))
+        return SimpleNamespace(to_json=lambda: {"timeline": ir.timeline.name}), False
+
+    def closed(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("Resolve went away")
+
+    def gone(_: Exception) -> bool:
+        return True
+
+    monkeypatch.setattr(build, "to_resolve", built)
+    made = {"job": ir.job, "name": ir.deliverable, "version": 1}
+    assert timeline_of(svc, made, Settings(tmp_path), launch=True) == {"timeline": ir.timeline.name}
+    assert asked == [(1, True)]
+    monkeypatch.setattr(build, "to_resolve", closed)
+    monkeypatch.setattr(build, "resolve_gone", gone)
+    assert timeline_of(svc, made, Settings(tmp_path), launch=False) == {"resolve_closed": True}
