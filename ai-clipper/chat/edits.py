@@ -213,6 +213,12 @@ def do_edit(svc: ChatService, turn: Turn) -> None:
     start_edit(svc, turn, wants)
 
 
+def its_chat(turn: Turn, videos: int) -> dict[str, Any]:
+    """The stream's page and its saved chat, for the job that reads the video. They belong to one stream."""
+    got = {"twitch_vod": turn.twitch, "chat_path": turn.replay}
+    return {k: v for k, v in got.items() if v} if videos == 1 else {}
+
+
 def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] | None = None) -> None:
     """`window`: {start, end, footage}: a moment already picked, so there's nothing to look for."""
     if window is not None:
@@ -239,8 +245,7 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
         params |= {"refs": turn.refs, "style_name": style.name}
     elif style is not None:
         params["style"] = style.slug
-    if turn.twitch and len(got.videos) == 1:
-        params["twitch_vod"] = turn.twitch
+    params |= its_chat(turn, len(got.videos))
     if window is not None:
         params["window"] = [float(window["start"]), float(window["end"])]
         params["fit"] = bool(window.get("fit"))
@@ -383,7 +388,7 @@ def do_read(svc: ChatService, turn: Turn) -> None:
         return
     svc.store.update_thread(turn.thread.id, footage=got.paths)
     svc.state(turn.thread.id, source=got.label, ask=None, offered=None)
-    todo = [v for v in got.videos if not v.read or turn.twitch]
+    todo = [v for v in got.videos if not v.read or turn.twitch or turn.replay]
     if not todo:
         svc.say(turn.thread.id, f"I've already read {got.label}. {READY}")
         return
@@ -391,8 +396,7 @@ def do_read(svc: ChatService, turn: Turn) -> None:
     for v in todo:
         label = got.label if len(todo) == 1 else v.name
         params: dict[str, Any] = {"vod": v.path}
-        if turn.twitch and len(got.videos) == 1:
-            params["twitch_vod"] = turn.twitch
+        params |= its_chat(turn, len(got.videos))
         hours, _ = hours_to_read(svc, [v], light=False)
         text = f"I'll read {got.label}. {answer.slow(hours, light=False)}".strip() if first else ""
         svc.start(turn.thread.id, text, "index.submit", params, {"source": label})

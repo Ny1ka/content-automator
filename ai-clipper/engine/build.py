@@ -231,25 +231,42 @@ def open_slots(ir: EditIR) -> list[dict[str, Any]]:
     ]
 
 
+def credits(ir: EditIR) -> list[str]:
+    """Who made the pictures in it, where the license says to name them."""
+    from edit_ir import MediaInsert
+
+    ins = [i for i in ir.items if isinstance(i, MediaInsert)]
+    return list(dict.fromkeys(m.credit for m in ins if m.credit and m.license not in (None, "own")))
+
+
+def write_credits(ir: EditIR, video: Path) -> Path | None:
+    """The names in a text file next to the video, for wherever it's posted (external-media plan §3.4)."""
+    from edit_ir import MediaInsert
+
+    names = credits(ir)
+    linked = any(isinstance(i, MediaInsert) and i.source == "link" for i in ir.items)
+    if not names and not linked:
+        return None
+    lines = [f"Media credits for {video.stem}", "", *[f"- {c}" for c in names]]
+    if linked:
+        lines += ["", "Some media came from links you pasted: you're responsible for the rights to it."]
+    f = video.with_suffix(".credits.txt")
+    f.write_text("\n".join(lines) + "\n")
+    return f
+
+
 def insert_summary(ir: EditIR, notes: dict[str, Any], video: Path | None) -> dict[str, Any]:
     """What pass 6 did, and the credits file next to the render (external-media plan §3.4)."""
     from edit_ir import MediaInsert
 
     ins = [i for i in ir.items if isinstance(i, MediaInsert)]
     slots = open_slots(ir)
-    credits = list(dict.fromkeys(m.credit for m in ins if m.credit and m.license not in (None, "own")))
-    linked = any(m.source == "link" for m in ins)
     out: dict[str, Any] = {
-        "placed": sum(1 for m in ins if not m.slot), "slots": slots, "credits": credits,
+        "placed": sum(1 for m in ins if not m.slot), "slots": slots, "credits": credits(ir),
         "budget": notes.get("budget"), "dropped": notes.get("dropped", []),
         "source_errors": notes.get("source_errors", []),
     }  # fmt: skip
-    if video is not None and (credits or linked):
-        f = video.with_suffix(".credits.txt")
-        lines = [f"Media credits for {video.stem}", "", *[f"- {c}" for c in credits]]
-        if linked:
-            lines += ["", "Some media came from links you pasted: you're responsible for the rights to it."]
-        f.write_text("\n".join(lines) + "\n")
+    if video is not None and (f := write_credits(ir, video)) is not None:
         out["credits_file"] = str(f)
     return out
 

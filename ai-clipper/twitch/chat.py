@@ -43,6 +43,22 @@ def categorize(msg: ChatMessage) -> set[str]:
     return cats
 
 
+def is_chat(path: Path) -> bool:
+    """Whether a file looks like a saved chat, from its start: a whole one can be a hundred MB."""
+    try:
+        with path.open(errors="replace") as f:
+            head = f.read(20_000).lstrip()
+    except OSError:
+        return False
+    if head.startswith("{") and '"comments"' in head:
+        return True
+    try:
+        first: Any = json.loads(head.splitlines()[0])
+    except (IndexError, ValueError):
+        return False
+    return isinstance(first, dict) and any(k in first for k in ("t", "offset", "content_offset_seconds"))
+
+
 def parse_chat(path: Path) -> list[ChatMessage]:
     """TwitchDownloader chat JSON (`comments[]`) or JSONL lines of {t|offset, user, text}."""
     raw = path.read_text(errors="replace")

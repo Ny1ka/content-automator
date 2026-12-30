@@ -546,6 +546,10 @@ def validate(p: dict[str, Any], known_styles: Sequence[str]) -> dict[str, Any]:
         if len(footage) != 1:
             raise ValueError("a Twitch link belongs to one video")
         out["twitch_vod"] = parse_vod_id(str(p["twitch_vod"]))
+    if p.get("chat_path"):
+        if len(footage) != 1:
+            raise ValueError("a saved chat belongs to one video")
+        out["chat_path"] = str(p["chat_path"])
     if p.get("window") is not None:
         w = p["window"]
         if not (isinstance(w, list) and len(w) == 2 and all(isinstance(x, int | float) for x in w) and w[0] < w[1]):  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
@@ -579,10 +583,11 @@ def _picked(raw: Any, footage: list[str]) -> list[dict[str, Any]]:
 
 
 def read_videos(
-    paths: list[str], *, root: Path, light: bool, twitch_vod: Any, report: Callable[[int, str, float], None]
+    paths: list[str], *, root: Path, light: bool, about: Mapping[str, Any], report: Callable[[int, str, float], None]
 ) -> tuple[list[str], list[dict[str, str]]]:
     """Read each video, or the part of it that's enough to find moments (`light`). (those that could be read,
-    those that couldn't and why). `report`: (which video, stage, how far)."""
+    those that couldn't and why). `about`: the job's params, for the stream's page and its saved chat.
+    `report`: (which video, stage, how far)."""
     from .api import index_params, run_index
     from .worker import Cancelled
 
@@ -591,7 +596,7 @@ def read_videos(
     for k, f in enumerate(paths):
         try:
             run_index(
-                index_params(f, twitch_vod=twitch_vod, root=root),
+                index_params(f, twitch_vod=about.get("twitch_vod"), chat_path=about.get("chat_path"), root=root),
                 lambda s, fr, _eta=None, k=k: report(k, s, fr),
                 root=root / "index",
                 only=LIGHT_STAGES if light else None,
@@ -686,9 +691,7 @@ def run_edit(
         step = (b_idx - a_idx) / len(paths)
         stage("index", a_idx + step * k, a_idx + step * (k + 1))(f"{k + 1}/{len(paths)}:{s}", fr)
 
-    readable, unreadable = read_videos(
-        paths, root=engine.root, light=light, twitch_vod=p.get("twitch_vod"), report=reading
-    )
+    readable, unreadable = read_videos(paths, root=engine.root, light=light, about=p, report=reading)
     views = [engine.view(f) for f in readable]
     if not p.get("window") and not picked and max((float(v.duration) for v in views), default=0.0) > LONG_S:
         u = understand(str(p.get("guidance") or ""), style_aspect=None if plain else aspect, long=True)
@@ -839,12 +842,15 @@ def render_version(ctx: Any, *, svc: Any, renders: Path) -> dict[str, Any]:
     """The `edit.render` job: a video of a version that has none (a change made in Resolve only has a timeline)."""
     from compile.ffmpeg import compile_ffmpeg
 
+    from .build import write_credits
+
     job, deliv, version = (ctx.job.params[k] for k in ("job", "deliverable", "version"))
     ir = svc.store.load(job, deliv, int(version))
     video = renders / ir.job / f"{ir.timeline.name}.mp4"
     if not video.is_file():
         ctx.progress("render", 0.1)
         compile_ffmpeg(ir, video, work_dir=renders / job / ".work" / f"{deliv}_render" / ir.timeline.name)
+        write_credits(ir, video)
     ctx.progress("render", 1.0)
     return {"job": job, "deliverable": deliv, "version": int(version), "video": str(video)}
 
@@ -906,6 +912,7 @@ def _deliverable(r: Any) -> dict[str, Any]:
         "style": style_summary(r.summary.get("check")),
         # places a picture was needed and none was found: {id, query, line, start_s}
         "slots": pictures.get("slots") or [],
+        "credits": pictures.get("credits") or [],  # who made them, where they have to be named
     }
 
 
@@ -940,7 +947,7 @@ def restyle_and_render(
     from styles.check import check_output, learning_for
     from styles.include import in_edit, only_asks
 
-    from .build import open_slots
+    from .build import credits, open_slots, write_credits
     from .polish import Selection
 
     job = r.ir_path.parent.parent.name
@@ -965,6 +972,7 @@ def restyle_and_render(
     renders: Path = settings.folder("renders")
     video = renders / ir.job / f"{ir.timeline.name}.mp4"
     compile_ffmpeg(ir, video, work_dir=renders / ir.job / ".work" / ir.timeline.name)
+    write_credits(ir, video)
     style = adjust(store.pack(slug)) if adjust else store.pack(slug)
     check = check_output(video, ir, style, learning_for(store.folder(slug)), renders / ".checks")
     from .panel_api import style_summary
@@ -976,4 +984,5 @@ def restyle_and_render(
         "applied": applied,
         "skipped": skipped,
         "slots": open_slots(ir),  # those of the version that's shown: a change can remove or move one
+        "credits": credits(ir),
     }

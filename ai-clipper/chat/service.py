@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from media.links import clip_slug
+from twitch.chat import is_chat
 
 from . import answer, steps
 from .clip_links import fetch_first, here, split_links
@@ -50,7 +51,8 @@ class Turn:
     text: str = ""
     footage: list[str] = field(default_factory=lambda: list[str]())
     refs: list[str] = field(default_factory=lambda: list[str]())
-    twitch: str | None = None
+    twitch: str | None = None  # the stream's own page
+    replay: str | None = None  # a saved chat: what TwitchDownloader exports
     ranges: list[dict[str, Any]] = field(default_factory=lambda: list[dict[str, Any]]())
     clips: list[str] = field(default_factory=lambda: list[str]())  # links to Twitch clips that aren't here yet
     linked: int = 0  # how many clips were linked, those that are here too
@@ -257,10 +259,14 @@ class ChatService:
             footage=reply.footage or turn.footage,
             refs=reply.refs or turn.refs,
             twitch=reply.twitch or turn.twitch,
+            replay=reply.replay or turn.replay,
         )
         self._handle(turn)
 
     def _handle(self, turn: Turn) -> None:
+        if turn.replay and not is_chat(Path(turn.replay)):
+            self.say(turn.thread.id, answer.not_a_chat(Path(turn.replay).name))
+            return
         if not fetch_first(self, turn):
             self._handlers[turn.route.intent](self, turn)
 
@@ -277,13 +283,16 @@ class ChatService:
         files = next((x for x in m.parts if x["type"] == "files"), none)
         text = next((str(x["text"]) for x in m.parts if x["type"] == "text"), "")
         refs, twitch = _twitch(_strings(files.get("refs")))
+        replay = next((r for r in refs if _is_replay(r)), None)
+        refs = [r for r in refs if not _is_replay(r)]
         text, links = _links(text)
         more, link = _twitch(links)
         ranges: list[dict[str, Any]] = [r for x in m.parts if x["type"] == "range" for r in x["ranges"]]
         clips, refs = split_links(text, [*refs, *more])
         turn = Turn(
-            t, m, Route("help"), text, _strings(files.get("footage")), refs, twitch or link, ranges, clips, len(clips)
-        )
+            t, m, Route("help"), text, _strings(files.get("footage")), refs, twitch or link, replay, ranges, clips,
+            len(clips),
+        )  # fmt: skip
         ctx = self.context(t, turn)
         r = redo or route(text, ctx)
         made: list[dict[str, Any]] = t.state.get("made") or []
@@ -689,6 +698,8 @@ class ChatService:
         if path.startswith("http"):
             meta = "Twitch clip" if clip_slug(path) else out["meta"]
             return {**out, "name": path.split("://", 1)[-1][:80], "meta": meta}
+        if ref and _is_replay(path):
+            return {**out, "meta": "Chat from this stream"}
         if not ref:
             try:
                 f = Path(path)
@@ -772,6 +783,11 @@ def _links(text: str) -> tuple[str, list[str]]:
     for u in found:
         text = text.replace(u, " ")
     return re.sub(r"\s+", " ", text).strip(), [u.rstrip(".,)") for u in found]
+
+
+def _is_replay(ref: str) -> bool:
+    """A saved chat, not a video whose style to copy."""
+    return not ref.startswith("http") and ref.lower().endswith((".json", ".jsonl"))
 
 
 def _twitch(links: list[str]) -> tuple[list[str], str | None]:

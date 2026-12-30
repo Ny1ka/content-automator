@@ -18,7 +18,7 @@ from engine.find import find_candidates, search_transcript
 from index.view import IndexView
 
 from . import answer
-from .edits import Footage, hours_to_read, pick_footage
+from .edits import Footage, hours_to_read, its_chat, pick_footage
 from .facts import Video, source_label
 from .refer import moment, norm, quoted, without_footage, without_quoted
 from .route import Route
@@ -179,7 +179,7 @@ def _offer_to_read(svc: ChatService, turn: Turn, got: Footage, unread: list[Vide
             last = i == len(unread) - 1
             say = {"source": got.label if len(unread) == 1 else v.name, "then": turn.message.id if last else None,
                    "then_args": _agreed(turn), "quiet": True}  # fmt: skip
-            params = {"vod": v.path, **({"twitch_vod": turn.twitch} if turn.twitch and len(unread) == 1 else {})}
+            params = {"vod": v.path, **its_chat(turn, len(unread))}
             svc.start(turn.thread.id, f"I'll read {got.label} first." if i == 0 else "", "index.submit",
                       params, say)  # fmt: skip
         return
@@ -218,7 +218,7 @@ def _answer(svc: ChatService, turn: Turn, got: Footage, streams: list[Stream], u
             after = {"source": got.label, "then": turn.message.id, "then_args": {**_agreed(turn), "asked_twitch": True},
                    "quiet": True}  # fmt: skip
             svc.start(turn.thread.id, answer.GETTING_MARKERS, "index.submit",
-                      {"vod": streams[0].video.path, "twitch_vod": turn.twitch}, after)  # fmt: skip
+                      {"vod": streams[0].video.path, **its_chat(turn, 1)}, after)  # fmt: skip
             return
         marks = [Line(s, x["start"], min(x["end"], x["start"] + 60), x["start"], title=x["title"])
                  for s in streams for x in seg.from_markers(s.view)][:LINES]  # fmt: skip

@@ -228,7 +228,30 @@ def done(result: dict[str, Any]) -> str:
     for ask in dict.fromkeys(str(s["ask"]) for s in skipped):
         why = next(str(s.get("why") or "") for s in skipped if s["ask"] == ask)
         text += f" I couldn't do “{ask}”{': ' + why[:1].lower() + why[1:] if why else '.'}"
-    return " ".join([text, *unreadable(result)])
+    names = [c for d in made for c in _names(d)]
+    return " ".join(x for x in (text, *unreadable(result), credit(names)) if x)
+
+
+def _names(made: dict[str, Any]) -> list[str]:
+    rows: list[Any] = made.get("credits") or []
+    return [str(c) for c in rows]
+
+
+def credit(names: Sequence[str]) -> str:
+    """Pictures it found online whose makers have to be named wherever the video is posted."""
+    names = list(dict.fromkeys(names))
+    if not names:
+        return ""
+    more = f"; and {count(len(names) - NAMED)} more" if len(names) > NAMED else ""
+    return f"When you post this, give credit to: {'; '.join(names[:NAMED])}{more}."
+
+
+NAMED = 5  # more than this are only in the text file next to the video
+
+
+def not_a_chat(name: str) -> str:
+    return (f"{name} isn't a saved Twitch chat that I can read. TwitchDownloader saves one if you pick JSON as the "
+            "format.")  # fmt: skip
 
 
 def unreadable(result: dict[str, Any]) -> list[str]:
@@ -677,7 +700,12 @@ def plan_says(
 
 
 def changed(result: dict[str, Any], ops: Sequence[dict[str, str]]) -> str:
-    """After a change was made. Edits made by hand in Resolve are always mentioned."""
+    """After a change was made: what it did, and who to name now that it's in."""
+    return " ".join(x for x in (_changed(result, ops), credit(_names(result))) if x)
+
+
+def _changed(result: dict[str, Any], ops: Sequence[dict[str, str]]) -> str:
+    """Edits made by hand in Resolve are always mentioned."""
     did = [str(o["label"]) for o in ops]
     said = [d[:1].lower() + d[1:] for d in did]
     text = f"Done: {join(said)}." if 0 < len(said) <= 3 else "Done." if not said else f"Done, all {count(len(said))}."

@@ -42,6 +42,10 @@ def validate(p: dict[str, Any]) -> dict[str, Any]:
         if len(footage) != 1:
             raise ValueError("a Twitch link belongs to one video")
         out["twitch_vod"] = parse_vod_id(str(p["twitch_vod"]))
+    if p.get("chat_path"):
+        if len(footage) != 1:
+            raise ValueError("a saved chat belongs to one video")
+        out["chat_path"] = str(p["chat_path"])
     return out
 
 
@@ -83,7 +87,7 @@ def find_clips(ctx: Any, *, engine: Any, router: Any) -> dict[str, Any]:
         paths,
         root=engine.root,
         light=n > 1,
-        twitch_vod=p.get("twitch_vod"),
+        about=p,
         report=lambda k, s, f: ctx.progress(f"clips:read:{k + 1}/{n}:{s}", READ_SHARE * (k + f) / n),
     )
     views: list[IndexView] = [engine.view(f) for f in readable]

@@ -204,6 +204,8 @@ def apply_handler(svc: PolishService, settings: Settings) -> Any:
                 new = svc.store.load(job, deliv, v)
             from compile.ffmpeg import compile_ffmpeg
 
+            from .build import write_credits
+
             ctx.progress("polish:render", 0.4)
             video = renders / new.job / f"{new.timeline.name}.mp4"
             rr = compile_ffmpeg(new, video, work_dir=work / new.timeline.name)
@@ -214,16 +216,27 @@ def apply_handler(svc: PolishService, settings: Settings) -> Any:
                 if saved.version != new.version:
                     raise PlanOutOfDate("another version was saved during the render: ask again")
                 v = saved.version
+            write_credits(new, video)
             path = svc.store.root / job / deliv / f"v{v}.ir.json"
             out |= {"version": v, "timeline": new.timeline.name, "ir": str(path), "video": str(rr.out),
                     "render_s": rr.render_s}  # fmt: skip
         if before is not None:  # it was saved, then stopped or taken back: this is the one that's open again
             svc.store.set_current(job, deliv, before)
         ctx.progress("polish:done", 1.0)
+        out["credits"] = _new_credits(svc, job, deliv, int(out["version"]))
         out |= {"job": job, "deliverable": deliv, "versions": svc.store.history(job, deliv)}
         return out
 
     return run
+
+
+def _new_credits(svc: PolishService, job: str, deliv: str, version: int) -> list[str]:
+    """Who has to be named because of this change, and didn't before."""
+    from .build import credits
+
+    base = _base(svc, job, deliv, version)
+    had = credits(svc.store.load(job, deliv, base)) if base is not None else []
+    return [c for c in credits(svc.store.load(job, deliv, version)) if c not in had]
 
 
 def _base(svc: PolishService, job: str, deliv: str, version: int) -> int | None:

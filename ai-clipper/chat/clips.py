@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from engine.edit import understand
 
 from . import answer
-from .edits import SHAPE_WORDS, chat_style, hours_to_read, pick_footage, pick_style
+from .edits import SHAPE_WORDS, chat_style, hours_to_read, its_chat, pick_footage, pick_style
 from .refer import NUM, for_edit, norm, picks
 from .store import Message, Part, Thread
 from .stream import topic
@@ -44,8 +44,7 @@ def do_clips(svc: ChatService, turn: Turn) -> None:
     what = " ".join(topic(u.which)) if u.which else ""
     kind = next((k for k, rx in _KINDS.items() if re.search(rf"\b(?:{rx})\b", norm(turn.text))), None)
     params: dict[str, Any] = {"footage": got.paths, "what": what}
-    if turn.twitch and len(got.videos) == 1:
-        params["twitch_vod"] = turn.twitch
+    params |= its_chat(turn, len(got.videos))
     light = len(got.videos) > 1
     hours, new = hours_to_read(svc, got.videos, light=light)
     about = answer.yours(answer.part(u, turn.text)) if what else ""
