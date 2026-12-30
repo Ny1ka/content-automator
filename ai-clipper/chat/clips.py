@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from engine.edit import understand
 
 from . import answer
-from .edits import SHAPE_WORDS, chat_style, chat_unread, hours_to_read, its_chat, pick_footage, pick_style
+from .edits import chat_style, chat_unread, hours_to_read, its_chat, other_shape, pick_footage, pick_style, shape_words
 from .refer import NUM, for_edit, norm, picks
 from .store import Message, Part, Thread
 from .stream import topic
@@ -193,9 +193,10 @@ def do_build(svc: ChatService, turn: Turn) -> None:
         svc.say(turn.thread.id, answer.WHICH_CLIPS)
         return
     u = understand(_how(turn.text))
-    shape = SHAPE_WORDS[u.format or "short"]
+    shape = shape_words(u, turn.text)
     wants = ", ".join([f"a {shape}", *([f"{u.length_s:g} seconds"] if u.length_s else []), *u.style])
-    _make(svc, turn.thread, m, chosen, wants, pick_style(svc, turn)[0], refs=turn.refs)
+    style, by_name = pick_style(svc, turn)
+    _make(svc, turn.thread, m, chosen, wants, style, by_name=by_name, refs=turn.refs)
 
 
 _WHICH_WORDS = re.compile(
@@ -256,7 +257,7 @@ def _by_title(t: str, clips: list[dict[str, Any]]) -> list[int]:
 
 def _make(
     svc: ChatService, t: Thread, m: Message, chosen: list[dict[str, Any]], wants: str, style: Any,
-    *, refs: list[str] | None = None,
+    *, by_name: bool = False, refs: list[str] | None = None,
 ) -> None:  # fmt: skip
     """One job for all of them, so they come back together, each with its own card."""
     params: dict[str, Any] = {
@@ -265,12 +266,16 @@ def _make(
         "style": None,
         "windows": [{k: c[k] for k in ("footage", "start", "end", "title")} for c in chosen],
     }
+    u = understand(wants, style_aspect=style.aspect if style and not style.learning else None)
+    without: list[str] = []
+    if other_shape(style, u, wants, by_name=by_name):
+        without = [answer.without_style(style.name)]
+        style, u = None, understand(wants)
     if style is not None and style.learning:
         params |= {"refs": refs or [], "style_name": style.name}
     elif style is not None:
         params["style"] = style.slug
-    u = understand(wants, style_aspect=style.aspect if style and not style.learning else None)
-    text = " ".join([answer.before_build(u, style, len(chosen)), *u.notes])
+    text = " ".join([answer.before_build(u, style, len(chosen)), *u.notes, *without])
     keys = [key(c) for c in chosen]
     say: dict[str, Any] = {
         "clips": len(chosen),

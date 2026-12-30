@@ -232,15 +232,16 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
         got = pick_footage(svc, turn)
     if got is None:
         return
-    style, _named = pick_style(svc, turn)
+    style, by_name = pick_style(svc, turn)
     lengths = [v.duration_s or svc.facts.video(v.path, measure=True).duration_s or 0.0 for v in got.videos]
     long = window is None and max(lengths) > LONG_S
     u = understand(wants, style_aspect=style.aspect if style and not style.learning else None, long=long)
     clips = len(lengths) if window is None and min(lengths) > 0 and whole(u, lengths) else 0
     without = ""
-    if turn.args.get("same") and style and not style.learning and u.notes:  # a style has one shape
-        without = f"Your {style.name} style is for another shape, so I'll make this one without it."
-        style, u = None, understand(wants)
+    if other_shape(style, u, wants, by_name=by_name) or turn.args.get("same") and style and u.notes:
+        assert style is not None
+        without = answer.without_style(style.name)
+        style, u = None, understand(wants, long=long)
     params: dict[str, Any] = {"footage": got.paths, "guidance": wants, "style": None}
     if style is not None and style.learning:
         params |= {"refs": turn.refs, "style_name": style.name}
@@ -254,7 +255,7 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
         says = [f"I'll make {answer.makes(u, style)} of the moment at {answer.clock(float(window['start']))}, "
                 f"{look}.", without]  # fmt: skip
     else:
-        says = [answer.before_edit(u, style, got.label, turn.text, refs=len(turn.refs), clips=clips)]
+        says = [answer.before_edit(u, style, got.label, turn.text, refs=len(turn.refs), clips=clips), without]
     says.append(answer.also_cut(u))
     says += answer.left_out(u)
     light = len(got.videos) > 1
@@ -275,6 +276,29 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
 
 
 SHAPE_WORDS = {"short": "short", "square": "square short", "long": "long-form video"}
+_MADE = r"(?:shorts?|clips?|videos?|edits?|ones?|versions?|cuts?|reels?|tik ?toks?|posts?|montages?|format|shape|mode)"
+_SHAPE_SAID = re.compile(
+    r"\b(?:(?:vertical|horizontal)(?! (?:zoom|text|caption|bar|line))|widescreen|long[- ]?form"
+    r"|9 ?[:x] ?16|16 ?[:x] ?9|1 ?[:x] ?1)\b"
+    # words for a place or a picture too: "the fight in the town square" says nothing about the video
+    rf"|\b(?:square|portrait|landscape) {_MADE}\b"
+    r"|(?:^|[,.] ?|\b(?:it|them|this|these|be|make|as|and) )(?:square|portrait|landscape)"
+    r"(?=$|[,.!?]| (?:with|and|please|pls|from|of|for)\b)"
+)
+_VERTICAL = re.compile(r"\b(?:vertical|portrait|9 ?[:x] ?16)\b")
+
+
+def other_shape(style: Style | None, u: Any, said: str, *, by_name: bool) -> bool:
+    """They said a shape that the style doesn't make. What they wrote comes first, unless they named that style too.
+    A plain "short" is no shape: it's what the style makes."""
+    return bool(style and not style.learning and not by_name and u.notes and _SHAPE_SAID.search(said.lower()))
+
+
+def shape_words(u: Any, *said: str) -> str:
+    """The shape for a request that's put together again. Vertical is only said if they did: see `other_shape`."""
+    fmt = u if isinstance(u, str) else u.format or "short"
+    vertical = fmt == "short" and any(_VERTICAL.search(x.lower()) for x in said)
+    return "vertical short" if vertical else SHAPE_WORDS[fmt]
 
 
 def merge(before: str, now: str) -> str:
@@ -283,7 +307,8 @@ def merge(before: str, now: str) -> str:
     fmt = new.format or old.format or "short"
     count = new.count if new.count > 1 else old.count
     length = new.length_s or old.length_s
-    says = [f"{count} {SHAPE_WORDS[fmt]}s" if count > 1 else f"a {SHAPE_WORDS[fmt]}"]
+    shape = shape_words(fmt, now if new.format else before)
+    says = [f"{count} {shape}s" if count > 1 else f"a {shape}"]
     if length:
         says.append(f"{length:g} seconds")
     src = new if new.which else old

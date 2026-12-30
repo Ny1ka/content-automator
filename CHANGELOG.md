@@ -30,6 +30,8 @@
     didn't get and offers what you may have meant as buttons. It remembers what you pick.
   - **Leave out one line (ADR 0046):** each line of a plan has its own button to drop it. When a line is a guess, your
     own words are under it.
+- **The shape you ask for wins.** "Make it vertical" with a square usual style now makes a vertical video without that
+  style, and says so. A plain "short" still uses your usual style.
 - **Clips to pick from (ADR 0047).** "Show me the funniest moments from last night" lists them with a picture, the time
   and why each stood out. Play them, tick the ones you want, and it builds them all.
   - **By what happens:** "clips where I talk about the bridge". When nothing matches, it says so.

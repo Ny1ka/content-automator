@@ -401,6 +401,10 @@ def why_clip(signals: Sequence[dict[str, str]]) -> str:
     return upper(", ".join(list(dict.fromkeys(said))[:2])) or "It fits what you asked for"
 
 
+def without_style(name: str) -> str:
+    return f"Your {name} style is for another shape, so I won't use it for this."
+
+
 def before_build(u: Any, style: Style | None, n: int) -> str:
     what = makes(u, style) if n == 1 else f"{count(n)} {_shape(u, style)}s"
     return f"{upper(what)}, {in_style(style) if not style or not style.learning else 'in the style you added'}."

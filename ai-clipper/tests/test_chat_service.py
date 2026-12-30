@@ -11,10 +11,12 @@ from typing import Any
 
 import pytest
 
+from chat.edits import merge
 from chat.service import ChatService
 from engine.api import Engine
 from engine.chat_api import register_chat
 from engine.daemon import Daemon
+from engine.edit import understand
 from engine.panel_api import register
 from engine.policy import EnginePolicy
 from engine.settings import Settings
@@ -382,6 +384,43 @@ def test_edits_from_before_the_chat_get_one_each_and_only_once(chat: Chat) -> No
     assert row["title"] == "The bot beats me" and not row["working"]
     assert chat.parts(row["id"], role="user")[0]["text"] == "the raid, big captions"
     assert len(chat.parts(row["id"], "result")) == 1
+
+
+@pytest.mark.parametrize(
+    ("usual", "text", "style"),
+    [
+        ("shorts_1x1", "make it vertical with captions", None),
+        ("shorts_1x1", "a 9:16 short of my best moment", None),
+        ("shorts_9x16", "a square clip of my best moment, big captions", None),
+        ("shorts_9x16", "make it square", None),
+        ("shorts_1x1", "a short of my best moment", "shorts_1x1"),  # a short is what that style makes
+        ("shorts_1x1", "a square short of my best moment", "shorts_1x1"),
+        (
+            "shorts_1x1",
+            "a vertical short in my Square short style",
+            "shorts_1x1",
+        ),  # named: the style wins, and it's said
+        ("shorts_9x16", "a short of the fight in the town square", "shorts_9x16"),
+        ("shorts_9x16", "a short of the part about the landscape", "shorts_9x16"),
+    ],
+)
+def test_the_shape_you_ask_for_beats_your_usual_style(chat: Chat, usual: str, text: str, style: str | None) -> None:
+    chat.settings.patch({"default_preset": usual})
+    v = chat.vod("a.mp4")
+    t = chat.send(text, footage=[str(v)])
+    [job] = chat.jobs()
+    assert job.params["style"] == style
+    said = " ".join(chat.says(t))
+    assert ("style is for another shape, so I won't use it for this." in said) == (style is None)
+    if style is None:
+        assert understand(job.params["guidance"]).format == ("short" if usual == "shorts_1x1" else "square")
+        assert ("vertical short" if usual == "shorts_1x1" else "square short") in said
+
+
+def test_a_shape_you_asked_for_stays_when_you_add_to_it() -> None:
+    assert merge("make it vertical with captions", "make it 30 seconds").startswith("a vertical short, 30 seconds")
+    assert merge("a vertical short", "now a square one").startswith("a square short")
+    assert merge("a short of the raid", "make it 30 seconds").startswith("a short, 30 seconds")
 
 
 def test_a_clip_built_before_the_chat_gets_one_too(chat: Chat) -> None:

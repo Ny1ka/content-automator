@@ -56,6 +56,7 @@ FORMATS: list[tuple[str, str]] = [
 ]
 FORMAT_PRESET = {"short": "shorts_9x16", "long": "longform_16x9", "square": "shorts_1x1"}
 FORMAT_LABEL = {"short": "Short · 9:16", "long": "Long-form · 16:9", "square": "Square · 1:1"}
+_SHAPE = {"short": "vertical", "long": "widescreen", "square": "square"}
 ASPECT_FORMAT = {"9:16": "short", "4:5": "short", "16:9": "long", "1:1": "square"}
 
 _WHICH = [
@@ -274,8 +275,8 @@ def understand(guidance: str, *, style_aspect: str | None = None, long: bool = F
     fmt = style_fmt or u.format
     if u.format and style_fmt and u.format != style_fmt:
         u.notes.append(
-            f"This style makes {FORMAT_LABEL[style_fmt].split(' · ')[1]} edits. For "
-            f"{FORMAT_LABEL[u.format].split(' · ')[0].lower()}, pick or learn a style in that shape."
+            f"This style makes {_SHAPE[style_fmt]} videos. "
+            f"For a {_SHAPE[u.format]} one, pick another style or No style."
         )
     if fmt:
         u.chips.append(Chip("clip", "film", FORMAT_LABEL[fmt]))
