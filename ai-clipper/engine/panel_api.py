@@ -156,8 +156,10 @@ def run_install_speech(ctx: JobContext) -> dict[str, Any]:
         ctx.progress(f"speech:{size}", 0.05 + 0.9 * i / len(missing))
         code = f"from faster_whisper.utils import download_model; download_model({size!r})"
         _run_cancellable([sys.executable, "-I", "-c", code], ctx)
+    if models.whisper_missing():
+        raise RuntimeError("the download ended, but the speech models aren't where they should be; try again")
     ctx.progress("speech:done", 0.99)
-    return {"installed": not models.whisper_missing(), "models": missing}
+    return {"installed": True, "models": missing}
 
 
 def can_install_tier2() -> None:
@@ -190,8 +192,10 @@ def run_install_tier2(ctx: JobContext) -> dict[str, Any]:
     for stage, frac, cmd in steps:
         ctx.progress(stage, frac)
         _run_cancellable(cmd, ctx)
+    if not (py.exists() and models.downloaded(models.OFFERED.id)):
+        raise RuntimeError(f"the download ended, but {models.OFFERED.name} isn't where it should be; try again")
     ctx.progress("tier2:done", 0.99)
-    return {"installed": py.exists() and models.downloaded(models.OFFERED.id), "model": models.OFFERED.id}
+    return {"installed": True, "model": models.OFFERED.id}
 
 
 def _run_cancellable(cmd: list[str], ctx: JobContext) -> None:

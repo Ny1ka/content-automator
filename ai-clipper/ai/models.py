@@ -26,8 +26,14 @@ EARLIER = LocalModel("mlx-community/Qwen3.5-2B-4bit", "Qwen3.5 2B", 2.4, 0)
 
 
 def _hub() -> Path:
-    home = os.environ.get("HF_HOME")
-    return (Path(home) if home else Path.home() / ".cache" / "huggingface") / "hub"
+    """Where Hugging Face keeps downloads: the same settings, in the same order, as its own library."""
+    for name in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
+        if at := os.environ.get(name):
+            return Path(at).expanduser()
+    if home := os.environ.get("HF_HOME"):
+        return Path(home).expanduser() / "hub"
+    cache = os.environ.get("XDG_CACHE_HOME")
+    return (Path(cache).expanduser() if cache else Path.home() / ".cache") / "huggingface" / "hub"
 
 
 def downloaded(model_id: str) -> bool:
@@ -68,8 +74,13 @@ def fits(model: LocalModel) -> bool:
     return memory_gb() >= model.needs_gb
 
 
+def usable(model_id: str) -> bool:
+    """It's here, and this Mac has the memory for it."""
+    return downloaded(model_id) and (model_id != OFFERED.id or fits(OFFERED))
+
+
 def in_use() -> LocalModel:
     """The model to run: the offered one, or the earlier one on a Mac that has only that."""
-    if not (downloaded(OFFERED.id) and fits(OFFERED)) and downloaded(EARLIER.id):
+    if not usable(OFFERED.id) and downloaded(EARLIER.id):
         return EARLIER
     return OFFERED

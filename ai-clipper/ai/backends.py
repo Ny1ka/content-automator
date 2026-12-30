@@ -14,7 +14,7 @@ from typing import Any, Protocol
 
 from index.paths import data_root
 
-from .models import OFFERED, downloaded
+from .models import OFFERED, usable
 
 log = logging.getLogger("ai.backends")
 
@@ -112,7 +112,7 @@ class MlxVlmBackend:
         self._timer: threading.Timer | None = None
 
     def available(self) -> bool:
-        return tier2_python().exists() and downloaded(self.model_id)
+        return tier2_python().exists() and usable(self.model_id)
 
     def _ensure(self) -> subprocess.Popen[str]:
         if self._proc is not None and self._proc.poll() is None:

@@ -18,6 +18,8 @@ from engine.settings import ModelRouter, Settings, ai_config
 def mac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A big Mac with nothing downloaded."""
     monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
+    for name in ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CA_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(models, "memory_gb", lambda: 36.0)
     return tmp_path
@@ -98,3 +100,16 @@ def test_memory_is_counted_the_way_apple_writes_it(monkeypatch: pytest.MonkeyPat
     sizes = {"SC_PAGE_SIZE": 16384, "SC_PHYS_PAGES": 24 * 1024**3 // 16384}
     monkeypatch.setattr("os.sysconf", sizes.__getitem__)
     assert models.memory_gb() == 24 and models.fits(models.OFFERED)
+
+
+def test_reading_a_stream_uses_the_model_this_mac_has(mac: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from index.stages import _context_router  # pyright: ignore[reportPrivateUsage]
+
+    runs(mac)
+    put(mac, models.EARLIER)
+    assert _context_router(["tier2"]).backends["tier2"].model_id == models.EARLIER.id
+    put(mac, models.OFFERED)
+    assert _context_router(["tier2"]).backends["tier2"].model_id == models.OFFERED.id
+    monkeypatch.setattr(models, "memory_gb", lambda: 16.0)  # the disk came from a bigger Mac
+    assert _context_router(["tier2"]).backends["tier2"].model_id == models.EARLIER.id
+    assert not MlxVlmBackend(models.OFFERED.id).available()

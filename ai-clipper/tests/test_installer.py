@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, cast
 
@@ -61,6 +62,11 @@ def test_an_installed_copy_finds_its_bundled_uv(tmp_path: Path, monkeypatch: pyt
     assert panel_api.find_uv() is None
 
 
+def _no_hf_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("HF_HOME", "HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "XDG_CACHE_HOME"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def _whisper(home: Path, size: str, files: tuple[str, ...] = ("config.json", "tokenizer.json", "model.bin")) -> Path:
     snap = home / f".cache/huggingface/hub/models--Systran--faster-whisper-{size}/snapshots/abc"
     snap.mkdir(parents=True, exist_ok=True)
@@ -72,7 +78,7 @@ def _whisper(home: Path, size: str, files: tuple[str, ...] = ("config.json", "to
 def test_speech_is_ready_only_with_both_models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from engine import panel_api
 
-    monkeypatch.delenv("HF_HOME", raising=False)
+    _no_hf_settings(monkeypatch)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     def status() -> tuple[bool, float]:
@@ -93,7 +99,7 @@ def test_the_speech_download_gets_whats_missing_and_can_be_stopped(
 ) -> None:
     from engine import panel_api
 
-    monkeypatch.delenv("HF_HOME", raising=False)
+    _no_hf_settings(monkeypatch)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     _whisper(tmp_path, "medium")
     ran: list[str] = []
@@ -115,7 +121,7 @@ def test_the_speech_download_gets_whats_missing_and_can_be_stopped(
 def test_a_speech_model_thats_here_is_loaded_from_its_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     t: Any = importlib.import_module("transcription.transcribe")  # the package has a function by that name
 
-    monkeypatch.delenv("HF_HOME", raising=False)
+    _no_hf_settings(monkeypatch)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     snap = _whisper(tmp_path, "small")
     loaded: list[str] = []
@@ -136,3 +142,31 @@ def test_a_speech_model_thats_here_is_loaded_from_its_folder(tmp_path: Path, mon
         with pytest.raises(Stop):
             t.transcribe("a.mp4", model_size=size, force=True)
     assert loaded == [str(snap), "medium"]  # one from disk, one by name (which downloads it)
+
+
+def test_a_download_that_leaves_nothing_is_a_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from engine import panel_api
+
+    _no_hf_settings(monkeypatch)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    def nothing(_cmd: list[str], _ctx: object) -> None: ...
+
+    monkeypatch.setattr(panel_api, "_run_cancellable", nothing)
+
+    class Ctx:
+        def progress(self, *_: object) -> None: ...
+
+    with pytest.raises(RuntimeError, match="try again"):
+        panel_api.run_install_speech(cast(Any, Ctx()))
+
+
+def test_models_are_looked_for_where_hugging_face_keeps_them(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from ai.models import _hub  # pyright: ignore[reportPrivateUsage]
+
+    _no_hf_settings(monkeypatch)
+    for name in ("XDG_CACHE_HOME", "HF_HOME", "HUGGINGFACE_HUB_CACHE", "HF_HUB_CACHE"):  # each beats the one before
+        monkeypatch.setenv(name, str(tmp_path / name))
+        code = "from huggingface_hub import constants; print(constants.HF_HUB_CACHE)"
+        theirs = subprocess.run([sys.executable, "-c", code], check=True, text=True, capture_output=True).stdout
+        assert str(_hub()) == theirs.strip(), name

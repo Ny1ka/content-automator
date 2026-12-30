@@ -25,7 +25,7 @@ from pydantic import ValidationError
 from index.paths import data_root
 
 from .backends import AppleFoundationBackend, Backend, BackendUnavailable, CloudBackend, MlxVlmBackend
-from .models import OFFERED
+from .models import in_use
 from .task import Result, T, Task, Tier, estimate_tokens
 
 log = logging.getLogger("ai.router")
@@ -36,7 +36,7 @@ class AIConfig:
     order: tuple[Tier, ...] = ("tier1", "tier2", "tier0")
     tier3_enabled: bool = False
     tier3_provider: str = "anthropic"
-    tier2_model: str = OFFERED.id
+    tier2_model: str = field(default_factory=lambda: in_use().id)  # the one this Mac has
     tier2_idle_s: float = 300.0
     cache_path: Path | None = None
     disabled: bool = False  # "AI off": everything is Tier 0
