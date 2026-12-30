@@ -141,7 +141,9 @@ def stage_menubar(root: Path) -> None:
     """The Tauri app, built from panel/ (needs Rust: `. ~/.cargo/env`)."""
     if shutil.which("cargo") is None:
         raise SystemExit("the menu-bar app needs Rust (cargo isn't on PATH); or pass --no-menubar")
-    _run(["pnpm", "exec", "tauri", "build"], cwd=REPO / "panel")
+    # Rust keeps source paths for its crash messages: not the ones on this Mac, with someone's name in them.
+    flags = f"{os.environ.get('RUSTFLAGS', '')} --remap-path-prefix={Path.home()}=/build".strip()
+    _run(["pnpm", "exec", "tauri", "build"], cwd=REPO / "panel", env={**os.environ, "RUSTFLAGS": flags})
     built = REPO / "panel" / "src-tauri" / "target" / "release" / "bundle" / "macos" / MENUBAR_APP
     shutil.copytree(built, root / "Applications" / MENUBAR_APP, symlinks=True)
 

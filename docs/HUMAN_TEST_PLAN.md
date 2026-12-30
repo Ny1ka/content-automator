@@ -202,6 +202,9 @@ you below: logging out and in, and the Resolve panel inside Resolve.
 
 ## Phase 8: the chat UI
 
+Install `dist/ContentAutomator-0.2.0.pkg` first (Phase 7 above says how). It goes over the 0.1.0 that's there and keeps your
+edits and settings: each earlier edit should have its own chat.
+
 ### The panel's window (ADR 0041; tested only against a stand-in for Resolve)
 
 - [ ] **Opening Resolve** with the panel free: it slides over and attaches to the window with the timeline, not
