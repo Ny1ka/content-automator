@@ -328,6 +328,8 @@ class Facts:
 def source_label(videos: list[Video], *, added: bool = False, now: datetime | None = None, day: str = "") -> str:
     """How to say which footage: "your last 3 streams", "last night's stream", "the stream you added"."""
     n = len(videos)
+    if all("twitch_clips" in Path(v.path).parts for v in videos):
+        return "that clip" if n == 1 else f"those {n} clips"
     if added:
         return "the video you added" if n == 1 else f"the {n} videos you added"
     if day:

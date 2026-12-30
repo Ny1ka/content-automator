@@ -48,7 +48,7 @@ def test_no_guidance_means_the_best_moment_in_the_styles_shape() -> None:
 
 def test_style_words_never_become_the_search() -> None:
     u = understand("lots of zooms and memes, small text")
-    assert u.which is None and u.style == ["text smaller"] and u.unread
+    assert u.which is None and u.style == ["more zooms", "memes", "text smaller"]
 
 
 def test_a_format_the_style_cant_make_is_said_not_ignored() -> None:

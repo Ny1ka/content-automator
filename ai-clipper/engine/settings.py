@@ -11,7 +11,7 @@ import json
 import os
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 SCHEMA = 1
 RESOURCE_MODES = ("background", "balanced", "fast")
@@ -123,3 +123,30 @@ def ai_config(root: Path | None = None) -> Any:
     on = Settings(r).get()["ai"]
     order: list[Tier] = [t for t in ("tier1", "tier2") if on[t]]
     return AIConfig(order=(*order, "tier0"), cache_path=r / "ai_cache.sqlite")
+
+
+class ModelRouter:
+    """The on-device models the switches in Settings allow, as they are now. One for each data folder: the chat and the
+    changes to an edit share it, so a model that has been loaded stays warm and is never loaded twice."""
+
+    _all: ClassVar[dict[Path, ModelRouter]] = {}
+
+    def __init__(self, settings: Settings, root: Path) -> None:
+        self._settings = settings
+        self._root = root
+        self._lock = threading.Lock()
+        self._made: tuple[Any, Any] | None = None  # (the switches it was made for, the router)
+
+    @classmethod
+    def of(cls, settings: Settings, root: Path) -> ModelRouter:
+        return cls._all.setdefault(root, cls(settings, root))
+
+    def __call__(self) -> Any:
+        from ai.router import Router
+
+        on = self._settings.get()["ai"]
+        with self._lock:
+            if self._made is None or self._made[0] != on:
+                cfg = ai_config(self._root)
+                self._made = (on, None if cfg.disabled else Router(cfg))
+            return self._made[1]

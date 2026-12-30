@@ -6,6 +6,8 @@
 - `polish.request`: a plan (or a question, or "nothing to change") for a request on a range, or for `parts`:
   [{in_s, out_s, text, targets?, answers?}], one plan for all of them (without in_s and out_s: the whole
   edit). `ai: false`: what the rules can't read is left out, for a caller that has already used its model call.
+- `polish.essentials`: the edits people ask for most (cut that part, no silence, no ums), read from a message and found
+  in the edit: {parts, missing, adds, rest}. The parts go to `polish.request`.
 - `polish.apply`: a `polish.apply` job: the next version, patched into Resolve or rendered with FFmpeg.
 - `polish.discard`, `polish.versions`, `polish.revert`: the plan card's Discard, the VersionList, undo.
 - `polish.suggestions`, `polish.dismiss`: preset changes proposed from repeated corrections (M6.6).
@@ -20,9 +22,10 @@ from pathlib import Path
 from typing import Any
 
 from edit_ir import EditIR, Span, seconds_to_frames
+from polish.essentials import read
 from polish.parts import Part, replay
 
-from .polish import PlanOutOfDate, PolishService, Selection
+from .polish import CUT_IT, CUT_PAUSES, PlanOutOfDate, PolishService, Selection
 from .settings import Settings
 from .worker import JobContext
 
@@ -87,6 +90,36 @@ def request(svc: PolishService, p: dict[str, Any]) -> dict[str, Any]:
     around = Selection(sels[0].job, sels[0].deliverable, sels[0].version, span)
     text = str(p.get("text") or "; ".join(x.text for x in parts))
     return svc.request_parts(around, parts, text, ai=p.get("ai") is not False)
+
+
+def essentials(svc: PolishService, p: dict[str, Any]) -> dict[str, Any]:
+    """{job, deliverable, version, text, within?: [[in_s, out_s]]} → what to cut and where, in seconds. `group`: the
+    parts of one change ("cut every um"), with its label. `rest`: the words that ask for something else."""
+    from chat.wording import named
+    from styles.include import in_edit
+
+    got = read(str(p["text"]), named)
+    sel = _selection(svc, {"in_s": 0.0, "out_s": float("inf"), **{k: p[k] for k in ("job", "deliverable", "version")}})
+    adds = [e for e in got.asks if e.kind == "add"]
+    cuts = [e for e in got.asks if e.kind != "add"]
+    there = in_edit(svc.load(sel)) if adds else set[str]()
+    within: list[list[float]] = p.get("within") or []
+    found = svc.locate_cuts(sel, cuts, got.kept, [(float(a), float(b)) for a, b in within])
+    parts: list[dict[str, Any]] = []
+    for c in found.cuts:
+        label, detail = found.labels[c.group]
+        one = {"text": CUT_IT, "said": c.said, "in_s": c.start, "out_s": c.end}
+        parts.append({**one, "group": c.group, "label": label, "detail": detail})
+    for a, b in found.silence:
+        parts.append({"text": CUT_PAUSES, "said": found.silence_said, "in_s": a, "out_s": b})
+    return {
+        "parts": parts,
+        "missing": [what for _, what in found.missing],
+        "too_much": found.too_much,
+        "adds": [e.about for e in adds if e.about not in there],
+        "rest": ", ".join([*(e.said for e in adds if e.about in there), *([got.rest] if got.rest else [])]),
+        "asked": bool(cuts or got.kept),
+    }
 
 
 def selection(svc: PolishService, p: dict[str, Any], reader: Any = read_resolve_selection) -> dict[str, Any]:
@@ -344,7 +377,9 @@ def feedback_dir(settings: Settings, slug: str) -> Path:
     return settings.folder("styles") / slug
 
 
-def register_polish(daemon: Any, engine: Any, settings: Settings, *, router: Any = None) -> PolishService:
+def register_polish(
+    daemon: Any, engine: Any, settings: Settings, *, router: Callable[[], Any] = lambda: None
+) -> PolishService:
     from .media_api import make_finder
 
     def view_for(vod: str) -> Any:
@@ -396,6 +431,7 @@ def register_polish(daemon: Any, engine: Any, settings: Settings, *, router: Any
     methods: dict[str, Callable[[dict[str, Any]], Any]] = {
         "polish.offered": offered,
         "polish.selection": lambda p: selection(svc, p),
+        "polish.essentials": lambda p: essentials(svc, p),
         "polish.request": lambda p: request(svc, p),
         "polish.apply": submit_apply,
         "polish.discard": lambda p: svc.discard(str(p["plan_id"])),

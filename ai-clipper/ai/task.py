@@ -39,6 +39,7 @@ class Task(Generic[T]):
     output: type[T]
     fallback: Callable[[Mapping[str, Any]], T]
     tiers: tuple[Tier, ...] = ("tier1", "tier2", "tier3")
+    models: tuple[str, ...] = ()  # only these, when others were tested and do worse than the fallback; else any
     needs_image: bool = False
     max_input_tokens: int = 3000
     max_output_tokens: int = 256
@@ -47,6 +48,8 @@ class Task(Generic[T]):
     # property -> input key holding the allowed values for this call (e.g. the option ids code prepared).
     # Guided generation then cannot produce anything else.
     dynamic_enums: Mapping[str, str] = field(default_factory=lambda: dict[str, str]())
+    # the whole schema, for an answer whose keys depend on the inputs (one per line of a transcript)
+    schema: Callable[[Mapping[str, Any]], dict[str, Any]] | None = None
 
     def __post_init__(self) -> None:
         if not _PROMPT_NAME.match(self.prompt):
@@ -74,6 +77,8 @@ class Task(Generic[T]):
 
     def json_schema(self, inputs: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Flat JSON schema for guided generation (no $defs/titles: the on-device model wants it simple)."""
+        if self.schema is not None and inputs is not None:
+            return self.schema(inputs)
         schema = self.output.model_json_schema()
         props: dict[str, Any] = {}
         for k, v in schema.get("properties", {}).items():

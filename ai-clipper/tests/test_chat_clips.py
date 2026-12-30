@@ -5,7 +5,6 @@ small made-up stream. Reading a video and building an edit are faked; finding, r
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -374,9 +373,7 @@ def test_what_was_agreed_to_is_kept_while_its_read(chat: Chat) -> None:
     assert chat.says(t)[-1].startswith("It comes up here:")
 
 
-def test_markers_come_from_the_link_that_was_given(night: Chat, monkeypatch: pytest.MonkeyPatch) -> None:
-    start = datetime(2026, 12, 20, 21, 4, 11).timestamp()
-    monkeypatch.setitem(night.daemon.methods, "twitch.stream", lambda p: {"start": start, "duration_s": HOUR})
+def test_markers_come_from_the_link_that_was_given(night: Chat) -> None:
     video = night.tmp / "vods" / "2026-12-20 21-04-11.mp4"
 
     def read(ctx: JobContext) -> dict[str, Any]:
@@ -385,7 +382,7 @@ def test_markers_come_from_the_link_that_was_given(night: Chat, monkeypatch: pyt
         return {"vod_hash": "x"}
 
     night.engine.register("index", read)
-    t = night.send("where are my markers? https://www.twitch.tv/videos/123456")
+    t = night.send("where are my markers from last night? https://www.twitch.tv/videos/123456")
     assert night.says(t)[-1] == "I'll get your markers from Twitch first."
     night.work()
     assert "11:40  the clutch" in night.says(t)[-1]
@@ -393,58 +390,20 @@ def test_markers_come_from_the_link_that_was_given(night: Chat, monkeypatch: pyt
     old = json.loads(kept.read_text())
     del old["offset_s"]  # read before its times were made the recording's own
     kept.write_text(json.dumps(old))
-    t = night.send("where are my markers? https://www.twitch.tv/videos/123456")
+    t = night.send("where are my markers from last night? https://www.twitch.tv/videos/123456")
     assert night.says(t)[-1] == "I'll get your markers from Twitch first."
 
 
-# ------------------------------------------------------------------ a link to Twitch
+# ------------------------------------------------------------------ a link to a whole stream
 
 
-def test_a_twitch_link_finds_this_macs_recording(night: Chat, monkeypatch: pytest.MonkeyPatch) -> None:
-    night.vod("2026-12-10 20-00-00.mp4")
-    start = datetime(2026, 12, 20, 21, 2).timestamp()
-    page = {"start": start, "duration_s": HOUR}
-    monkeypatch.setitem(night.daemon.methods, "twitch.stream", lambda p: page)
+def test_a_whole_stream_is_never_downloaded(night: Chat) -> None:
     t = night.send("https://www.twitch.tv/videos/123456 find the best clips")
-    assert night.says(t)[-1].startswith("I'll look through your Dec 20 stream")
+    assert night.says(t)[-1].startswith("I don't download whole streams from Twitch")
+    assert not night.jobs("chat.clips") and not night.jobs("twitch.clip")
+    t = night.send("find the best clips from last night https://www.twitch.tv/videos/123456")  # a recording they have
     [job] = night.jobs("chat.clips")
     assert job.params["twitch_vod"] == "123456" and job.params["footage"][0].endswith("2026-12-20 21-04-11.mp4")
-    page["start"] = datetime(2026, 12, 1, 9, 0).timestamp()
-    t = night.send("https://www.twitch.tv/videos/99 find the best clips")
-    assert "That stream is from Dec 1, and I don't see a recording of it" in night.says(t)[-1]
-
-
-def test_a_twitch_link_without_a_connection(night: Chat, monkeypatch: pytest.MonkeyPatch) -> None:
-    def no(_: dict[str, Any]) -> Any:
-        raise ValueError("Twitch isn't connected")
-
-    monkeypatch.setitem(night.daemon.methods, "twitch.stream", no)
-    night.vod("2026-12-10 20-00-00.mp4")
-    t = night.send("https://www.twitch.tv/videos/123456 find the best clips")
-    assert night.says(t)[-1].startswith("I can't tell which of your recordings that Twitch link is.")
-    assert not night.jobs("chat.clips")
-
-
-def test_the_only_recording_is_asked_about_not_assumed(night: Chat, monkeypatch: pytest.MonkeyPatch) -> None:
-    def no(_: dict[str, Any]) -> Any:
-        raise ValueError("Twitch isn't connected")
-
-    monkeypatch.setitem(night.daemon.methods, "twitch.stream", no)
-    t = night.send("https://www.twitch.tv/videos/123456 find the best clips")
-    assert night.says(t)[-1].endswith("Is it that one?") and not night.jobs("chat.clips")
-    night.send("yes", t)
-    [job] = night.jobs("chat.clips")
-    assert job.params["twitch_vod"] == "123456"
-
-
-def test_a_recording_without_a_date_in_its_name(night: Chat, monkeypatch: pytest.MonkeyPatch) -> None:
-    f = night.vod("stream.mp4")
-    end = datetime(2026, 12, 8, 23, 0).timestamp()
-    os.utime(f, (end, end))
-    page = {"start": end - 9000, "duration_s": 9000.0}
-    monkeypatch.setitem(night.daemon.methods, "twitch.stream", lambda p: page)
-    t = night.send("https://www.twitch.tv/videos/5 find the best clips")
-    assert night.jobs("chat.clips")[-1].params["footage"] == [str(f.resolve())], night.says(t)
 
 
 def test_where_a_recording_and_a_stream_line_up() -> None:

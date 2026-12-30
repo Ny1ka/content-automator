@@ -165,7 +165,7 @@ def test_the_empty_spots_are_those_of_the_version_shown(tmp_path: Path, monkeypa
     import importlib
 
     from edit_ir import MediaInsert
-    from engine.edit import restyle_and_render
+    from engine.edit import Understanding, restyle_and_render
     from styles.store import PresetStore
 
     ir = fixture_ir()
@@ -187,9 +187,9 @@ def test_the_empty_spots_are_those_of_the_version_shown(tmp_path: Path, monkeypa
     )
     settings = Settings(tmp_path)
     store = PresetStore(tmp_path / "styles")
-    out = restyle_and_render(svc, result, [], settings, store, "shorts_9x16")
+    out = restyle_and_render(svc, result, Understanding(), settings, store, "shorts_9x16")
     assert [s["query"] for s in out["slots"]] == ["Lisbon", "Neymar"]  # one was empty already
-    out = restyle_and_render(svc, result, ["no memes"], settings, store, "shorts_9x16")
+    out = restyle_and_render(svc, result, Understanding(style=["no memes"]), settings, store, "shorts_9x16")
     assert out["applied"] == ["no memes"] and out["slots"] == []
 
 

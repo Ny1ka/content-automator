@@ -18,7 +18,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from media.links import clip_slug
+
 from . import answer, steps
+from .clip_links import fetch_first, here, split_links
 from .facts import Facts
 from .intent import settle
 from .refer import one_of
@@ -49,6 +52,7 @@ class Turn:
     refs: list[str] = field(default_factory=lambda: list[str]())
     twitch: str | None = None
     ranges: list[dict[str, Any]] = field(default_factory=lambda: list[dict[str, Any]]())
+    clips: list[str] = field(default_factory=lambda: list[str]())  # links to Twitch clips that aren't here yet
 
     @property
     def args(self) -> dict[str, Any]:
@@ -230,7 +234,7 @@ class ChatService:
                 if not turn.route.sure:
                     self._ask_which(turn)
                 else:
-                    self._handlers[turn.route.intent](self, turn)
+                    self._handle(turn)
             except KeyError as err:
                 if err.args == (thread_id,):  # the chat was deleted meanwhile
                     return
@@ -253,7 +257,11 @@ class ChatService:
             refs=reply.refs or turn.refs,
             twitch=reply.twitch or turn.twitch,
         )
-        self._handlers[redo.intent](self, turn)
+        self._handle(turn)
+
+    def _handle(self, turn: Turn) -> None:
+        if not fetch_first(self, turn):
+            self._handlers[turn.route.intent](self, turn)
 
     def answer_as(self, thread_id: str, message_id: str, redo: Route) -> None:
         """Answer an earlier message now that what it was waiting for is there."""
@@ -261,7 +269,7 @@ class ChatService:
             m = self.store.message(message_id)
         except KeyError:
             return
-        self._handlers[redo.intent](self, self._turn(self.store.thread(thread_id), m, redo))
+        self._handle(self._turn(self.store.thread(thread_id), m, redo))
 
     def _turn(self, t: Thread, m: Message, redo: Route | None = None) -> Turn:
         none: Part = {}
@@ -271,7 +279,8 @@ class ChatService:
         text, links = _links(text)
         more, link = _twitch(links)
         ranges: list[dict[str, Any]] = [r for x in m.parts if x["type"] == "range" for r in x["ranges"]]
-        turn = Turn(t, m, Route("help"), text, _strings(files.get("footage")), [*refs, *more], twitch or link, ranges)
+        clips, refs = split_links(text, [*refs, *more])
+        turn = Turn(t, m, Route("help"), text, _strings(files.get("footage")), refs, twitch or link, ranges, clips)
         ctx = self.context(t, turn)
         r = redo or route(text, ctx)
         made: list[dict[str, Any]] = t.state.get("made") or []
@@ -281,7 +290,9 @@ class ChatService:
             turn = replace(turn, thread=t)
         if not r.sure:
             r = settle(text, ctx, r, self._router())
-        return replace(turn, route=r)
+        if clips and not text and redo is None:  # a clip and nothing else: edit it
+            r = Route("edit")
+        return here(self, replace(turn, route=r))
 
     def context(self, t: Thread, turn: Turn | None = None) -> Context:
         from .changes import busy, open_plan
@@ -308,7 +319,7 @@ class ChatService:
             offered=bool(s.get("offered")),
             working=bool(s.get("job") or s.get("waiting")),
             changing=busy(self, t),
-            footage_added=bool(turn and turn.footage),
+            footage_added=bool(turn and (turn.footage or turn.clips)),
             refs_added=bool(turn and turn.refs),
         )
 
@@ -673,7 +684,8 @@ class ChatService:
     def _file(self, path: str, *, ref: bool = False) -> dict[str, Any]:
         out: dict[str, Any] = {"name": Path(path).name or path, "meta": "Style to copy" if ref else "", "ref": ref}
         if path.startswith("http"):
-            return {**out, "name": path.split("://", 1)[-1][:80]}
+            meta = "Twitch clip" if clip_slug(path) else out["meta"]
+            return {**out, "name": path.split("://", 1)[-1][:80], "meta": meta}
         if not ref:
             try:
                 f = Path(path)

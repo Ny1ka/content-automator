@@ -21,6 +21,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from polish.essentials import Essential
+
 from .api import eta_from_rate
 from .jobs import InvalidTransition
 
@@ -36,6 +38,8 @@ LIGHT_STAGES = {"silences", "sounds", "twitch", "context"}
 # Source seconds per output second: pass 1 trims pauses, so a 60 s short needs a bit more than 60 s of
 # stream. Starting value, not fitted (the m45 builds trimmed 8–22%).
 TRIM_ALLOWANCE = 1.15
+LONG_S = 150.0  # and in footage longer than this, "only the part where I win" has to be found first
+WHOLE_S = 90.0  # footage this short was picked already (a Twitch clip is a minute at most): all of it is the moment
 SHORT_DEFAULT_S = (15.0, 60.0)  # a clip query without a length: at least / at most
 
 _NUMBERS = {"one": 1, "a": 1, "an": 1, "two": 2, "three": 3, "four": 4, "five": 5, "a couple of": 2, "a few": 3}
@@ -45,7 +49,8 @@ FORMATS: list[tuple[str, str]] = [
     ("square", r"\b(square|1 ?[:x] ?1|instagram post)\b"),
     (
         "long",
-        r"\b(long[- ]?form|long video|full video|youtube video|yt video|16 ?[:x] ?9|horizontal|landscape|widescreen)\b",
+        r"\b(long[- ]?form|long video|full video|youtube video|yt video|16 ?[:x] ?9|horizontal|landscape|widescreen|"
+        r"wide(?: (?:frame|screen|format|one|version))?(?! open))\b",
     ),
     ("short", r"\b(shorts?|tik ?toks?|reels?|vertical|portrait|9 ?[:x] ?16|clips?)\b"),
 ]
@@ -87,8 +92,11 @@ class Understanding:
     which: str | None = None  # words to find the part by
     style: list[str] = field(default_factory=lambda: list[str]())  # clauses for polish ("captions bigger")
     unread: list[str] = field(default_factory=lambda: list[str]())  # clauses nothing understood
+    asked: str = ""  # the words without the cuts: "cut the part about the music" doesn't ask for music
     notes: list[str] = field(default_factory=lambda: list[str]())  # plain-language caveats for the panel
     chips: list[Chip] = field(default_factory=lambda: list[Chip]())
+    cuts: list[Essential] = field(default_factory=lambda: list[Essential]())  # done once it's made: `polish.places`
+    kept: list[Essential] = field(default_factory=lambda: list[Essential]())  # parts no cut may touch
 
     def to_json(self) -> dict[str, Any]:
         return asdict(self)
@@ -206,16 +214,33 @@ def _which(t: str) -> tuple[str | None, str | None, str]:
     return None, None, t
 
 
-def understand(guidance: str, *, style_aspect: str | None = None) -> Understanding:
-    """What the sentence asks for. `style_aspect`: the chosen style's, for the format chip."""
+def _to_find(asks: Sequence[Essential], rest: str) -> list[Essential]:
+    """In hours of footage, "only the part where I win" says what to look for, and so does "cut the part where I win"
+    when that's the whole message. In a clip, or once a part was picked, they are cuts."""
+    bare = len(asks) == 1 and not rest and re.match(r"(?:(?:please|can you|pls|just) )*cut (?!out\b)", asks[0].said)
+    return [e for e in asks if e.about and (e.kind == "keep" or bare and e.kind == "cut")]
+
+
+def understand(guidance: str, *, style_aspect: str | None = None, long: bool = False) -> Understanding:
+    """What the sentence asks for. `style_aspect`: the chosen style's, for the format chip. `long`: it's about more
+    footage than an edit is long, so a part has to be found in it first."""
+    from chat.wording import named
+    from polish.essentials import is_look, read
     from styles.include import without_asks
 
     text = re.sub(r"\s+", " ", (guidance or "").strip())[:MAX_GUIDANCE]
     u = Understanding()
     lowered = text.lower().replace("’", "'")
+    essential = read(lowered, named)
+    find = _to_find(essential.asks, essential.rest) if long else []
+    u.cuts = [e for e in essential.asks if e.kind != "add" and e not in find]
+    u.kept = essential.kept
+    u.style = [e.said for e in essential.asks if e.kind == "add"]
+    u.asked = ", ".join(x for x in (*u.style, essential.rest) if x)
+    lowered = ", ".join([*([essential.rest] if essential.rest else []), *(e.whole for e in find)])
     rest: list[str] = []
     for clause in _clauses(lowered):
-        if _style_clause(_plain(clause)):
+        if _style_clause(_plain(clause)) or is_look(clause):
             u.style.append(_plain(clause))
             continue
         rest.append(clause)
@@ -262,6 +287,7 @@ def understand(guidance: str, *, style_aspect: str | None = None) -> Understandi
         u.chips.append(Chip("range", "search", which_label or _sentence(u.which)))
     elif not u.chips or (len(u.chips) == 1 and fmt):
         u.chips.append(Chip("range", "search", "The best moment"))
+    u.chips += [Chip("clip", "layers", _sentence(e.said)) for e in u.cuts]
     u.chips += [_style_chip(c) for c in u.style]
     return u
 
@@ -319,6 +345,11 @@ def picked_moments(
     return out
 
 
+def whole(u: Understanding, durations: Sequence[float]) -> bool:
+    """Clips to edit as they are: there's nothing to look for in them."""
+    return bool(durations) and max(durations) <= WHOLE_S and not u.which and not u.length_s
+
+
 def find_moments(views: Any, u: Understanding, fmt: str) -> tuple[list[Moment], list[Moment]]:
     """(the moments to edit, other matches to offer), from one VOD or several (a folder). Shorts come from
     the detected candidates, steered by the description; long-form from segments. Across VODs, the
@@ -330,6 +361,8 @@ def find_moments(views: Any, u: Understanding, fmt: str) -> tuple[list[Moment], 
     vs: list[Any] = list(views) if isinstance(views, list | tuple) else [views]  # pyright: ignore[reportUnknownArgumentType]
     short = fmt != "long"
     durs = [float(v.duration) for v in vs]
+    if whole(u, durs):
+        return [Moment(0.0, d, "", source=vi) for vi, d in enumerate(durs)][: max(u.count, len(vs))], []
     hits: list[dict[str, Any]] = []
     if u.which:
         try:
@@ -386,6 +419,8 @@ def find_moments(views: Any, u: Understanding, fmt: str) -> tuple[list[Moment], 
     for m in picked:
         if all(m.source != o.source or m.end <= o.start or m.start >= o.end for o in distinct):
             distinct.append(m)
+    if not distinct and durs and max(durs) <= WHOLE_S:  # nothing stands out in a clip: then it's all of it
+        distinct = [Moment(0.0, d, "", source=vi) for vi, d in enumerate(durs)]
     return distinct[: u.count], distinct[u.count : u.count + 2]
 
 
@@ -652,6 +687,8 @@ def run_edit(
         paths, root=engine.root, light=light, twitch_vod=p.get("twitch_vod"), report=reading
     )
     views = [engine.view(f) for f in readable]
+    if not p.get("window") and not picked and max((float(v.duration) for v in views), default=0.0) > LONG_S:
+        u = understand(str(p.get("guidance") or ""), style_aspect=None if plain else aspect, long=True)
 
     # 3. the part
     ctx.progress("edit:find", span_learn + 0.46)
@@ -675,7 +712,7 @@ def run_edit(
     target = where_to_build(str(p.get("target", "auto")), settings.get()["resolve"], running)
     resolve, render_with = plan_target(target, running)
 
-    adjust = includes(settings, store, str(p.get("guidance") or ""))
+    adjust = includes(settings, store, u.asked)
     deliverables: list[dict[str, Any]] = []
     a0 = span_learn + 0.5
     ready: set[int] = set() if light else set(range(len(views)))
@@ -695,7 +732,7 @@ def run_edit(
             views[m.source] = engine.view(readable[m.source])
             ready.add(m.source)
         view = views[m.source]
-        restyle = bool(u.style)
+        restyle = bool(u.style or u.cuts)
         results = build(
             view,
             presets=[slug],
@@ -725,7 +762,7 @@ def run_edit(
             d = _deliverable(r)
             if restyle:
                 report("restyle", base + (1 - base) * 0.65)
-                d |= restyle_and_render(polish(), r, u.style, settings, store, slug, adjust)
+                d |= restyle_and_render(polish(), r, u, settings, store, slug, adjust)
             if plain and d.get("style"):  # nothing was picked, so there's nothing to match or score
                 d["style"] = {k: v for k, v in d["style"].items() if k in ("measured", "issues", "warnings")}
             d["moment"] = m.to_json()
@@ -808,7 +845,11 @@ def render_version(ctx: Any, *, svc: Any, renders: Path) -> dict[str, Any]:
 
 def title_for(view: Any, m: Moment) -> str:
     """A title when the on-device labeller didn't run (a window, not a candidate): the moment's first full
-    sentence, short. The panel lets you rename it."""
+    sentence, short. A Twitch clip has a title already. The panel lets you rename it."""
+    from media.links import clip_title
+
+    if named := clip_title(str(view.manifest["vod"]["path"])):
+        return named
     segs: list[Any] = view.read_json("transcript.json")["segments"]
     for a, b, text in segs:
         t = re.sub(r"\s+", " ", str(text)).strip()
@@ -863,10 +904,10 @@ def _deliverable(r: Any) -> dict[str, Any]:
 
 
 def restyle_and_render(
-    svc: Any, r: Any, clauses: list[str], settings: Any, store: Any, slug: str, adjust: Any = None
+    svc: Any, r: Any, u: Understanding, settings: Any, store: Any, slug: str, adjust: Any = None
 ) -> dict[str, Any]:
-    """Apply the guidance's style changes to the whole edit through polish, then render and check that
-    version. A change polish can't make is reported, not fatal: the edit renders as built."""
+    """Make the cuts the guidance asks for, and its style changes to the whole edit, through polish. Then render and
+    check that version. A change that can't be made is reported, not fatal: the edit renders as built."""
     from compile.ffmpeg import compile_ffmpeg
     from edit_ir import Span
     from styles.check import check_output, learning_for
@@ -880,7 +921,11 @@ def restyle_and_render(
     sel = Selection(ir.job, r.deliverable, ir.version, Span(0, ir.duration))
     applied: list[str] = []
     skipped: list[dict[str, str]] = []
-    for clause in clauses:
+    if u.cuts:
+        applied, skipped = svc.make_cuts(sel, u.cuts, u.kept)
+        ir = svc.store.load(job, r.deliverable, svc.store.current(job, r.deliverable) or sel.version)
+        sel = Selection(ir.job, r.deliverable, ir.version, Span(0, ir.duration))
+    for clause in u.style:
         out = svc.request(sel, clause)
         if out.get("kind") == "plan" and out.get("plan_id"):
             _, ir, _path = svc.save(svc.take(str(out["plan_id"])))

@@ -552,9 +552,11 @@ def cmd_polish(a: argparse.Namespace, root: Path) -> int:
 
             return Engine(root).view(vod)
 
-    from .panel_api import _polish_router  # pyright: ignore[reportPrivateUsage]
+    from .settings import ModelRouter
 
-    svc = register_polish(_Daemon(), _Eng(), settings, router=None if a.no_ai else _polish_router(settings))
+    svc = register_polish(
+        _Daemon(), _Eng(), settings, router=(lambda: None) if a.no_ai else ModelRouter.of(settings, root)
+    )
     p: dict[str, Any] = {"job": a.job, "deliverable": a.deliverable, "version": a.version}
     p |= {"in_s": a.in_s, "out_s": a.out_s, "targets": a.target or []}
     out = svc.request(_selection(svc, p), a.text)

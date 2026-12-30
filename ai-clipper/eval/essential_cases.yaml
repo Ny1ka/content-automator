@@ -1,0 +1,712 @@
+transcripts:
+  t1:
+    - [0.0, 3.4, "uh we're tied and there's ten seconds left"]
+    - [4.2, 7.5, "their goalie came out way too far"]
+    - [8.3, 11.8, "there it is we won in overtime"]
+    - [13.3, 16.5, "hang on my kettle just clicked off"]
+    - [17.3, 21.0, "i left the lid open again like an idiot"]
+    - [22.5, 26.2, "the scoreboard says that was an own goal"]
+    - [27.1, 31.8, "i'm saving the replay before the lobby boots us"]
+    - [33.0, 36.0, "gg you lot played great"]
+  t2:
+    - [0.0, 3.6, "i put new switches in this keyboard last night"]
+    - [4.2, 7.6, "listen to that clack on the space bar"]
+    - [8.6, 12.1, "um the red backlight is stuck on full brightness"]
+    - [13.7, 16.8, "the guy next door started his leaf blower again"]
+    - [18.3, 21.5, "he's been doing the same strip of sidewalk for an hour"]
+    - [22.4, 25.2, "okay i'm binding push to talk to the side button"]
+    - [26.4, 30.5, "hold on can you hear me when i let go"]
+    - [31.2, 35.0, "sweet that actually worked"]
+    - [37.8, 41.2, "anyway who wants to queue for duos"]
+  t3:
+    - [0.0, 3.3, "quick thing from our sponsor drift drop"]
+    - [4.2, 8.3, "they sent me lemon electrolyte packets and the code is beatten"]
+    - [9.2, 12.0, "the link is pinned if you want to try them"]
+    - [13.5, 16.7, "okay this chart has a nasty triplet right here"]
+    - [17.8, 21.6, "uh i actually held the combo through the whole song"]
+    - [22.1, 26.7, "that's a full combo on the hardest chart in the pack"]
+    - [28.1, 30.5, "refresh the leaderboard real quick"]
+    - [31.6, 35.0, "damn i'm third in the region now"]
+  t4:
+    - [0.0, 3.5, "uh i nearly dropped my camera at the street market"]
+    - [4.5, 8.8, "i took both hands off it to catch this dumpling"]
+    - [9.8, 13.0, "the chili crisp went straight down my sleeve"]
+    - [14.4, 18.2, "then the parking meter ate my last two quarters"]
+    - [19.0, 22.0, "the screen still said insert coin"]
+    - [23.5, 27.5, "oh hey squidsquad thanks for bringing your crew over"]
+    - [28.3, 32.4, "if you're coming from that raid welcome in"]
+    - [33.2, 37.0, "i'll put the next match up in a sec"]
+  t5:
+    - [0.0, 3.2, "um this basement has exactly one working light"]
+    - [4.0, 7.5, "wait why is that shadow moving against the wall"]
+    - [9.6, 12.8, "holy crap it just ran right at me"]
+    - [14.0, 18.1, "this reminds me of babysitting my cousin eli"]
+    - [19.2, 23.5, "he used to hide in the laundry basket with a flashlight"]
+    - [24.8, 28.5, "hang on the drawer in my desk is squeaking again"]
+    - [29.2, 33.2, "there's a spare felt pad in there somewhere"]
+    - [34.2, 38.0, "right back into the basement we go"]
+  t6:
+    - [0.0, 8.5, "basically you restart from the bridge checkpoint and jump the fence to land behind the gate"]
+    - [9.4, 13.0, "that skips the whole uphill section of the run"]
+    - [14.2, 17.0, "uh that's my door buzzer give me a sec"]
+    - [20.0, 22.6, "back now it was the courier for upstairs"]
+    - [23.6, 27.0, "basically i forgot to start the split timer"]
+    - [27.9, 31.6, "the last split still says yesterday's time"]
+    - [32.7, 36.0, "i'll reset it when we load back in"]
+  t7:
+    - [0.0, 3.4, "that float just went all the way under"]
+    - [4.4, 7.8, "uh don't reel yet let it run a bit"]
+    - [8.5, 12.8, "that's a golden sturgeon no way"]
+    - [14.0, 17.0, "look at the hail hitting the window behind me"]
+    - [18.0, 22.3, "it's bouncing clear over the flower pots"]
+    - [23.2, 26.3, "the controller's been vibrating this whole time"]
+    - [27.2, 30.6, "i'm turning rumble off before it walks off the desk"]
+    - [31.5, 35.0, "okay my hands can finally stop buzzing"]
+  t8:
+    - [0.0, 3.5, "i finally finished the roof on the purple tower"]
+    - [4.2, 7.9, "it's all amethyst stairs even on the inside"]
+    - [8.9, 12.5, "you can see it from the other end of the server"]
+    - [13.7, 17.1, "uh the new shader dropped me to nineteen fps"]
+    - [18.1, 21.5, "my laptop sounds like it's about to take off"]
+    - [22.3, 26.2, "i'm flipping back to the default lighting"]
+    - [27.8, 31.7, "hang on mango climbed out of his terrarium again"]
+    - [32.7, 36.6, "he's a bearded dragon and he thinks he's a cat"]
+    - [38.0, 41.0, "okay he's back under his heat lamp"]
+  t9:
+    - [0.0, 3.1, "i put the grilled cheese back in for one more minute"]
+    - [4.0, 7.3, "the whole underside came out black"]
+    - [8.0, 11.7, "damn i could scrape it with a paint scraper"]
+    - [13.4, 16.8, "that's the smoke detector over the hall"]
+    - [17.5, 20.8, "i'm waving a magazine at it now"]
+    - [21.8, 25.0, "my brother just called to ask for my netflix password"]
+    - [26.0, 30.2, "he's still logged in on mum's tv so i don't get it"]
+    - [31.5, 35.0, "okay let's get back to the stream"]
+  t10:
+    - [0.0, 3.6, "run it back i'm picking the same fighter"]
+    - [4.7, 7.8, "he's not blocking low so i'm just sweeping"]
+    - [9.1, 12.6, "there we go round two is mine"]
+    - [13.7, 17.2, "my heavy punch button keeps sticking down"]
+    - [18.3, 21.8, "i spilled orange soda on this fight stick last week"]
+    - [23.0, 27.2, "oh come on it says opponent disconnected"]
+    - [28.0, 32.1, "damn it i waited all night for a runback"]
+    - [33.2, 37.0, "that's enough ranked for tonight"]
+  t11:
+    - [0.0, 3.4, "uh the face tracker thinks i'm looking straight up"]
+    - [4.3, 8.5, "my avatar's eyes are just gone behind her bangs"]
+    - [9.5, 12.7, "look there's one eyebrow halfway up the screen"]
+    - [14.3, 17.6, "i put my phone tripod on top of two shoeboxes"]
+    - [18.5, 22.5, "one of the boxes is caving in under the weight"]
+    - [23.8, 27.6, "the fix was to take off my blue light glasses"]
+    - [28.5, 32.4, "now it can see both my eyes again"]
+    - [33.3, 37.0, "first stream with normal eyebrows let's go"]
+  t12:
+    - [0.0, 3.1, "we are forty dollars away from the shelter goal"]
+    - [3.8, 7.5, "oh mia just chipped in forty herself"]
+    - [8.2, 11.7, "that's the whole fundraiser paid for damn"]
+    - [13.0, 16.5, "uh my inbox is filling up with receipt copies"]
+    - [17.5, 20.8, "i'll save them in a folder after the stream"]
+    - [22.4, 26.5, "entries for the prize draw close at midnight"]
+    - [27.4, 31.8, "the form locks by itself so don't leave it late"]
+    - [32.7, 36.0, "i'll read the winner tomorrow morning"]
+
+cases:
+  - id: e001
+    where: new
+    t: t1
+    text: "cut out the part about making tea and kill the dead air"
+    do: ["cut 13.3-21.0", "cut silence"]
+  - id: e002
+    where: new
+    t: t1
+    text: "subtitels on and no zooms"
+    do: ["add captions", "remove zoom"]
+  - id: e003
+    where: new
+    t: t1
+    text: "cut every pause and make the captions bigger pls"
+    do: ["cut silence", "bigger captions"]
+  - id: e004
+    where: new
+    t: t1
+    text: "lose the line about their goalie coming out and the one about the own goal"
+    do: ["cut 4.2-7.5", "cut 22.5-26.2"]
+  - id: e005
+    where: open
+    t: t1
+    text: "chop off the first 5 secconds"
+    do: ["cut 0-5"]
+  - id: e006
+    where: open
+    t: t1
+    text: "cut the ums and uhs and no background track"
+    do: ["cut fillers", "remove music"]
+  - id: e007
+    where: open
+    t: t1
+    text: "take out the kettle tangent"
+    do: ["cut 13.3-21.0"]
+  - id: e008
+    where: open
+    t: t1
+    text: "30 seconds please"
+    do: ["length 30"]
+  - id: e009
+    where: new
+    t: t1
+    text: "just keep from their goalie coming out through us winning"
+    do: ["keep 4.2-11.8"]
+  - id: e010
+    where: open
+    t: t1
+    text: "can you drop the scoreboard and replay bit"
+    do: ["cut 22.5-31.8"]
+  - id: e011
+    where: new
+    t: t2
+    text: "start it when i say the guy next door"
+    do: ["cut 0-13.7"]
+  - id: e012
+    where: new
+    t: t2
+    text: "delete the switches and space bar talk at the top"
+    do: ["cut 0-7.6"]
+  - id: e013
+    where: new
+    t: t2
+    text: "remove filler words and add subtitles"
+    do: ["cut fillers", "add captions"]
+  - id: e014
+    where: open
+    t: t2
+    text: "ditch the part about the yardwork and turn the music down"
+    do: ["cut 13.7-21.5", "quieter music"]
+  - id: e015
+    where: new
+    t: t2
+    text: "make it sqaure and set it to 25 seconds"
+    do: ["shape square", "length 25"]
+  - id: e016
+    where: new
+    t: t2
+    text: "take out the bit about the leaf blower"
+    do: ["cut 13.7-21.5"]
+  - id: e017
+    where: open
+    t: t2
+    text: "pull out the long silences and bring my vocie up"
+    do: ["cut silence", "louder voice"]
+  - id: e018
+    where: open
+    t: t2
+    text: "only the bit where i set push to talk and test it through when i say sweet"
+    do: ["keep 22.4-35.0"]
+  - id: e019
+    where: open
+    t: t2
+    text: "get rid of the bit about the backlight and turn off captions"
+    do: ["cut 8.6-12.1", "remove captions"]
+  - id: e020
+    where: open
+    t: t2
+    text: "no zooms please"
+    do: ["remove zoom"]
+  - id: e021
+    where: new
+    t: t3
+    text: "only keep the full combo bit from okay this chart until i say hardest chart in the pack and add captions"
+    do: ["keep 13.5-26.7", "add captions"]
+  - id: e022
+    where: open
+    t: t3
+    text: "vertcal for shorts with smaller subtitles please"
+    do: ["shape vertical", "smaller captions"]
+  - id: e023
+    where: open
+    t: t3
+    text: "strip the drift drop ad off the front"
+    do: ["cut 0-12.0"]
+  - id: e024
+    where: new
+    t: t3
+    text: "close up the gaps and mute the music"
+    do: ["cut silence", "remove music"]
+  - id: e025
+    where: new
+    t: t3
+    text: "zoom in at 0:08"
+    do: ["add zoom at 7-9"]
+  - id: e026
+    where: new
+    t: t3
+    text: "lose the part about the sports drink and make my voice louder"
+    do: ["cut 0-12.0", "louder voice"]
+  - id: e027
+    where: open
+    t: t3
+    text: "trim the last 3 sec please"
+    do: ["cut 32-35"]
+  - id: e028
+    where: new
+    t: t3
+    text: "snip just the line about the pinned link and remove the captions"
+    do: ["cut 9.2-12.0", "remove captions"]
+  - id: e029
+    where: open
+    t: t3
+    text: "please cut the swearing"
+    do: ["cut swearing"]
+  - id: e030
+    where: open
+    t: t3
+    text: "take out the whole leaderboard check at the end"
+    do: ["cut 28.1-35.0"]
+  - id: e031
+    where: new
+    t: t4
+    text: "take out just where i say insert coin"
+    do: ["cut 19.0-22.0"]
+  - id: e032
+    where: new
+    t: t4
+    text: "cut the filler words"
+    do: ["cut fillers"]
+  - id: e033
+    where: open
+    t: t4
+    text: "chop out the chili crisp line and the raid greeting"
+    do: ["cut 9.8-13.0", "cut 23.5-32.4"]
+  - id: e034
+    where: open
+    t: t4
+    text: "please keep only the parking meter bit and switch off the zooms"
+    do: ["keep 14.4-22.0", "remove zoom"]
+  - id: e035
+    where: open
+    t: t4
+    text: "lose the part about lunch and add subtitles"
+    do: ["cut 0-13.0", "add captions"]
+  - id: e036
+    where: open
+    t: t4
+    text: "make the captons smaller and the voice a touch louder"
+    do: ["smaller captions", "louder voice"]
+  - id: e037
+    where: new
+    t: t4
+    text: "end it after the line with welcome in"
+    do: ["cut 32.4-37"]
+  - id: e038
+    where: open
+    t: t4
+    text: "remove silnce and keep the music low"
+    do: ["cut silence", "quieter music"]
+  - id: e039
+    where: new
+    t: t4
+    text: "wide frame pls"
+    do: ["shape wide"]
+  - id: e040
+    where: new
+    t: t4
+    text: "get rid of the parking meter story"
+    do: ["cut 14.4-22.0"]
+  - id: e041
+    where: new
+    t: t5
+    text: "drop the childhood memory and mute the background track"
+    do: ["cut 14.0-23.5", "remove music"]
+  - id: e042
+    where: new
+    t: t5
+    text: "zoom at 0:10 and no captoins"
+    do: ["add zoom at 9-11", "remove captions"]
+  - id: e043
+    where: new
+    t: t5
+    text: "cut the silences plz and make my mic louder"
+    do: ["cut silence", "louder voice"]
+  - id: e044
+    where: new
+    t: t5
+    text: "remove my holy crap line and put subtitles on"
+    do: ["cut 9.6-12.8", "add captions"]
+  - id: e045
+    where: open
+    t: t5
+    text: "start on wait why is that shadow moving"
+    do: ["cut 0-4"]
+  - id: e046
+    where: open
+    t: t5
+    text: "take out the swearing and all the ums"
+    do: ["cut swearing", "cut fillers"]
+  - id: e047
+    where: open
+    t: t5
+    text: "can you cut just the stuff about the drawer and the felt pad"
+    do: ["cut 24.8-33.2"]
+  - id: e048
+    where: open
+    t: t5
+    text: "can i have a 20 second version"
+    do: ["length 20"]
+  - id: e049
+    where: new
+    t: t5
+    text: "keep only the opening basement scare through holy crap"
+    do: ["keep 0-12.8"]
+  - id: e050
+    where: open
+    t: t5
+    text: "take out the basement scare at the beginning"
+    do: ["cut 0-12.8"]
+  - id: e051
+    where: new
+    t: t6
+    text: "trim 4 seconds off the end"
+    do: ["cut 32-36"]
+  - id: e052
+    where: new
+    t: t6
+    text: "cut the line about yesterdays time"
+    do: ["cut 27.9-31.6"]
+  - id: e053
+    where: new
+    t: t6
+    text: "cut every basically please"
+    do: ["cut word: basically"]
+  - id: e054
+    where: open
+    t: t6
+    text: "can you lose the delivery interruption and clean up the pauses"
+    do: ["cut 14.2-22.6", "cut silence"]
+  - id: e055
+    where: new
+    t: t6
+    text: "wide and 30 secs with subtitels"
+    do: ["shape wide", "length 30", "add captions"]
+  - id: e056
+    where: new
+    t: t6
+    text: "take out the timer stuff at the end"
+    do: ["cut 23.6-36.0"]
+  - id: e057
+    where: open
+    t: t6
+    text: "remove all the dead air and add captons"
+    do: ["cut silence", "add captions"]
+  - id: e058
+    where: open
+    t: t6
+    text: "just the route from the bridge checkpoint through the uphill section line with no music"
+    do: ["keep 0-13.0", "remove music"]
+  - id: e059
+    where: open
+    t: t6
+    text: "ditch the walkthrough at the start and skip the zooms"
+    do: ["cut 0-13.0", "remove zoom"]
+  - id: e060
+    where: open
+    t: t6
+    text: "turn the background music down a notch"
+    do: ["quieter music"]
+  - id: e061
+    where: new
+    t: t7
+    text: "just keep the catch from the float going under to golden sturgeon and put captions on"
+    do: ["keep 0-12.8", "add captions"]
+  - id: e062
+    where: open
+    t: t7
+    text: "vertical and 25 sec plese"
+    do: ["shape vertical", "length 25"]
+  - id: e063
+    where: open
+    t: t7
+    text: "drop the rumble talk at the end"
+    do: ["cut 23.2-35.0"]
+  - id: e064
+    where: new
+    t: t7
+    text: "take out the silent bits and leave it with no zooms"
+    do: ["cut silence", "remove zoom"]
+  - id: e065
+    where: new
+    t: t7
+    text: "add some zooms"
+    do: ["add zoom"]
+  - id: e066
+    where: new
+    t: t7
+    text: "cut the bit about the storm and keep my voice a little louder"
+    do: ["cut 14.0-22.3", "louder voice"]
+  - id: e067
+    where: open
+    t: t7
+    text: "lose the frist 3 seconds"
+    do: ["cut 0-3"]
+  - id: e068
+    where: new
+    t: t7
+    text: "remove the line where i tell you not to reel yet and take out the music"
+    do: ["cut 4.4-7.8", "remove music"]
+  - id: e069
+    where: open
+    t: t7
+    text: "remove every uh"
+    do: ["cut word: uh"]
+  - id: e070
+    where: open
+    t: t7
+    text: "ditch the hail and flower pot thing"
+    do: ["cut 14.0-22.3"]
+  - id: e071
+    where: new
+    t: t8
+    text: "drop just the bit about seeing it from across the server"
+    do: ["cut 8.9-12.5"]
+  - id: e072
+    where: new
+    t: t8
+    text: "take out the uh"
+    do: ["cut word: uh"]
+  - id: e073
+    where: open
+    t: t8
+    text: "skip the tower tour at the start and turn the backing music down"
+    do: ["cut 0-12.5", "quieter music"]
+  - id: e074
+    where: open
+    t: t8
+    text: "keep only the tour of the purple tower and add captons"
+    do: ["keep 0-12.5", "add captions"]
+  - id: e075
+    where: open
+    t: t8
+    text: "take out the bit about performance and get rid of the pauses"
+    do: ["cut 13.7-26.2", "cut silence"]
+  - id: e076
+    where: open
+    t: t8
+    text: "can you make the subtitles bigger"
+    do: ["bigger captions"]
+  - id: e077
+    where: new
+    t: t8
+    text: "end it after i say default lighting"
+    do: ["cut 26.2-41"]
+  - id: e078
+    where: open
+    t: t8
+    text: "cut out the silnce and make this vertical"
+    do: ["cut silence", "shape vertical"]
+  - id: e079
+    where: new
+    t: t8
+    text: "20 seconds and square please"
+    do: ["length 20", "shape square"]
+  - id: e080
+    where: new
+    t: t8
+    text: "cut the story about mango getting out"
+    do: ["cut 27.8-41.0"]
+  - id: e081
+    where: new
+    t: t9
+    text: "drop the whole bit about the alarm and turn off the zooms"
+    do: ["cut 13.4-20.8", "remove zoom"]
+  - id: e082
+    where: new
+    t: t9
+    text: "boost my voice a bit and lower the music"
+    do: ["louder voice", "quieter music"]
+  - id: e083
+    where: new
+    t: t9
+    text: "remove pauses and make the captoins smaller"
+    do: ["cut silence", "smaller captions"]
+  - id: e084
+    where: new
+    t: t9
+    text: "can you get rid of the netflix call and take out the music too please"
+    do: ["cut 21.8-30.2", "remove music"]
+  - id: e085
+    where: open
+    t: t9
+    text: "cut silnce throughout"
+    do: ["cut silence"]
+  - id: e086
+    where: open
+    t: t9
+    text: "trim the last 5 seconds"
+    do: ["cut 30-35"]
+  - id: e087
+    where: open
+    t: t9
+    text: "cut the grilled cheese bit before the smoke detector"
+    do: ["cut 0-11.7"]
+  - id: e088
+    where: open
+    t: t9
+    text: "dont cut the part where i wave the magazine"
+    do: ["nothing"]
+  - id: e089
+    where: new
+    t: t9
+    text: "start it when i say thats the smoke detector and add subtitles"
+    do: ["cut 0-13.4", "add captions"]
+  - id: e090
+    where: open
+    t: t9
+    text: "lose the paint scraper joke"
+    do: ["cut 8.0-11.7"]
+  - id: e091
+    where: new
+    t: t10
+    text: "start on my heavy punch button keeps sticking and no zooms"
+    do: ["cut 0-13.7", "remove zoom"]
+  - id: e092
+    where: new
+    t: t10
+    text: "remove the silent gpas"
+    do: ["cut silence"]
+  - id: e093
+    where: new
+    t: t10
+    text: "add captions and bring the music up a bit"
+    do: ["add captions", "louder music"]
+  - id: e094
+    where: open
+    t: t10
+    text: "cut the hardware tangent and take out the dead air"
+    do: ["cut 13.7-21.8", "cut silence"]
+  - id: e095
+    where: new
+    t: t10
+    text: "a short of the bit where i sweep his legs"
+    do: ["find: the bit where i sweep his legs"]
+  - id: e096
+    where: new
+    t: t10
+    text: "lose the disconnect rant at the end including thats enough ranked"
+    do: ["cut 23.0-37.0"]
+  - id: e097
+    where: open
+    t: t10
+    text: "get rid of the pauses and make my mic slightly quieter"
+    do: ["cut silence", "quieter voice"]
+  - id: e098
+    where: open
+    t: t10
+    text: "take 4 secnds off the top"
+    do: ["cut 0-4"]
+  - id: e099
+    where: open
+    t: t10
+    text: "ditch the low sweep line and the one about spilling soda"
+    do: ["cut 4.7-7.8", "cut 18.3-21.8"]
+  - id: e100
+    where: open
+    t: t10
+    text: "less zooming please"
+    do: ["less zoom"]
+  - id: e101
+    where: new
+    t: t11
+    text: "remove the automatic zooms and turn down the music"
+    do: ["remove zoom", "quieter music"]
+  - id: e102
+    where: open
+    t: t11
+    text: "looks good all done thanks"
+    do: ["nothing"]
+  - id: e103
+    where: new
+    t: t11
+    text: "take out the broken tracking bit before i mention the tripod"
+    do: ["cut 0-12.7"]
+  - id: e104
+    where: new
+    t: t11
+    text: "lose the bits where nobody is talking"
+    do: ["cut silence"]
+  - id: e105
+    where: open
+    t: t11
+    text: "actually dont chop out the eyebrow bit"
+    do: ["nothing"]
+  - id: e106
+    where: new
+    t: t11
+    text: "ditch the camera stand bit and no music"
+    do: ["cut 14.3-22.5", "remove music"]
+  - id: e107
+    where: open
+    t: t11
+    text: "end it right after both my eyes again and use bigger captions"
+    do: ["cut 32.4-37", "bigger captions"]
+  - id: e108
+    where: new
+    t: t11
+    text: "snip the glasses fix through the both eyes line and remove pauses"
+    do: ["cut 23.8-32.4", "cut silence"]
+  - id: e109
+    where: open
+    t: t11
+    text: "can you swtich off the sound effects"
+    do: ["remove sound"]
+  - id: e110
+    where: open
+    t: t11
+    text: "cut the dead air and boost my mic plz"
+    do: ["cut silence", "louder voice"]
+  - id: e111
+    where: new
+    t: t12
+    text: "cut out every pause and give my mic a little boost"
+    do: ["cut silence", "louder voice"]
+  - id: e112
+    where: new
+    t: t12
+    text: "make my voice quiter a little"
+    do: ["quieter voice"]
+  - id: e113
+    where: open
+    t: t12
+    text: "drop just the line where i name mia and make the music quieter"
+    do: ["cut 3.8-7.5", "quieter music"]
+  - id: e114
+    where: open
+    t: t12
+    text: "no overlay pictures and add captions"
+    do: ["remove picture", "add captions"]
+  - id: e115
+    where: open
+    t: t12
+    text: "could you remove the paperwork bit and make it wide"
+    do: ["cut 13.0-20.8", "shape wide"]
+  - id: e116
+    where: new
+    t: t12
+    text: "a clip of when mia gets us to the goal"
+    do: ["find: when mia gets us to the goal"]
+  - id: e117
+    where: new
+    t: t12
+    text: "stop after i say thats the whole fundraiser paid for"
+    do: ["cut 11.7-36"]
+  - id: e118
+    where: open
+    t: t12
+    text: "trim the first 2 seconds and remove the music"
+    do: ["cut 0-2", "remove music"]
+  - id: e119
+    where: open
+    t: t12
+    text: "leave in the pause right before entries close"
+    do: ["nothing"]
+  - id: e120
+    where: new
+    t: t12
+    text: "strip out the prize draw instructions at the end"
+    do: ["cut 22.4-36.0"]

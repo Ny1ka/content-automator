@@ -143,8 +143,13 @@ def in_style(style: Style | None) -> str:
     return f"in your {style.name} style"
 
 
-def before_edit(u: Any, style: Style | None, source: str, said_as: str = "", refs: int = 1) -> str:
-    """What I understood, before the work starts."""
+def before_edit(u: Any, style: Style | None, source: str, said_as: str = "", refs: int = 1, *, clips: int = 0) -> str:
+    """What I understood, before the work starts. `clips`: how many short clips are edited whole."""
+    if clips:
+        each = f"each of {source}" if clips > 1 else source
+        if style is not None and style.learning:
+            return f"I'll learn the style of {those_videos(refs)} first, then make {makes(u, style)} of {each}."
+        return f"{upper(makes(u, style))} of {each}, {in_style(style)}."
     what = f"{makes(u, style)} of {yours(part(u, said_as))}"
     if style is not None and style.learning:
         return f"I'll learn the style of {those_videos(refs)} first, then make {what}. I'll look through {source}."
@@ -273,7 +278,12 @@ _PLAIN = [
     (r"no such file|isn't there|moved or was deleted|FileNotFoundError", "A video it needs has moved or was deleted."),
     (r"no space left", "This Mac is out of disk space."),
     (r"no audio|no video stream|probe failed|invalid data found", "That video couldn't be read."),
-    (r"yt-dlp|download|HTTP|urlopen|resolve host", "I couldn't download that video. Add it as a file instead."),
+    (r"couldn't download that clip.*(?:deleted|not exist|no longer|404|unavail)", "That clip isn't on Twitch anymore."),
+    (r"couldn't download that clip", "I couldn't get that Twitch clip. Check the link, or add the clip as a file."),
+    (
+        r"yt-dlp|download|HTTP Error|HTTPS?Connection|urlopen|resolve host",
+        "I couldn't download that video. Add it as a file instead.",
+    ),
     (r"resolve", "DaVinci Resolve stopped answering."),
 ]  # fmt: skip
 
@@ -303,19 +313,14 @@ def time_left(eta_s: float | None) -> str:
 NO_MORE_CLIPS = "That's all of them. Ask me to look in another stream, or describe what you're after."
 NO_CLIPS_YET = "There are no clips to pick from here yet. Ask me for the best clips from a stream first."
 WHICH_CLIPS = "Which ones? Tick them, or say something like “build the first two”."
-TWITCH_UNKNOWN = (
-    "I can't tell which of your recordings that Twitch link is. Add the recording next to the link, or connect "
-    "Twitch in Settings so I can look it up."
+NO_WHOLE_STREAMS = (
+    "I don't download whole streams from Twitch, because they're so long. Add the recording as a file. For something "
+    "shorter, paste a link to a Twitch clip and I'll get it myself."
 )
 
 
-def twitch_is_it(name: str) -> str:
-    return f"I can't look up that Twitch link. The only recording I see is {name}. Is it that one?"
-
-
-def no_recording_of(day: str, folder: str) -> str:
-    return (f"That stream is from {day}, and I don't see a recording of it in {folder}. Download it from Twitch, "
-            "then add the file here.")  # fmt: skip
+def getting_clips(n: int) -> str:
+    return "I'll get that clip from Twitch first." if n == 1 else f"I'll get those {count(n)} clips from Twitch first."
 
 
 def before_clips(source: str, what: str) -> str:
@@ -579,6 +584,50 @@ def not_understood(asks: Sequence[str]) -> list[str]:
         return []
     it = "it" if len(asks) == 1 else "them"
     return [f"I didn't get {quoted(asks)}, so I left {it} out."]
+
+
+STAYS_IN = "Okay, that stays in."
+HOW_TO_POINT = "Tell me a time or a few words you say there, or pick the part on the timeline."
+
+
+def not_there(missing: Sequence[str], *, too_much: bool, vague: Sequence[str]) -> list[str]:
+    """Cuts that couldn't be placed: said, never guessed."""
+    out: list[str] = []
+    heard = [m for m in missing if m.startswith(("“", "any "))]
+    if heard:
+        out.append(f"I didn't hear {join(heard)}.")
+    if any(m == "that time" for m in missing):
+        out.append("The edit isn't that long.")
+    if any(m.startswith("anything ") for m in missing):
+        out.append("There's nothing there to cut.")
+    if about := [m for m in missing if m not in heard and m != "that time" and not m.startswith("anything ")]:
+        out.append(f"I couldn't find the part about {join([yours(a) for a in about])}.")
+    if too_much:
+        out.append("That would cut nearly all of it, so I left it alone.")
+    if vague:
+        out.append(f"I need to know which part you mean by {quoted(vague)}.")
+    return out
+
+
+def also_cut(u: Any) -> str:
+    """ "I'll also cut the pauses and the part where you talk about food.": what happens once it's made."""
+    kinds = {"silence": "the pauses", "fillers": "the filler words", "swearing": "the swearing"}
+    ends = {"first": "the start", "last": "the end"}
+    cuts: list[str] = []
+    keeps: list[str] = []
+    for e in u.cuts:
+        if e.kind == "keep":
+            keeps.append(yours(e.whole) if e.whole else "that part")
+        elif e.kind == "word":
+            cuts.append(f"every “{e.about}”")
+        elif e.edge is not None:
+            where = f"{'what comes before' if e.edge.side == 'before' else 'what comes after'} {yours(e.edge.whole)}"
+            cuts.append(ends.get(e.edge.side) or (where if e.edge.whole else "that part"))
+        else:
+            cuts.append(kinds.get(e.kind) or yours(e.whole))
+    says = [f"cut {join(list(dict.fromkeys(cuts)))}"] if cuts else []
+    says += [f"keep only {join(keeps)}"] if keeps else []
+    return f"I'll {join(says)}." if says else ""
 
 
 def didnt_get_change(asks: Sequence[str], *, offers: bool = False) -> str:

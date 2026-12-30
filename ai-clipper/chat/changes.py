@@ -140,11 +140,43 @@ def do_change(svc: ChatService, turn: Turn) -> None:
         if (t := past_end(text, duration)) is not None:
             svc.say(turn.thread.id, answer.past_the_end(t, duration))
             return
-    asks = asks_in(turn.text, turn.ranges, duration, svc.store.wording())
+    found = essentials(svc, turn, cur)
+    if found["adds"] and turn.thread.current and turn.thread.current.get("footage"):
+        from .edits import do_same_moment  # what an edit doesn't have at all comes from making it again
+
+        do_same_moment(svc, turn)
+        return
+    rest = str(found["rest"]) if found["asked"] else turn.text
+    asks: list[AskJson] = [*found["parts"], *asks_in(rest, turn.ranges, duration, svc.store.wording())]
+    vague = [a for a in asks if a["in_s"] is None and _cuts_all(a)]
+    asks = [a for a in asks if a not in vague]
+    notes = answer.not_there(found["missing"], too_much=bool(found["too_much"]), vague=[str(a["said"]) for a in vague])
+    if not notes and not asks and found["asked"]:  # "don't cut the part where I scream"
+        svc.say(turn.thread.id, answer.STAYS_IN)
+        return
+    if notes and not asks:
+        svc.say(turn.thread.id, " ".join([*notes, answer.HOW_TO_POINT]))
+        return
     before = open_plan(svc, turn.thread) if turn.args.get("replan") else None
     if before is not None and _where(before[1]) == _where(cur):
         asks = [*_kept(before[1].get("asks") or [], asks), *asks]
-    plan(svc, turn, cur, asks)
+    plan(svc, turn, cur, asks, notes=notes)
+
+
+def essentials(svc: ChatService, turn: Turn, cur: dict[str, Any]) -> dict[str, Any]:
+    """The edits people ask for most, found in this edit (`polish.essentials`). Parts picked on the timeline say where
+    to look."""
+    within = [[float(r["in_s"]), float(r["out_s"])] for r in turn.ranges if not str(r.get("note") or "").strip()]
+    if not turn.text.strip():
+        return {"parts": [], "missing": [], "adds": [], "rest": "", "asked": False, "too_much": False}
+    got = svc.call("polish.essentials", {**_where(cur), "text": turn.text, "within": within})
+    parts = [{**p, "group": f"{turn.message.id}:{p['group']}"} if "group" in p else p for p in got["parts"]]
+    return {**got, "parts": parts}
+
+
+def _cuts_all(a: AskJson) -> bool:
+    """ "cut the boring parts", with nothing that says which: never all of it."""
+    return any(i.target in ("footage", "any") and i.action in ("cut", "remove") for i in parse(a["text"]) or [])
 
 
 def _where(x: dict[str, Any]) -> dict[str, Any]:
@@ -168,8 +200,8 @@ def busy(svc: ChatService, t: Thread) -> bool:
 def _kept(before: Sequence[AskJson], now: Sequence[AskJson]) -> list[AskJson]:
     """What the open plan was already going to do, without what the new words say differently."""
 
-    def about(a: AskJson) -> set[str]:
-        return {i.target for i in parse(a["text"]) or []}
+    def about(a: AskJson) -> set[str]:  # a cut and "no pauses" can both be wanted
+        return {f"{i.action} footage" if i.target == "footage" else i.target for i in parse(a["text"]) or []}
 
     def meet(a: AskJson, b: AskJson) -> bool:
         if a["in_s"] is None or b["in_s"] is None:
@@ -189,20 +221,33 @@ def _guessed(a: AskJson) -> bool:
 
 
 def _lines(changes: Sequence[dict[str, str]], asks: Sequence[AskJson]) -> list[dict[str, Any]]:
-    """The plan's lines, each with the ask it answers and, when that was a guess, what was said."""
+    """The plan's lines, each with the ask it answers and, when that was a guess, what was said. Cuts that are one
+    change ("cut every um") are one line."""
     out: list[dict[str, Any]] = []
+    groups: set[str] = set()
     for c in changes:
         n = int(c.get("part", 0))
+        if group := asks[n].get("group"):
+            if group not in groups:
+                groups.add(group)
+                out.append({"kind": "cut", "label": asks[n]["label"], "detail": asks[n]["detail"], "ask": n})
+            continue
         line: dict[str, Any] = {**{k: v for k, v in c.items() if k != "part"}, "ask": n}
         out.append({**line, "said": asks[n]["said"]} if _guessed(asks[n]) else line)
     return out
 
 
 def plan(
-    svc: ChatService, turn: Turn, cur: dict[str, Any], asks: list[AskJson], *, into: Message | None = None
+    svc: ChatService,
+    turn: Turn,
+    cur: dict[str, Any],
+    asks: list[AskJson],
+    *,
+    into: Message | None = None,
+    notes: Sequence[str] = (),
 ) -> None:
     """Plan the asks and show it, ask one question, or say why there's nothing to do. `into`: the message whose open
-    plan this takes the place of, on the same card."""
+    plan this takes the place of, on the same card. `notes`: what else there is to say about it."""
     thread = turn.thread.id
     readable = [a for a in asks if parse(a["text"]) is not None]
     unread = [str(a["said"]) for a in asks if parse(a["text"]) is None]
@@ -234,12 +279,13 @@ def plan(
         "plan_id": got["plan_id"],
         **where,
         "first": svc.facts.first_of(cur),
-        "ops": _lines(got["changes"], readable),
+        "ops": (lines := _lines(got["changes"], readable)),
         "asks": readable,
         "left": [a for a in asks if parse(a["text"]) is None],
     }
     seconds = float(got["ripple"]) / svc.facts.fps(cur)
-    text = answer.plan_says(len(got["changes"]), seconds, skipped, unread, offers=bool(offers))
+    text = answer.plan_says(len(lines), seconds, skipped, unread, offers=bool(offers))
+    text = " ".join([text, *notes])
     if into is not None:
         old = _plan_in(into)
         svc.store.update_message(into.id, [{"type": "text", "text": text, **offers}, part])
@@ -306,6 +352,7 @@ def leave_out(svc: ChatService, t: Thread, m: Message, args: dict[str, Any]) -> 
         svc.redraw(m.id)
         return
     gone = asks.pop(n)
+    asks = [a for a in asks if not gone.get("group") or a.get("group") != gone["group"]]
     if theirs := own_words(str(gone["said"])):
         svc.store.forget_wording([theirs])
     if not asks:

@@ -2,13 +2,15 @@ import type { AttachmentProps } from '../ui';
 
 /** Something added to the next message. */
 export interface Added {
-  kind: 'footage' | 'style' | 'twitch';
+  /** `clip`: a link to a Twitch clip, which is downloaded and edited. `twitch`: a whole stream's page, for its chat. */
+  kind: 'footage' | 'clip' | 'style' | 'twitch';
   /** a path or a link */
   value: string;
 }
 
 export const VIDEO = ['mp4', 'mov', 'mkv', 'm4v', 'webm', 'flv', 'ts'];
 const TWITCH_VOD = /^https?:\/\/(?:www\.|m\.)?twitch\.tv\/videos\/\d+/i;
+const TWITCH_CLIP = /^https?:\/\/(?:clips\.twitch\.tv\/(?:embed\?clip=)?|(?:www\.|m\.)?twitch\.tv\/(?:[\w-]+\/)?clip\/)[\w-]+/i;
 const LINK = /^https?:\/\/[^\s/]+\.[^\s/]+\S*$/i;
 
 const last = (p: string) => p.replace(/\/+$/, '').split('/').pop() || p;
@@ -24,6 +26,7 @@ export function isFootage(path: string): boolean {
 export function fromPaste(text: string): Added | null {
   const t = text.trim().replace(/^file:\/\//, '').replace(/^'(.*)'$/, '$1');
   if (TWITCH_VOD.test(t)) return { kind: 'twitch', value: t };
+  if (TWITCH_CLIP.test(t)) return { kind: 'clip', value: t };
   if (LINK.test(t)) return { kind: 'style', value: t };
   if (/^(?:\/|~\/)[^\n]+$/.test(t) && VIDEO.includes(last(t).split('.').pop()!.toLowerCase())) return { kind: 'footage', value: t };
   return null;
@@ -44,6 +47,7 @@ export function asAttachment(a: Added): AttachmentProps {
   const link = a.value.includes('://');
   const name = link ? a.value.split('://')[1]!.replace(/^www\./, '').replace(/\/$/, '') : last(a.value);
   if (a.kind === 'twitch') return { name, meta: 'Chat from this stream', icon: 'chat' };
+  if (a.kind === 'clip') return { name, meta: 'Twitch clip', icon: 'film' };
   if (a.kind === 'style') return { name, meta: 'Style to copy' };
   return { name, icon: isFolder(a.value) ? 'folder' : 'film' };
 }
@@ -52,8 +56,9 @@ const isFolder = (path: string) => !VIDEO.includes(last(path).split('.').pop()!.
 
 /** What the strip says while footage is added: that's what the message will use. */
 export function addedLabel(added: Added[]): string | null {
-  const footage = added.filter((a) => a.kind === 'footage');
+  const footage = added.filter((a) => a.kind === 'footage' || a.kind === 'clip');
   if (!footage.length) return null;
   if (footage.length > 1) return `The ${footage.length} you added`;
+  if (footage[0]!.kind === 'clip') return 'The clip you added';
   return isFolder(footage[0]!.value) ? 'The folder you added' : 'The video you added';
 }

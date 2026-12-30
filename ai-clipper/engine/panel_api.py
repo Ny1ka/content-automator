@@ -15,12 +15,13 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from media.links import TWITCH_CLIPS
 from styles.store import PresetStore
 
 from .api import Engine
 from .jobs import JobState
 from .policy import EnginePolicy
-from .settings import BUILD_PRESETS, NO_STYLE, Settings
+from .settings import BUILD_PRESETS, NO_STYLE, ModelRouter, Settings
 from .worker import Cancelled, JobContext
 
 log = logging.getLogger("engine.panel_api")
@@ -135,6 +136,7 @@ def find_uv() -> str | None:
 
 SPEECH_MODEL = "medium"  # index/pipeline.py's whisper_model default
 SPEECH_GB = 1.5
+MAX_CLIP_LINKS = 5
 
 
 def speech_installed(model: str = SPEECH_MODEL) -> bool:
@@ -236,7 +238,17 @@ def storage(root: Path) -> dict[str, Any]:
             "detail": f"{n} video{'s' if n != 1 else ''} downloaded to learn styles",
             "bytes": _size(downloads),
         })  # fmt: skip
-    return {"items": items, "clearable_bytes": sum(int(i["bytes"]) for i in items)}
+    clearable = sum(int(i["bytes"]) for i in items)
+    clips = root / TWITCH_CLIPS
+    if clips.is_dir():  # footage, like a recording: the edits made from them need them
+        n = sum(1 for f in clips.iterdir() if f.suffix == ".mp4")
+        items.append({
+            "id": "twitch_clips",
+            "label": "Twitch clips",
+            "detail": f"{n} clip{'s' if n != 1 else ''}. Your edits use these, so they stay",
+            "bytes": _size(clips),
+        })  # fmt: skip
+    return {"items": items, "clearable_bytes": clearable}
 
 
 def clear_storage(engine: Engine) -> dict[str, Any]:
@@ -673,6 +685,22 @@ def register(
         return find_clips(ctx, engine=engine, router=Router(ai_config(engine.root)))
 
     engine.register("chat.clips", clips_job)
+
+    def twitch_clip_job(ctx: JobContext) -> dict[str, Any]:
+        from media.links import download_clip
+
+        urls: list[str] = ctx.job.params["urls"]
+        paths: list[str] = []
+        for i, url in enumerate(urls):
+
+            def got(f: float, i: int = i) -> None:
+                ctx.progress("twitch.clip", (i + f) / len(urls))
+
+            got(0.0)
+            paths.append(str(download_clip(url, engine.root / TWITCH_CLIPS, progress=got)))
+        return {"paths": paths}
+
+    engine.register("twitch.clip", twitch_clip_job)
     polish_svc: list[Any] = []  # set once register_polish has run, below
 
     def edit_job(ctx: JobContext) -> dict[str, Any]:
@@ -711,12 +739,23 @@ def register(
         h = vod if re.match(r"^[0-9a-f]{16}$", vod) else vod_hash(Path(vod).expanduser())
         return _job(engine.queue.submit("detect", {"vod": vod, "k": k}, dedupe_key=f"detect:{h}"))
 
-    def twitch_stream(p: dict[str, Any]) -> dict[str, Any]:
-        """When a stream on Twitch was, to find this Mac's recording of it. Only for a link the user pasted."""
-        from twitch.helix import _ts, parse_duration, parse_vod_id  # pyright: ignore[reportPrivateUsage]
+    def submit_clip(p: dict[str, Any]) -> dict[str, Any]:
+        """Download Twitch clips the user pasted, to edit them."""
+        from media.links import clip_slug
 
-        page = tw.video(parse_vod_id(str(p["vod"])))
-        return {"start": _ts(str(page["created_at"])).timestamp(), "duration_s": parse_duration(str(page["duration"]))}
+        from .daemon import _job  # pyright: ignore[reportPrivateUsage]
+
+        urls = [str(u) for u in p["urls"]]
+        if not 1 <= len(urls) <= MAX_CLIP_LINKS or not all(clip_slug(u) for u in urls):
+            raise ValueError(f"give 1 to {MAX_CLIP_LINKS} links to Twitch clips")
+        return _job(engine.queue.submit("twitch.clip", {"urls": urls}, dedupe_key=f"twitch.clip:{json.dumps(urls)}"))
+
+    def have_clip(p: dict[str, Any]) -> dict[str, Any]:
+        """The file of a Twitch clip that was downloaded before."""
+        from media.links import clip_file
+
+        found = clip_file(str(p["url"]), engine.root / TWITCH_CLIPS)
+        return {"path": str(found) if found else None}
 
     def submit_find_clips(p: dict[str, Any]) -> dict[str, Any]:
         from .daemon import _job  # pyright: ignore[reportPrivateUsage]
@@ -909,7 +948,8 @@ def register(
         "twitch.status": lambda p: tw.status(),
         "twitch.connectStart": tw.start,
         "twitch.connectPoll": tw.poll,
-        "twitch.stream": twitch_stream,
+        "twitch.clip": submit_clip,
+        "twitch.haveClip": have_clip,
         "twitch.openActivate": tw.open_activate,
         "twitch.disconnect": tw.disconnect,
         "files.reveal": lambda p: reveal(
@@ -923,7 +963,7 @@ def register(
     register_media(daemon, engine, settings, media_keys)
     from .polish_api import register_polish
 
-    polish_svc.append(register_polish(daemon, engine, settings, router=_polish_router(settings)))
+    polish_svc.append(register_polish(daemon, engine, settings, router=ModelRouter.of(settings, engine.root)))
     from .chat_api import register_chat
     from .export_api import register_export
 
@@ -954,16 +994,3 @@ def _telling(daemon: Any, fn: Callable[[dict[str, Any]], Any]) -> Callable[[dict
         return out
 
     return run
-
-
-def _polish_router(settings: Settings) -> Any:
-    """The Tier 1/2 router polish uses for requests the phrase grammar can't parse (None when AI is off)."""
-    try:
-        from ai.router import Router
-
-        from .settings import ai_config
-
-        cfg = ai_config()
-        return None if cfg.disabled else Router(cfg)
-    except Exception:  # noqa: BLE001
-        return None

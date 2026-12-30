@@ -15,19 +15,23 @@ import re
 import time
 import uuid
 import wave
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from edit_ir import EditIR, Item, Span, VersionStore, frames_to_seconds, seconds_to_frames
 from polish.context import RangeContext, chips, label, words_for
+from polish.essentials import Essential
+from polish.find import finder
 from polish.ops import Applied, FoundMedia, OpList, PolishEnv
 from polish.parts import Part, plan_parts
+from polish.places import Located, Said, locate
 from polish.plan import Plan, PlanLine, Step, short_tc
 
 log = logging.getLogger("engine.polish")
 
+CUT_IT, CUT_PAUSES = "cut the footage", "cut all the pauses"  # in the words the planner reads
 PLAN_KEPT_S = 30 * 24 * 3600
 _PLAN_ID = re.compile(r"^[0-9a-f]{12}$")
 _NAME_V = re.compile(r"^(?P<base>.+)_v(?P<v>\d+)$")
@@ -64,7 +68,7 @@ class PolishService:
         styles_dir: Path | None = None,
         library_dir: Path | None = None,
         view_for: Any = None,  # vod hash -> IndexView, for the range's words
-        router: Any = None,
+        router: Callable[[], Any] = lambda: None,
         media: Any = None,  # () -> Finder, for "swap the meme for X"
     ) -> None:
         self.store = VersionStore(edits_root)
@@ -158,7 +162,7 @@ class PolishService:
         def context_for(now: EditIR, part: Part) -> RangeContext:
             return self.context(Selection(sel.job, sel.deliverable, sel.version, part.span, list(part.targets)), now)
 
-        out = plan_parts(parts, ir, context_for, self.env(ir), self.router if ai else None, version=nxt)
+        out = plan_parts(parts, ir, context_for, self.env(ir), self.router() if ai else None, version=nxt)
         result = out.to_json()
         if isinstance(out, Plan):
             pending = _Pending(sel, text, out, uuid.uuid4().hex[:12])
@@ -172,6 +176,49 @@ class PolishService:
                    "parts": len(parts)},
         )  # fmt: skip
         return result
+
+    def locate_cuts(
+        self,
+        sel: Selection,
+        asks: Sequence[Essential],
+        kept: Sequence[Essential],
+        within: Sequence[tuple[float, float]] = (),
+    ) -> Located:
+        """Where the essential edits are, by the words said in this version. What a part is about is asked of the
+        language model on this Mac, when there is one."""
+        ir = self.load(sel)
+        whole = Selection(sel.job, sel.deliverable, sel.version, Span(0, ir.duration))
+        words = [Said(w.text, _s(w.start, ir), _s(w.end, ir)) for w in self.context(whole, ir).words]
+        router = self.router() if any(e.about or e.edge and e.edge.phrase for e in (*asks, *kept)) else None
+        find = finder(router) if router is not None else None
+        return locate(asks, kept, words, _s(ir.duration, ir), find, within)
+
+    def cut_parts(self, sel: Selection, got: Located) -> list[Part]:
+        """The same as asks, in frames: each cut exactly, then the pauses."""
+        fps = self.load(sel).timeline.fps
+
+        def span(a: float, b: float) -> Span:
+            start = seconds_to_frames(a, fps)
+            return Span(start, max(start + 1, seconds_to_frames(b, fps)))
+
+        cuts = [Part(span(c.start, c.end), CUT_IT) for c in got.cuts]
+        return [*cuts, *(Part(span(a, b), CUT_PAUSES) for a, b in got.silence)]
+
+    def make_cuts(
+        self, sel: Selection, asks: Sequence[Essential], kept: Sequence[Essential]
+    ) -> tuple[list[str], list[dict[str, str]]]:
+        """Make them right away, in an edit nobody has seen yet. (what was done, what wasn't and why)."""
+        got = self.locate_cuts(sel, asks, kept)
+        parts = self.cut_parts(sel, got)
+        done = [e.said for e in asks if e.kind == "silence" or any(c.said == e.said for c in got.cuts)]
+        skipped = [{"ask": said, "why": "It isn't in what's said."} for said, _ in got.missing]
+        if got.too_much:
+            skipped.append({"ask": asks[0].said, "why": "That would leave nothing."})
+        if parts:  # with no pauses left there's nothing to do for "remove the silence", and nothing to say about it
+            out = self.request_parts(sel, parts, "; ".join(dict.fromkeys(e.said for e in asks)), ai=False)
+            if out.get("kind") == "plan":
+                self.save(self.take(str(out["plan_id"])))
+        return done, skipped
 
     def _plan_file(self, plan_id: str) -> Path | None:
         if not _PLAN_ID.match(plan_id):

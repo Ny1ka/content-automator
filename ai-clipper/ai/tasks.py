@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, RootModel
 
 from .task import Task
 
@@ -325,4 +325,42 @@ INSERT_PLAN = Task(
     max_input_tokens=1500,
     max_output_tokens=300,
     check=_insert_plan_check,
+)
+
+
+class FoundLines(RootModel[dict[str, str]]):
+    """Every line number, with "yes" when that line belongs to the part that was asked about."""
+
+
+def _found_lines_schema(inputs: Mapping[str, Any]) -> dict[str, Any]:
+    numbers = [str(i + 1) for i in range(int(inputs["count"]))]
+    return {
+        "type": "object",
+        "properties": {n: {"type": "string", "enum": ["yes", "no"]} for n in numbers},
+        "required": numbers,
+    }
+
+
+def _found_lines_check(out: FoundLines, inputs: Mapping[str, Any]) -> list[str]:
+    want = {str(i + 1) for i in range(int(inputs["count"]))}
+    if set(out.root) != want or not set(out.root.values()) <= {"yes", "no"}:
+        return [f'every line from 1 to {len(want)} needs "yes" or "no"']
+    return []
+
+
+# Only models that do better than the words alone, which get 82 of 120 practice messages right and cut something nobody
+# asked for in 4 (`eval.essential_eval`, ADR 0049). Qwen3.5 9B: 112 and 3. Qwen3.5 4B: 103 and 9. Not Qwen3.5 2B (76 and
+# 34), and not Apple's (66 to 82, and 31 to 45).
+FINDS_LINES = ("mlx-community/Qwen3.5-4B-MLX-4bit", "mlx-community/Qwen3.5-9B-MLX-4bit")
+FIND_LINES = Task(
+    name="find_lines",
+    prompt="find_lines_v3",
+    output=FoundLines,
+    fallback=lambda inputs: FoundLines({}),
+    tiers=("tier2",),
+    models=FINDS_LINES,
+    max_input_tokens=3300,
+    max_output_tokens=420,
+    check=_found_lines_check,
+    schema=_found_lines_schema,
 )

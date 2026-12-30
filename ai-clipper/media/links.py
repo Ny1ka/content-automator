@@ -5,6 +5,8 @@ straight to a picture or video file is downloaded as is. Both only ever fetch wh
 
 - **References** are downloaded small (720p at most, no audio-only formats) into the data folder,
   measured for style, and never used as media (ADR 0021). Settings › Storage can clear them.
+- **Twitch clips** are footage: the user pastes one to edit it. They're a minute at most, and stay in the data folder,
+  because the edits made from them need them. Whole streams are never downloaded.
 - **Media** goes into `<library>/downloaded/links/` with a sidecar: the page, the uploader and the
   licence "unknown: you're responsible for the rights".
 
@@ -28,6 +30,12 @@ MAX_MEDIA_HEIGHT = 1080
 MAX_BYTES = 500_000_000
 MAX_DURATION_S = 20 * 60  # longer than a reference or an insert should ever be
 DIRECT = re.compile(r"\.(jpe?g|png|webp|gif|mp4|mov|m4v|webm)$", re.I)
+MAX_CLIP_S = 60.0  # what Twitch allows
+TWITCH_CLIPS = "twitch_clips"  # in the data folder: clips people pasted a link to
+CLIP = re.compile(
+    r"^https?://(?:clips\.twitch\.tv/(?:embed\?clip=)?|(?:www\.|m\.)?twitch\.tv/(?:[\w-]+/)?clip/)(?P<slug>[\w-]+)",
+    re.I,
+)
 UNKNOWN_LICENSE = "unknown: you're responsible for the rights"
 
 
@@ -115,6 +123,59 @@ def download_reference(
     if got is None:
         raise LinkError("nothing was downloaded from that link")
     return got, {k: info.get(k) for k in ("title", "uploader", "duration", "webpage_url", "extractor_key")}
+
+
+def clip_slug(url: str) -> str | None:
+    """The clip a Twitch link is to. None: it isn't a clip's."""
+    m = CLIP.match(url.strip())
+    return m.group("slug") if m else None
+
+
+def clip_file(url: str, folder: Path) -> Path | None:
+    """The clip, when it was downloaded before."""
+    slug = clip_slug(url)
+    if slug is None or not folder.is_dir():
+        return None
+    return next((f for f in folder.iterdir() if f.stem.endswith(f"[{slug}]") and f.suffix == ".mp4"), None)
+
+
+def clip_title(path: str | Path) -> str:
+    """What a downloaded clip is called on Twitch. "": it isn't one."""
+    p = Path(path)
+    m = re.fullmatch(r"(?P<title>.+) \[[\w-]+\]", p.stem)
+    return m["title"] if m and p.parent.name == TWITCH_CLIPS else ""
+
+
+def download_clip(
+    url: str, folder: Path, *, progress: Callable[[float], None] | None = None, ytdlp: Downloader = _ytdlp
+) -> Path:
+    """A Twitch clip to edit, named after its title. Finished files only: half of one is never mistaken for it."""
+    slug = clip_slug(url)
+    if slug is None:
+        raise LinkError("that isn't a link to a Twitch clip")
+    if (got := clip_file(url, folder)) is not None:
+        return got
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = folder / f".{slug}"
+    for old in folder.glob(f".{slug}.*"):  # from a download that was stopped
+        old.unlink()
+    opts = {**_opts(stem, MAX_MEDIA_HEIGHT, progress), "match_filter": _a_clip, "restrictfilenames": False}
+    try:
+        info = ytdlp(f"https://clips.twitch.tv/{slug}", opts)
+    except Exception as e:  # noqa: BLE001 (yt-dlp raises many kinds)
+        raise LinkError(f"couldn't download that clip: {_plain(str(e))}") from e
+    part = _found(stem)
+    if part is None:
+        raise LinkError("couldn't download that clip: it may have been deleted")
+    title = re.sub(r"[^\w .,!'&()-]", "", str(info.get("title") or "")).strip(" .")[:60].strip()
+    out = folder / f"{title or 'Twitch clip'} [{slug}].mp4"
+    part.replace(out)
+    return out
+
+
+def _a_clip(info: dict[str, Any], *, incomplete: bool = False) -> str | None:
+    dur = info.get("duration")
+    return f"it's {round(float(dur))} seconds long" if dur and float(dur) > MAX_CLIP_S + 5 else None
 
 
 def download_media(

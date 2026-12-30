@@ -6,11 +6,10 @@ import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from engine.edit import understand
+from engine.edit import LONG_S, understand, whole
 from engine.settings import NO_STYLE
 
 from . import answer
@@ -23,7 +22,6 @@ from .store import Message, Part, Thread
 if TYPE_CHECKING:
     from .service import ChatService, Turn
 
-SAME_STREAM_S = 300.0  # a recording that shares this much time with a stream on Twitch is that stream
 NEWEST = 3  # with nothing named, look through this many of the newest recordings
 SAVED_LISTED = 5
 
@@ -95,9 +93,11 @@ def pick_footage(svc: ChatService, turn: Turn) -> Footage | None:
         videos = _videos(svc, [str(use)])
         if videos:
             return Footage(videos, source_label(videos, now=svc.now()), "film")
-    if turn.twitch:
-        return _from_twitch(svc, turn, turn.twitch)
-    if (w := when(turn.text, svc.now())) is not None:
+    w = when(turn.text, svc.now())
+    if turn.twitch and w is None and not turn.thread.footage:  # its page has the chat and markers, not the video
+        svc.say(turn.thread.id, answer.NO_WHOLE_STREAMS)
+        return None
+    if w is not None:
         recorded = svc.facts.recordings(200)
         by_path = {v.path: v for v in recorded}
         hits = [by_path[r.path] for r in choose([v.when for v in recorded], w)]
@@ -122,42 +122,6 @@ def pick_footage(svc: ChatService, turn: Turn) -> Footage | None:
         )
         return None
     return usual
-
-
-def _from_twitch(svc: ChatService, turn: Turn, link: str) -> Footage | None:
-    """A link to a stream on Twitch, with nothing added: this Mac's own recording of it, by when it was. Nothing
-    is downloaded."""
-    recorded = svc.facts.recordings(200)
-    try:
-        page = svc.call("twitch.stream", {"vod": link})
-    except (ValueError, RuntimeError, OSError) as err:
-        log.info("couldn't look up a stream on Twitch", extra={"error": type(err).__name__})
-        named = when(turn.text, svc.now())  # "read last night's stream", with its link
-        on_day = choose([v.when for v in recorded], named) if named else []
-        if named and len(on_day) == 1:
-            videos = [v for v in recorded if v.path == on_day[0].path]
-            return Footage(videos, source_label(videos, day=named.label), "film")
-        if len(recorded) != 1:
-            svc.say(turn.thread.id, answer.TWITCH_UNKNOWN)
-            return None
-        only = recorded[0]
-        svc.ask(turn, answer.twitch_is_it(only.name), [
-            {"label": "Use it", "intent": turn.route.intent, "args": {**turn.args, "use": only.path}, "yes": True},
-            {"label": "No, leave it", "intent": "discard", "yes": False},
-        ])  # fmt: skip
-        return None
-    start = datetime.fromtimestamp(float(page["start"]))
-    end = start + timedelta(seconds=float(page["duration_s"]))
-    best, most = None, 0.0
-    for v in recorded:
-        was = svc.facts.video(v.path, measure=True).when
-        both = (min(end, was.end) - max(start, was.start)).total_seconds()
-        if both > most:
-            best, most = v, both
-    if best is None or most < SAME_STREAM_S:
-        svc.say(turn.thread.id, answer.no_recording_of(f"{start:%b} {start.day}", _home(svc.facts.folder("vods"))))
-        return None
-    return Footage([best], f"your {start:%b} {start.day} stream", "film")
 
 
 def _home(p: Path) -> str:
@@ -255,7 +219,10 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
     if got is None:
         return
     style, _named = pick_style(svc, turn)
-    u = understand(wants, style_aspect=style.aspect if style and not style.learning else None)
+    lengths = [v.duration_s or svc.facts.video(v.path, measure=True).duration_s or 0.0 for v in got.videos]
+    long = window is None and max(lengths) > LONG_S
+    u = understand(wants, style_aspect=style.aspect if style and not style.learning else None, long=long)
+    clips = len(lengths) if window is None and min(lengths) > 0 and whole(u, lengths) else 0
     without = ""
     if turn.args.get("same") and style and not style.learning and u.notes:  # a style has one shape
         without = f"Your {style.name} style is for another shape, so I'll make this one without it."
@@ -274,7 +241,8 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
         says = [f"I'll make {answer.makes(u, style)} of the moment at {answer.clock(float(window['start']))}, "
                 f"{look}.", without]  # fmt: skip
     else:
-        says = [answer.before_edit(u, style, got.label, turn.text, refs=len(turn.refs))]
+        says = [answer.before_edit(u, style, got.label, turn.text, refs=len(turn.refs), clips=clips)]
+    says.append(answer.also_cut(u))
     says += answer.left_out(u)
     light = len(got.videos) > 1
     hours, new = hours_to_read(svc, got.videos, light=light)
@@ -285,7 +253,7 @@ def start_edit(svc: ChatService, turn: Turn, wants: str, window: dict[str, Any] 
         svc.state(turn.thread.id, part=answer.yours(answer.part(u, turn.text)) if u.which else None)
     words = {
         "source": got.label,
-        "find": answer.yours(answer.part(u, turn.text)),
+        "find": got.label if clips else answer.yours(answer.part(u, turn.text)),
         "style": style.name if style and not style.learning else None,
         "learn": answer.those_videos(len(turn.refs)) if style and style.learning else None,
         "window": window is not None,
@@ -312,7 +280,8 @@ def merge(before: str, now: str) -> str:
         says.append(f"{lead.group(1).lower() if lead else 'about'} {src.which}")
     touched = {w for c in new.style for w in _subject(c)}
     says += [c for c in old.style if not touched & set(_subject(c))] + new.style
-    return ", ".join(says)
+    cuts = [e.said for e in (*new.cuts, *new.kept)]
+    return ", ".join([*says, *(e.said for e in (*old.cuts, *old.kept) if e.said not in cuts), *cuts])
 
 
 def _subject(clause: str) -> list[str]:

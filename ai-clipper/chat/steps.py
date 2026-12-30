@@ -20,6 +20,7 @@ _DONE = {
     "index": "Read",
     "chat.clips": "Looked through",
     "learn": "Learned",
+    "twitch.clip": "Got it",
     "edit.resolve": "Opened",
     "edit.render": "Made",
     "export.timeline": "Saved",
@@ -50,6 +51,8 @@ def labels(kind: str, say: Say) -> list[tuple[str, str]]:
             ("clips:read", f"Reading {say.get('source') or 'your streams'}"),
             ("clips:find", "Looking for the moments that stand out"),
         ]
+    if kind == "twitch.clip":
+        return [("twitch.clip", "Getting it from Twitch")]
     if kind == "learn":
         return [("learn", f"Learning the style of {say.get('learn') or 'those videos'}")]
     if kind == "polish.apply":

@@ -18,7 +18,7 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from pydantic import ValidationError
 
@@ -129,6 +129,10 @@ def parse_json_object(text: str) -> dict[str, Any]:
         if not m:
             raise ValueError("no JSON object in output") from None
         obj = json.loads(m.group(0))
+    if isinstance(obj, list):  # one object per key: [{"1": "no"}, {"2": "yes"}]
+        rows = cast("list[Any]", obj)
+        if rows and all(isinstance(x, dict) for x in rows):
+            obj = {k: v for x in cast("list[dict[str, Any]]", rows) for k, v in x.items()}
     if not isinstance(obj, dict):
         raise ValueError("output is not a JSON object")
     return obj  # pyright: ignore[reportUnknownVariableType]
@@ -177,6 +181,8 @@ class Router:
             if backend is None or not backend.available():
                 continue
             if images and not backend.supports_images:
+                continue
+            if task.models and backend.model_id not in task.models:
                 continue
             key = cache_key(task, prompt, images, backend.model_id)
             hit = self.cache.get(key)

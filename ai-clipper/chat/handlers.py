@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from . import changes, clips, edits, opening, stream, styles
+from . import changes, clip_links, clips, edits, opening, stream, styles
 from .store import Message, Thread
 
 if TYPE_CHECKING:
@@ -41,6 +41,7 @@ ENDERS: dict[str, Ender] = {
     "chat.clips": clips.end_clips,
     "polish.apply": changes.end_change,
     "learn": styles.end_learn,
+    "twitch.clip": clip_links.end_fetch,
     "edit.resolve": opening.end_resolve,
     "edit.render": opening.end_render,
     "export.timeline": opening.end_export,

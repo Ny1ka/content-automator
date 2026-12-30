@@ -310,9 +310,16 @@ def _reads(t: str) -> bool:
     return parse(without_span(t)) is not None
 
 
+_NEW_LENGTH = re.compile(
+    r"^(?:(?:can|could) (?:i|you|we) (?:have|get|do|make)(?: me)? |(?:i )?(?:want|need) |give me |make (?:it|this) |please |pls |just )*(?:a |an |it )?"
+    r"(?:(?:vertical|square|wide|horizontal)(?: and|,)? )?(?:about |around |like |under )?\d{1,3}[- ]?(?:s|secs?|seconds?|mins?|minutes?)(?: (?:long|version|one|cut|edit|short|max))*"
+    r"(?:(?: and|,)? (?:vertical|square|wide|horizontal))?(?: (?:please|pls|plz|plese|thanks|instead))*[.! ]*$"
+)
+
+
 def _length_only(t: str) -> bool:
-    """ "make it 30 seconds": the same edit at another length."""
-    return bool(
+    """ "make it 30 seconds", "30 seconds please": the same edit at another length."""
+    return bool(_NEW_LENGTH.match(t)) or bool(
         re.search(
             r"\b(?:make|cut|trim|get|keep) (?:it|this|that)(?: down)?(?: to| about| around| under)* ?(?:\d|a min|half a min|one min)",
             t,
@@ -340,6 +347,16 @@ def _says_a_change(t: str) -> bool:
     )
 
 
+def _essential(t: str) -> bool:
+    """One of the edits people ask for most: "cut out all the ums", "keep only the part where I win"."""
+    from polish.essentials import read
+
+    if any(rx.search(t) for rx in (_NEW_THING, _BEST, _FROM_A_DAY, _OFF_TOPIC, _ALTERNATE)):
+        return False
+    got = read(t, named)
+    return bool(got.kept) or any(e.kind != "add" for e in got.asks)
+
+
 def _likely_a_change(t: str, sure: float) -> bool:
     from .guess import NOTHING, guesses
 
@@ -353,8 +370,11 @@ def route(text: str, ctx: Context) -> Route:
         r = _route(re.sub(ONE_OF, "it", t), replace(ctx, clips=0, listed=0))
         if r is not None and r.sure and r.intent in ABOUT_ONE:
             return r
-    r = _route(t, ctx)
-    return r if r is not None else _guess(t, ctx)
+    r = _route(t, ctx) or _guess(t, ctx)
+    only_how = _NEW_LENGTH.match(t) or len(t.split()) <= 5 and re.search(r"\b(?:wide|vertical|square)\b", t)
+    if not r.sure and r.intent == "edit" and ctx.footage_added and only_how:  # "wide please", next to a video
+        return replace(r, sure=True)
+    return r
 
 
 def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR0912
@@ -403,6 +423,11 @@ def _route(t: str, ctx: Context) -> Route | None:  # noqa: C901, PLR0911, PLR091
     if _about_styles(t, ctx):
         return Route("style", args={"learn": False})
     if ctx.edit_open and not ctx.has_range and not (ctx.plan_open and _APPLY_IT.search(t)) and _says_a_change(t):
+        return Route("change", args={"replan": True} if ctx.plan_open else {})
+    about_plan = ctx.plan_open and _DISCARD.search(t)  # "toss these tweaks" isn't a cut
+    if not question and not about_plan and (ctx.edit_open or ctx.footage_added) and _essential(t):
+        if ctx.footage_added:  # a clip or a video came with it: that's what it's about
+            return Route("edit")
         return Route("change", args={"replan": True} if ctx.plan_open else {})
     if ctx.plan_open and (r := _on_plan(t)) is not None:
         return r

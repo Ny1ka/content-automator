@@ -388,6 +388,11 @@ describe('what goes with a message', () => {
   });
 
   it('sorts out what was added', () => {
+    for (const clip of ['https://clips.twitch.tv/FaintLight-Gull_1', 'https://www.twitch.tv/kai/clip/FaintLight?filter=clips']) {
+      expect(fromPaste(clip)).toEqual({ kind: 'clip', value: clip });
+      expect(asAttachment({ kind: 'clip', value: clip }).meta).toBe('Twitch clip');
+      expect(addedLabel([{ kind: 'clip', value: clip }])).toBe('The clip you added');
+    }
     expect(fromPaste('https://www.twitch.tv/videos/123?t=1h')).toEqual({ kind: 'twitch', value: 'https://www.twitch.tv/videos/123?t=1h' });
     expect(fromPaste('see https://youtu.be/x')).toBeNull();
     expect(fromPaste('/not a video.txt')).toBeNull();
